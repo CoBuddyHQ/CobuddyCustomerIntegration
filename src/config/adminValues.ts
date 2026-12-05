@@ -141,36 +141,117 @@ export const adminValues = {
   ] as ActivityCategory[],
 };
 
+function extractLabel(val: any, fallback = ''): string {
+  if (typeof val === 'string') return val.trim() || fallback;
+  if (val && typeof val === 'object') {
+    if (typeof val.en === 'string' && val.en.trim()) return val.en.trim();
+    const first = Object.values(val).find((v) => typeof v === 'string' && v.trim());
+    if (typeof first === 'string') return first.trim();
+  }
+  return fallback;
+}
+
 export function updateAdminValues(bundle: any) {
   if (!bundle) return;
   if (Array.isArray(bundle.interests) && bundle.interests.length > 0) {
     adminValues.activityCategories = bundle.interests.map((item: any, idx: number) => {
       const id = item.id || `INT-${idx + 1}`;
-      const name = typeof item.name === 'object' ? item.name.en || item.name : item.name || item.label || id;
+      const name = extractLabel(item.name) || extractLabel(item.label) || id;
       return {
         id,
         label: name,
         title: name,
         type: item.category || 'ACTIVITY',
         multiplier: item.multiplier || 1.0,
-        icon: item.icon || 'star',
-        description: item.description,
+        icon: extractLabel(item.icon, 'star'),
+        description: item.description ? extractLabel(item.description) : undefined,
       };
     });
   }
-  if (Array.isArray(bundle.languages) && bundle.languages.length > 0) {
-    adminValues.spokenLanguages = bundle.languages.map((l: any) => l.code || l.id || l.name);
+  const languageSource =
+    Array.isArray(bundle.languages) && bundle.languages.length > 0
+      ? bundle.languages
+      : bundle.appLanguages;
+  if (Array.isArray(languageSource) && languageSource.length > 0) {
+    adminValues.spokenLanguages = languageSource
+      .map((l: any) => l.code || l.id || extractLabel(l.name))
+      .filter(Boolean);
   }
   if (Array.isArray(bundle.cancellationReasons) && bundle.cancellationReasons.length > 0) {
-    adminValues.cancellationReasons = bundle.cancellationReasons.map((r: any) => r.code || r.reason);
+    const customerReasons = bundle.cancellationReasons.filter(
+      (r: any) => !r.appliesTo || r.appliesTo === 'CUSTOMER_CANCEL',
+    );
+    const source = customerReasons.length > 0 ? customerReasons : bundle.cancellationReasons;
+    adminValues.cancellationReasons = source
+      .map((r: any) => r.code || extractLabel(r.label) || r.reason)
+      .filter(Boolean);
   }
   if (Array.isArray(bundle.disputeReasons) && bundle.disputeReasons.length > 0) {
-    adminValues.disputeReasons = bundle.disputeReasons.map((r: any) => r.code || r.reason);
+    adminValues.disputeReasons = bundle.disputeReasons
+      .map((r: any) => r.code || extractLabel(r.label) || r.reason)
+      .filter(Boolean);
   }
   if (Array.isArray(bundle.ticketCategories) && bundle.ticketCategories.length > 0) {
-    adminValues.ticketCategories = bundle.ticketCategories.map((t: any) => t.code || t.name);
+    adminValues.ticketCategories = bundle.ticketCategories
+      .map((t: any) => t.code || extractLabel(t.label) || extractLabel(t.name))
+      .filter(Boolean);
   }
   if (Array.isArray(bundle.incidentTypes) && bundle.incidentTypes.length > 0) {
-    adminValues.incidentTypes = bundle.incidentTypes.map((i: any) => i.code || i.name);
+    adminValues.incidentTypes = bundle.incidentTypes
+      .map((i: any) => i.code || extractLabel(i.label) || extractLabel(i.name))
+      .filter(Boolean);
+  }
+  if (Array.isArray(bundle.kycDocumentTypes) && bundle.kycDocumentTypes.length > 0) {
+    adminValues.kycDocTypes = bundle.kycDocumentTypes
+      .map((k: any) => k.code || k.id || extractLabel(k.label) || extractLabel(k.name))
+      .filter(Boolean);
+  }
+  if (Array.isArray(bundle.notificationCategories) && bundle.notificationCategories.length > 0) {
+    adminValues.notificationCategories = bundle.notificationCategories
+      .map((n: any) => n.code || n.id || extractLabel(n.label) || extractLabel(n.name))
+      .filter(Boolean);
+  }
+  if (Array.isArray(bundle.reviewTags) && bundle.reviewTags.length > 0) {
+    const applicable = bundle.reviewTags.filter(
+      (r: any) => !r.appliesTo || r.appliesTo === 'CUSTOMER_RATING_COMPANION' || r.appliesTo === 'BOTH',
+    );
+    const source = applicable.length > 0 ? applicable : bundle.reviewTags;
+    const praise = source
+      .filter((r: any) => String(r.polarity || '').toUpperCase() === 'PRAISE')
+      .map((r: any) => r.code || extractLabel(r.label))
+      .filter(Boolean);
+    const concern = source
+      .filter((r: any) => String(r.polarity || '').toUpperCase() === 'CONCERN')
+      .map((r: any) => r.code || extractLabel(r.label))
+      .filter(Boolean);
+    if (praise.length > 0) adminValues.reviewTags.praise = praise;
+    if (concern.length > 0) adminValues.reviewTags.concern = concern;
+  }
+  if (Array.isArray(bundle.placeTypes) && bundle.placeTypes.length > 0) {
+    const allowed = bundle.placeTypes
+      .filter((p: any) => p.isAllowed !== false)
+      .map((p: any) => p.typeName || p.code)
+      .filter(Boolean);
+    const excluded = bundle.placeTypes
+      .filter((p: any) => p.isAllowed === false)
+      .map((p: any) => p.typeName || p.code)
+      .filter(Boolean);
+    if (allowed.length > 0) adminValues.venue.allowedPlaceTypes = allowed;
+    if (excluded.length > 0) adminValues.venue.excludedPlaceTypes = excluded;
+  }
+  if (bundle.walletBalanceLimits?.nonKycMax) {
+    adminValues.walletBalanceLimits.nonKycMax = Number(bundle.walletBalanceLimits.nonKycMax);
+  }
+  if (bundle.commission?.minimumWithdrawalAmount) {
+    adminValues.commission.minimumWithdrawalAmount = Number(bundle.commission.minimumWithdrawalAmount);
+  }
+  if (bundle.commission?.serviceFee) {
+    adminValues.commission.serviceFee = Number(bundle.commission.serviceFee);
+  }
+  if (bundle.pricing?.cancellationFeePercentage != null) {
+    adminValues.pricing.cancellationFeePercentage = Number(bundle.pricing.cancellationFeePercentage);
+  }
+  if (bundle.cancellationRefundTiers?.tier1 && bundle.cancellationRefundTiers?.tier2 && bundle.cancellationRefundTiers?.tier3) {
+    adminValues.cancellationRefundTiers = bundle.cancellationRefundTiers;
   }
 }

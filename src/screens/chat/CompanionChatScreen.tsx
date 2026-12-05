@@ -23,7 +23,7 @@ export const CompanionChatScreen = () => {
   const route = useRoute<RouteProp<RootStackParamList, 'CompanionChatScreen'>>();
   const rawName = route.params?.companionName;
   const [companionName, setCompanionName] = useState<string>(
-    rawName && rawName !== 'Unavailable' ? rawName : 'Riya Sharma'
+    rawName && rawName !== 'Unavailable' ? rawName : 'Companion'
   );
   const bookingId = route.params?.bookingId || '';
   const companionId = route.params?.companionId || '';

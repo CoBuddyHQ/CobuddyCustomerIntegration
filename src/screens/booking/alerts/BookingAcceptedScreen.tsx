@@ -165,10 +165,12 @@ export const BookingAcceptedScreen = ({ route }: { route: any }) => {
           <View style={styles.divider} />
           
           <View style={[styles.detailRow, { marginBottom: 0, justifyContent: 'space-between', alignItems: 'center' }]}>
-            <View>
+            <View style={{ flex: 1, paddingRight: 12 }}>
               <Text style={styles.detailLabel}>{t('detailLabelTotal', 'Booking amount')}</Text>
               <Text style={styles.paymentNote}>
-                {t('escrowNote', 'Checkout is unavailable. {{status}}. This screen does not hold funds.', { status: paymentStatusLabel })}
+                {bookingData.paymentStatus === 'completed'
+                  ? 'Payment confirmed by the Customer Backend.'
+                  : `${paymentStatusLabel}. Complete payment to confirm meetup.`}
               </Text>
             </View>
             <Text style={styles.amountText}>{bookingData.amount}</Text>
@@ -179,10 +181,27 @@ export const BookingAcceptedScreen = ({ route }: { route: any }) => {
       {/* Floating Luxury Bottom Bar */}
       <View style={styles.bottomBar}>
         <View style={styles.bottomBarHandle} />
-        <TouchableOpacity style={styles.primaryBtn} onPress={handleMessage} disabled={!bookingData.companionId} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={t('a11yChat', 'Chat')}>
-          <Icon name="chat" size={20} color={theme.colors.background} />
-          <Text style={styles.primaryBtnText}>{t('messageCompanion', 'Message {{name}}', { name: bookingData.companionName })}</Text>
-        </TouchableOpacity>
+        {bookingData.paymentStatus !== 'completed' && bookingData.bookingId ? (
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={() => navigation.navigate('PaymentScreen', {
+              bookingId: bookingData.bookingId,
+              companionName: bookingData.companionName,
+              activityName: bookingData.activity,
+            })}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={`Pay Now ${bookingData.amount}`}
+          >
+            <Icon name="credit-card-outline" size={20} color={theme.colors.background} />
+            <Text style={styles.primaryBtnText}>Pay Now ({bookingData.amount})</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity style={styles.primaryBtn} onPress={handleMessage} disabled={!bookingData.companionId} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={t('a11yChat', 'Chat')}>
+            <Icon name="chat" size={20} color={theme.colors.background} />
+            <Text style={styles.primaryBtnText}>{t('messageCompanion', 'Message {{name}}', { name: bookingData.companionName })}</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity style={styles.secondaryBtn} onPress={handleViewItinerary} disabled={!bookingData.bookingId} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={t('a11yViewBookingDetails', 'View Booking Details')}>
           <Text style={styles.secondaryBtnText}>{t('secondaryBtnText', 'View Booking Details')}</Text>
         </TouchableOpacity>

@@ -55,35 +55,40 @@ export const BookingDetailScreen = () => {
     return () => { isMounted = false; };
   }, [bookingId, loadAttempt]);
 
-  // Live polling so status transitions reflect instantly
+  // Live polling so status transitions reflect instantly (fetch immediately on focus too)
   useFocusEffect(
     useCallback(() => {
       if (!bookingId) return;
+      let isMounted = true;
       let hasAutoNavigated = false;
-      const interval = setInterval(() => {
+      const pollBooking = () => {
         bookingApi.getBooking(bookingId)
           .then(res => {
-            if (res) {
-              setApiBooking(res);
-              const st = (res.status || '').toLowerCase().trim();
-              const sst = ((res as any)?.sessionStatus || (res as any)?.sessions?.[0]?.status || '').toLowerCase().trim();
-              if ((['in_progress', 'active', 'started'].includes(st) || ['active', 'in_progress', 'started', 'extending'].includes(sst)) && !hasAutoNavigated) {
-                hasAutoNavigated = true;
-                const rootNav = (navigation.getParent() || navigation) as any;
-                rootNav.navigate('LiveSessionStack', {
-                  screen: 'ActiveSessionScreen',
-                  params: {
-                    companionId: res.companionId,
-                    companionName: res.companionName,
-                    bookingId: res.id,
-                  } as any,
-                });
-              }
+            if (!isMounted || !res) return;
+            setApiBooking(res);
+            const st = (res.status || '').toLowerCase().trim();
+            const sst = ((res as any)?.sessionStatus || (res as any)?.sessions?.[0]?.status || '').toLowerCase().trim();
+            if ((['in_progress', 'active', 'started'].includes(st) || ['active', 'in_progress', 'started', 'extending'].includes(sst)) && !hasAutoNavigated) {
+              hasAutoNavigated = true;
+              const rootNav = (navigation.getParent() || navigation) as any;
+              rootNav.navigate('LiveSessionStack', {
+                screen: 'ActiveSessionScreen',
+                params: {
+                  companionId: res.companionId,
+                  companionName: res.companionName,
+                  bookingId: res.id,
+                } as any,
+              });
             }
           })
           .catch(() => {});
-      }, 4000);
-      return () => clearInterval(interval);
+      };
+      pollBooking();
+      const interval = setInterval(pollBooking, 4000);
+      return () => {
+        isMounted = false;
+        clearInterval(interval);
+      };
     }, [bookingId, navigation])
   );
 
@@ -301,8 +306,24 @@ export const BookingDetailScreen = () => {
 
       return (
         <View style={styles.actionCol}>
+          {!isPaid && (
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              onPress={() => navigation.navigate('PaymentScreen', {
+                bookingId: data.id,
+                companionName: data.companionName,
+                activityName: data.activity,
+              })}
+              accessibilityRole="button"
+              accessibilityLabel={`Pay ${data.total}`}
+            >
+              <Icon name="credit-card-outline" size={20} color={theme.colors.background} />
+              <Text style={styles.primaryBtnText}>Pay Now ({data.total})</Text>
+            </TouchableOpacity>
+          )}
+
           <TouchableOpacity 
-            style={styles.primaryBtn} 
+            style={isPaid ? styles.primaryBtn : [styles.secondaryBtn, { width: '100%', borderColor: theme.colors.primary, backgroundColor: 'rgba(212, 175, 55, 0.08)' }]} 
             onPress={() => {
               const rootNav = (navigation.getParent() || navigation) as any;
               rootNav.navigate('LiveSessionStack', {
@@ -313,29 +334,16 @@ export const BookingDetailScreen = () => {
             accessibilityRole="button" 
             accessibilityLabel={t('a11yViewUpcomingMeetup', 'View Meetup & Check-in')}
           >
-            <Icon name="map-marker-check" size={20} color={theme.colors.background} />
-            <Text style={styles.primaryBtnText}>Meetup & Check-in</Text>
+            <Icon name="map-marker-check" size={20} color={isPaid ? theme.colors.background : theme.colors.primary} />
+            <Text style={isPaid ? styles.primaryBtnText : [styles.secondaryBtnText, { color: theme.colors.primary, marginLeft: 8 }]}>Meetup & Check-in</Text>
           </TouchableOpacity>
 
           <View style={styles.actionRow}>
-            <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, backgroundColor: 'rgba(212, 175, 55, 0.1)', borderColor: theme.colors.primary }]} onPress={handleMessage} accessibilityRole="button" accessibilityLabel={t('a11yMessage', 'Message')}>
+            <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, width: undefined, backgroundColor: 'rgba(212, 175, 55, 0.1)', borderColor: theme.colors.primary, flexDirection: 'row', gap: 6 }]} onPress={handleMessage} accessibilityRole="button" accessibilityLabel={t('a11yMessage', 'Message')}>
               <Icon name="chat" size={18} color={theme.colors.primary} />
-              <Text style={[styles.secondaryBtnText, { color: theme.colors.primary, marginLeft: 4 }]}>{t('message', 'Message')}</Text>
+              <Text style={[styles.secondaryBtnText, { color: theme.colors.primary }]}>{t('message', 'Message')}</Text>
             </TouchableOpacity>
-            {!isPaid && (
-              <TouchableOpacity 
-                style={[styles.secondaryBtn, { flex: 1 }]} 
-                onPress={() => navigation.navigate('PaymentScreen', {
-                  bookingId: data.id,
-                  companionName: data.companionName,
-                  activityName: data.activity,
-                })}
-              >
-                <Icon name="receipt-text-outline" size={18} color={theme.colors.textPrimary} />
-                <Text style={styles.secondaryBtnText}>Payment</Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity style={[styles.secondaryBtn, { flex: isPaid ? 1 : 0.8 }]} onPress={() => navigation.navigate('CancelBookingScreen', { bookingId: data.id })} accessibilityRole="button" accessibilityLabel={t('a11yCancel', 'Cancel')}>
+            <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, width: undefined }]} onPress={() => navigation.navigate('CancelBookingScreen', { bookingId: data.id })} accessibilityRole="button" accessibilityLabel={t('a11yCancel', 'Cancel')}>
               <Text style={[styles.secondaryBtnText, { color: theme.colors.error }]}>{t('cancel', 'Cancel')}</Text>
             </TouchableOpacity>
           </View>
@@ -397,10 +405,10 @@ export const BookingDetailScreen = () => {
     if (isPending || data.status === 'Awaiting Reply' || data.status === 'Pending') {
       return (
         <View style={styles.actionRow}>
-          <TouchableOpacity style={[styles.secondaryBtn, { flex: 1 }]} onPress={() => navigation.navigate('CancelBookingScreen', { bookingId: data.id })} accessibilityRole="button" accessibilityLabel={t('a11yCancelRequest', 'Cancel Request')}>
+          <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, width: undefined }]} onPress={() => navigation.navigate('CancelBookingScreen', { bookingId: data.id })} accessibilityRole="button" accessibilityLabel={t('a11yCancelRequest', 'Cancel Request')}>
             <Text style={styles.secondaryBtnText}>{t('cancelRequest', 'Cancel Request')}</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.primaryBtn, { flex: 1 }]} onPress={() => navigation.navigate('ModifyBookingScreen', { bookingId: data.id })} accessibilityRole="button" accessibilityLabel={t('a11yModify', 'Modify')}>
+          <TouchableOpacity style={[styles.primaryBtn, { flex: 1, width: undefined }]} onPress={() => navigation.navigate('ModifyBookingScreen', { bookingId: data.id })} accessibilityRole="button" accessibilityLabel={t('a11yModify', 'Modify')}>
             <Text style={styles.primaryBtnText}>{t('modify', 'Modify')}</Text>
           </TouchableOpacity>
         </View>
@@ -611,9 +619,9 @@ export const BookingDetailScreen = () => {
         <View style={styles.sectionCard}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
             <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>{t('paymentSummary', 'PAYMENT SUMMARY')}</Text>
-            <Text style={styles.paymentStateBadge}>
+            <Text style={[styles.paymentStateBadge, data.paymentStatus === 'completed' ? { color: theme.colors.success, backgroundColor: 'rgba(16, 185, 129, 0.14)' } : { color: theme.colors.primary, backgroundColor: 'rgba(212, 175, 55, 0.14)' }]}>
               {t(`paymentState.${data.paymentStatus}`, {
-                defaultValue: data.paymentStatus === 'completed' ? 'Payment recorded' : 'Payment status unavailable',
+                defaultValue: data.paymentStatus === 'completed' ? 'Paid' : 'Payment pending',
               })}
             </Text>
           </View>
@@ -637,7 +645,9 @@ export const BookingDetailScreen = () => {
             <View style={{ flex: 1, paddingRight: 12 }}>
               <Text style={styles.paymentTotalLabel}>{t('bookingTotal', 'Booking total')}</Text>
               <Text style={styles.paymentSubtext}>
-                {t('paymentNote', 'Amount reported by the Customer Backend. This app build does not provide checkout or escrow.')}
+                {data.paymentStatus === 'completed'
+                  ? 'Payment confirmed by the Customer Backend.'
+                  : t('paymentNote', 'Complete payment after companion acceptance to confirm your booking.')}
               </Text>
             </View>
             <Text style={styles.paymentTotalValue}>{data.total}</Text>

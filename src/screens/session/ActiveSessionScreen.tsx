@@ -23,7 +23,7 @@ export const ActiveSessionScreen = () => {
   const companionId = route.params?.companionId || sessionData?.companionId;
   const companionName = (route.params?.companionName && route.params.companionName !== 'Unavailable')
     ? route.params.companionName
-    : (sessionData?.companionName || sessionData?.booking?.companionName || 'Riya Sharma');
+    : (sessionData?.companionName || sessionData?.booking?.companionName || 'Companion');
   const [etiquetteVisible, setEtiquetteVisible] = useState(true);
   
   
@@ -32,7 +32,7 @@ export const ActiveSessionScreen = () => {
     let cId = companionId || route.params?.companionId || sessionData?.companionId;
     let cName = companionName;
     if (!cName || cName === 'Unavailable') {
-      cName = sessionData?.companionName || sessionData?.booking?.companionName || 'Riya Sharma';
+      cName = sessionData?.companionName || sessionData?.booking?.companionName || 'Companion';
     }
 
     if (!bId || !cId) {
