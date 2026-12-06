@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity, Dimensions, Animated, Alert, ActivityIndicator, Share } from 'react-native';
+import { View, Text, StyleSheet, Image, TouchableOpacity, useWindowDimensions, Animated, Alert, ActivityIndicator, Share, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
@@ -10,9 +10,6 @@ import { AppBottomSheet } from '../../components/ui/AppBottomSheet';
 import { discoveryApi, accountApi, CompanionDetail as CompanionDetailType } from '../../services/api';
 
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-
-const { width, height } = Dimensions.get('window');
-const HERO_HEIGHT = height * 0.55; 
 
 const VERIFICATION_LABEL_KEYS: Record<string, string> = {
   'ID Verified': 'badges.id_verified',
@@ -31,10 +28,18 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const insets = useSafeAreaInsets();
+  const { width, height, fontScale } = useWindowDimensions();
+  const availableWidth = width - insets.left - insets.right;
+  const compactLayout = availableWidth / Math.max(fontScale, 1) < 360;
+  const heroPhotoHeight = Math.max(200, Math.min(height * 0.3, 360));
+  const headerContentHeight = Math.max(60, 28 * fontScale + 16);
+  const [heroHeight, setHeroHeight] = useState(heroPhotoHeight + 175);
+  const photoScrollRef = useRef<ScrollView>(null);
   const [loading, setLoading] = useState(true);
   const [apiProfile, setApiProfile] = useState<CompanionDetailType | null>(null);
   const [isFavorite, setIsFavorite] = useState(false);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [failedPhotos, setFailedPhotos] = useState<Record<number, boolean>>({});
   const [showMenuSheet, setShowMenuSheet] = useState(false);
 
   const profile = apiProfile
@@ -50,20 +55,21 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
         completedSessions: (apiProfile as any).completedSessions ?? (apiProfile as any).totalSessions ?? 0,
         trustScore: (apiProfile as any).trustScore ?? (apiProfile.rating ? Math.round(apiProfile.rating * 20) : 95),
         photos: (() => {
-          const raw =
-            apiProfile.photos && apiProfile.photos.length > 0
-              ? apiProfile.photos
-              : (apiProfile as any).galleryPhotos && (apiProfile as any).galleryPhotos.length > 0
-                ? (apiProfile as any).galleryPhotos
-                : apiProfile.photoUrl
-                  ? [apiProfile.photoUrl]
-                  : [];
-          const extracted = raw
-            .map((p: any) => (typeof p === 'string' ? p : p?.url || ''))
-            .filter((url: string) => typeof url === 'string' && url.length > 0);
-          return extracted.length > 0
-            ? extracted
-            : ['https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80'];
+          const candidates = [
+            apiProfile.photoUrl,
+            ...(Array.isArray(apiProfile.photos) ? apiProfile.photos : []),
+            ...(Array.isArray((apiProfile as any).galleryPhotos) ? (apiProfile as any).galleryPhotos : []),
+          ];
+          const seen = new Set<string>();
+          const extracted: string[] = [];
+          for (const p of candidates) {
+            const url = typeof p === 'string' ? p.trim() : String(p?.url || '').trim();
+            if (url && !seen.has(url)) {
+              seen.add(url);
+              extracted.push(url);
+            }
+          }
+          return extracted;
         })(),
         languages: (apiProfile.languages || []).map((l: any) => (typeof l === 'string' ? l : l?.language || '')).filter(Boolean),
         personality: (apiProfile.personality || []).map((p: any) => (typeof p === 'string' ? p : p?.name || p?.label || '')).filter(Boolean),
@@ -89,6 +95,10 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
 
   const scrollY = useRef(new Animated.Value(0)).current;
 
+  useEffect(() => {
+    photoScrollRef.current?.scrollTo({ x: activePhotoIndex * width, animated: false });
+  }, [activePhotoIndex, width]);
+
   const handleToggleFavorite = async () => {
     if (!companionId) return;
     const nextState = !isFavorite;
@@ -108,6 +118,8 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
     let isMounted = true;
     setLoading(true);
     setApiProfile(null);
+    setActivePhotoIndex(0);
+    setFailedPhotos({});
     const fetchDetail = async () => {
       if (!companionId) {
         setLoading(false);
@@ -146,13 +158,13 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
   );
 
   const headerOpacity = scrollY.interpolate({
-    inputRange: [0, HERO_HEIGHT - 100, HERO_HEIGHT - 50],
+    inputRange: [0, Math.max(1, heroHeight - 100), Math.max(2, heroHeight - 50)],
     outputRange: [0, 0, 1],
     extrapolate: 'clamp',
   });
 
   const onMomentumScrollEnd = (event: import('react-native').NativeSyntheticEvent<import('react-native').NativeScrollEvent>) => {
-    const index = Math.round(event.nativeEvent.contentOffset.x / width);
+    const index = Math.max(0, Math.min((profile?.photos.length || 1) - 1, Math.round(event.nativeEvent.contentOffset.x / width)));
     setActivePhotoIndex(index);
   };
 
@@ -188,31 +200,59 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
       
       {/* Edge-to-Edge Hero Image */}
       <Animated.ScrollView
+        style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         onScroll={handleScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 + insets.bottom }]}
       >
-        <View style={styles.heroContainer}>
-          <Animated.ScrollView 
+        <View style={styles.heroContainer} onLayout={event => setHeroHeight(event.nativeEvent.layout.height)}>
+          <Animated.ScrollView
+            ref={photoScrollRef}
+            style={StyleSheet.absoluteFill}
             horizontal 
             pagingEnabled 
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={onMomentumScrollEnd}
           >
-            {profile.photos.map((photo: string, index: number) => (
-              <Image key={index} source={{ uri: photo }} style={styles.heroImage} />
-            ))}
+            {profile.photos.length === 0 ? (
+              <View style={[styles.heroFallback, { width, height: heroHeight }]}>
+                <View style={styles.heroFallbackRing}>
+                  <Text style={styles.heroFallbackInitial}>{profile.name.charAt(0).toUpperCase()}</Text>
+                </View>
+              </View>
+            ) : (
+              profile.photos.map((photo: string, index: number) =>
+                failedPhotos[index] ? (
+                  <View key={index} style={[styles.heroFallback, { width, height: heroHeight }]}>
+                    <View style={styles.heroFallbackRing}>
+                      <Text style={styles.heroFallbackInitial}>{profile.name.charAt(0).toUpperCase()}</Text>
+                    </View>
+                  </View>
+                ) : (
+                  <Image
+                    key={index}
+                    source={{ uri: photo }}
+                    onError={() => setFailedPhotos(prev => ({ ...prev, [index]: true }))}
+                    style={[styles.heroImage, { width, height: heroHeight }]}
+                  />
+                ),
+              )
+            )}
           </Animated.ScrollView>
           
           {/* Layered scrims for smooth top/bottom transition and high contrast */}
           <View pointerEvents="none" style={styles.heroTopScrim} />
           <View pointerEvents="none" style={styles.heroScrimUpper} />
           <View pointerEvents="none" style={styles.heroScrimMid} />
-          <View style={styles.heroOverlay}>
+          <View style={[styles.heroOverlay, {
+            marginTop: heroPhotoHeight,
+            paddingLeft: insets.left + (compactLayout ? 16 : 24),
+            paddingRight: insets.right + (compactLayout ? 16 : 24),
+          }]}>
             <View style={styles.heroDetails}>
               <View style={styles.nameRow}>
-                <Text style={styles.heroName}>
+                <Text style={[styles.heroName, styles.profileName]}>
                   {profile.age ? `${profile.name}, ${profile.age}` : profile.name}
                 </Text>
                 <View style={styles.trustBadge}>
@@ -228,10 +268,7 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
               
               <View style={styles.metaRow}>
                 {Boolean(profile.pronouns) && (
-                  <>
-                    <Text style={[styles.heroSubtitle, { fontSize: 14, opacity: 0.8 }]}>{profile.pronouns}</Text>
-                    <View style={styles.dotSeparator} />
-                  </>
+                  <Text style={[styles.heroSubtitle, styles.pronouns]}>{profile.pronouns}</Text>
                 )}
                 <View style={styles.activeStatusRow}>
                   <View style={styles.activeDot} />
@@ -242,7 +279,7 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
           </View>
 
           {profile.photos.length > 1 && (
-            <View style={styles.paginationContainer}>
+            <View style={[styles.paginationContainer, { left: insets.left + 24, right: insets.right + 24 }]} pointerEvents="none">
               {profile.photos.map((_: string, i: number) => (
                 <View key={i} style={[styles.dot, activePhotoIndex === i && styles.paginationActiveDot]} />
               ))}
@@ -251,22 +288,22 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
         </View>
 
         {/* Content Body */}
-        <View style={styles.contentBody}>
+        <View style={[styles.contentBody, { paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }]}>
           
           {/* Quick Stats Row */}
-          <View style={styles.statsRow}>
+          <View style={[styles.statsRow, compactLayout && styles.stackedRow]}>
             <View style={styles.statItem}>
               <Icon name="star" size={24} color={theme.colors.primary} />
               <Text style={styles.statValue}>{profile.reviews.average}</Text>
               <Text style={styles.statLabel}>{profile.reviews.count} {t('statReviews', 'Reviews')}</Text>
             </View>
-            <View style={styles.statDivider} />
+            <View style={[styles.statDivider, compactLayout && styles.stackedDivider]} />
             <View style={styles.statItem}>
               <Icon name="check-decagram" size={24} color={theme.colors.success} />
               <Text style={styles.statValue}>{profile.completedSessions}</Text>
               <Text style={styles.statLabel}>{t('statSessions', 'Sessions')}</Text>
             </View>
-            <View style={styles.statDivider} />
+            <View style={[styles.statDivider, compactLayout && styles.stackedDivider]} />
             <View style={styles.statItem}>
               <Icon name="clock-fast" size={24} color={theme.colors.textSecondary} />
               <Text style={styles.statValue}>{profile.responseTime}</Text>
@@ -275,7 +312,7 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
           </View>
 
           {/* About Card */}
-          <View style={styles.card}>
+          <View style={[styles.card, compactLayout && styles.compactCard]}>
             <Text style={styles.cardTitle}>{t('aboutName', 'About {{name}}', { name: profile.name })}</Text>
             <Text style={styles.bioText}>{profile.bio}</Text>
             
@@ -302,7 +339,7 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
           </View>
 
           {/* Services & Pricing Card */}
-          <View style={styles.card}>
+          <View style={[styles.card, compactLayout && styles.compactCard]}>
             <Text style={styles.cardTitle}>{t('servicesPricing', 'Services & Pricing')}</Text>
             {profile.pricing.map((p, idx) => (
               <View key={idx} style={styles.pricingRow}>
@@ -322,7 +359,7 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
           </View>
 
           {/* Availability & Rules Card */}
-          <View style={styles.card}>
+          <View style={[styles.card, compactLayout && styles.compactCard]}>
             <Text style={styles.cardTitle}>{t('availabilityRules', 'Availability & Rules')}</Text>
             <View style={[styles.infoRow, { marginBottom: 16 }]}>
               <Icon name="calendar-clock" size={20} color={theme.colors.textSecondary} />
@@ -345,7 +382,7 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
           </View>
 
           {/* Verifications Card */}
-          <View style={styles.card}>
+          <View style={[styles.card, compactLayout && styles.compactCard]}>
             <Text style={styles.cardTitle}>{t('trustVerifications', 'Trust & Verifications')}</Text>
             <Text style={styles.mutedText}>{t('memberSince', 'Member since')} {profile.memberSince}</Text>
             <View style={styles.verificationList}>
@@ -359,13 +396,13 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
           </View>
 
           {/* Reviews Card */}
-          <View style={styles.card}>
+          <View style={[styles.card, compactLayout && styles.compactCard]}>
             <View style={styles.reviewHeader}>
-              <Text style={styles.cardTitle}>{t('reviewsCount', 'Reviews ({{count}})', { count: profile.reviews.count })}</Text>
+              <Text style={[styles.cardTitle, styles.reviewTitle]}>{t('reviewsCount', 'Reviews ({{count}})', { count: profile.reviews.count })}</Text>
               <Text style={styles.reviewSeeAll}>{t('reviewSeeAll', 'See All')}</Text>
             </View>
             
-            <View style={styles.reviewScoresGrid}>
+            <View style={[styles.reviewScoresGrid, compactLayout && styles.stackedRow]}>
               <View style={styles.reviewScoreItem}>
                 <Text style={styles.reviewScoreLabel}>{t('punctuality', 'Punctuality')}</Text>
                 <Text style={styles.reviewScoreValue}>{profile.reviews.categories?.punctuality ?? 4.9}</Text>
@@ -386,7 +423,7 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
                   <View style={styles.reviewAvatar}>
                     <Text style={styles.reviewAvatarText}>{rev.author.charAt(0)}</Text>
                   </View>
-                  <View>
+                  <View style={styles.reviewAuthorDetails}>
                     <Text style={styles.reviewAuthor}>{rev.author}</Text>
                     <Text style={styles.reviewDate}>{[rev.date, rev.activity].filter(Boolean).join(' • ')}</Text>
                   </View>
@@ -395,18 +432,26 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
               </View>
             ))}
           </View>
-          {/* Bottom spacer instead of ugly buttons */}
-          <View style={{ height: 40 }} />
         </View>
       </Animated.ScrollView>
 
       {/* Glassmorphism Sticky Header */}
-      <Animated.View style={[styles.stickyHeader, { height: insets.top + 56, paddingTop: insets.top, opacity: headerOpacity }]}>
-        <Text style={styles.stickyHeaderTitle}>{profile.name}</Text>
+      <Animated.View pointerEvents="none" style={[styles.stickyHeader, {
+        height: insets.top + headerContentHeight,
+        paddingTop: insets.top,
+        paddingLeft: insets.left + 76,
+        paddingRight: insets.right + 132,
+        opacity: headerOpacity,
+      }]}>
+        <Text style={styles.stickyHeaderTitle} numberOfLines={1} ellipsizeMode="tail">{profile.name}</Text>
       </Animated.View>
 
       {/* Floating Header Actions */}
-      <View style={[styles.floatingActions, { top: Math.max(insets.top, 16) + 6 }]}>
+      <View style={[styles.floatingActions, {
+        top: insets.top + (headerContentHeight - 44) / 2,
+        left: insets.left + 16,
+        right: insets.right + 16,
+      }]} pointerEvents="box-none">
         <TouchableOpacity style={styles.iconCircle} onPress={() => smartGoBack('DiscoverTab')} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
           <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
@@ -422,14 +467,18 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
       </View>
 
       {/* Premium Bottom Action Bar */}
-      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom + 8, 24), paddingTop: 16 }]}>
+      <View style={[styles.bottomBar, compactLayout && styles.stackedRow, {
+        paddingBottom: Math.max(insets.bottom + 14, 24),
+        paddingLeft: insets.left + 16,
+        paddingRight: insets.right + 16,
+      }]}>
         <View style={styles.bottomBarLeft}>
           <Text style={styles.bottomPriceLabel}>{t('starts_from', 'Starts from')}</Text>
-          <Text style={styles.bottomPriceValue}>₹{(profile as any)?.hourlyRate || 750} <Text style={styles.bottomPriceUnit}>{t('hr', '/ hr')}</Text></Text>
+          <Text style={styles.bottomPriceValue}>₹{Math.round(Number((profile as any)?.hourlyRate) || 750).toLocaleString('en-IN')} <Text style={styles.bottomPriceUnit}>{t('hr', '/ hr')}</Text></Text>
         </View>
         
         <TouchableOpacity 
-          style={styles.requestBtn}
+          style={[styles.requestBtn, styles.footerRequestBtn]}
           onPress={() => navigation.navigate('BookingFlowStack', {
                 screen: 'BookingActivitySelectScreen',
                 params: { companionId, companionName: profile.name },
@@ -444,8 +493,9 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
         visible={showMenuSheet}
         onClose={() => setShowMenuSheet(false)}
         title={t('title.Options', 'Options')}
+        style={{ maxHeight: height - insets.top - 16, paddingLeft: insets.left + 20, paddingRight: insets.right + 20 }}
       >
-        <View style={styles.sheetContent}>
+        <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
           <TouchableOpacity
             style={styles.sheetRow}
             activeOpacity={0.7}
@@ -536,7 +586,7 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
             </View>
             <Text style={[styles.sheetRowText, { color: theme.colors.error }]}>{t('blockName', 'Block {{name}}', { name: profile.name })}</Text>
           </TouchableOpacity>
-        </View>
+        </ScrollView>
       </AppBottomSheet>
 
     </View>
@@ -558,57 +608,119 @@ const styles = StyleSheet.create({
     height: 40,
     justifyContent: 'center',
   },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 120,
+  },
   heroContainer: {
-    width: width,
-    height: HERO_HEIGHT,
+    width: '100%',
+    minHeight: 360,
     position: 'relative',
+    overflow: 'hidden',
+    backgroundColor: '#101326',
   },
   heroImage: {
-    width: width,
-    height: HERO_HEIGHT,
     resizeMode: 'cover',
+  },
+  heroFallback: {
+    backgroundColor: '#12152A',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    paddingTop: 88,
+  },
+  heroFallbackRing: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    backgroundColor: 'rgba(212, 175, 55, 0.14)',
+    borderWidth: 2,
+    borderColor: theme.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroFallbackInitial: {
+    fontSize: 44,
+    fontWeight: '800',
+    color: theme.colors.primary,
   },
   heroTopScrim: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    height: 110,
-    backgroundColor: 'rgba(11, 13, 26, 0.35)',
+    height: 112,
+    backgroundColor: 'rgba(11, 13, 26, 0.56)',
   },
   heroScrimUpper: {
     position: 'absolute',
-    bottom: 180,
+    bottom: 190,
     left: 0,
     right: 0,
-    height: 90,
-    backgroundColor: 'rgba(11, 13, 26, 0.32)',
+    height: 110,
+    backgroundColor: 'rgba(11, 13, 26, 0.45)',
   },
   heroScrimMid: {
     position: 'absolute',
-    bottom: 90,
+    bottom: 110,
     left: 0,
     right: 0,
-    height: 120,
-    backgroundColor: 'rgba(11, 13, 26, 0.58)',
+    height: 130,
+    backgroundColor: 'rgba(11, 13, 26, 0.78)',
   },
   heroOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 175,
-    backgroundColor: 'rgba(11, 13, 26, 0.88)',
+    position: 'relative',
+    width: '100%',
+    minHeight: 175,
+    backgroundColor: 'rgba(11, 13, 26, 0.94)',
     justifyContent: 'flex-end',
-    padding: 24,
+    paddingTop: 24,
+    paddingBottom: 24,
   },
   heroDetails: {
-    marginBottom: 20,
+    marginBottom: 16,
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
     marginBottom: 6,
+  },
+  profileName: {
+    flexShrink: 1,
+  },
+  pronouns: {
+    fontSize: 14,
+    opacity: 0.85,
+    marginRight: 10,
+  },
+  stackedRow: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 12,
+  },
+  stackedDivider: {
+    width: '100%',
+    height: 1,
+  },
+  compactCard: {
+    padding: 16,
+  },
+  reviewTitle: {
+    flex: 1,
+    marginBottom: 0,
+    marginRight: 12,
+  },
+  reviewAuthorDetails: {
+    flex: 1,
+  },
+  footerRequestBtn: {
+    flexShrink: 0,
+  },
+  sheetScroll: {
+    maxHeight: 420,
   },
   heroName: {
     fontSize: 34,
@@ -787,6 +899,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     paddingVertical: 14,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.05)',
@@ -794,6 +907,8 @@ const styles = StyleSheet.create({
   pricingLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
+    paddingRight: 8,
   },
   pricingIconBox: {
     width: 36,
@@ -803,16 +918,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
+    flexShrink: 0,
   },
   pricingActivity: {
     fontSize: 16,
     color: theme.colors.textPrimary,
     fontWeight: '500',
+    flexShrink: 1,
   },
   pricingAmount: {
     fontSize: 16,
     fontWeight: 'bold',
     color: theme.colors.primary,
+    flexShrink: 0,
   },
   infoRow: {
     flexDirection: 'row',
@@ -988,7 +1106,9 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(11, 13, 26, 0.8)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -997,7 +1117,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(21, 24, 43, 0.98)', // Deep Navy Surface with high opacity
+    backgroundColor: theme.colors.surface,
     borderTopWidth: 1,
     borderTopColor: 'rgba(212, 175, 55, 0.2)', // Gold accent border
     flexDirection: 'row',
@@ -1012,6 +1132,7 @@ const styles = StyleSheet.create({
   },
   bottomBarLeft: {
     flex: 1,
+    paddingRight: 12,
   },
   bottomPriceLabel: {
     color: theme.colors.textSecondary,

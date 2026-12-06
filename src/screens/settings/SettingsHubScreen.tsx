@@ -101,7 +101,7 @@ export const SettingsHubScreen = () => {
             try {
               await useAuthStore.getState().logout();
             } catch (err) {
-              console.error('Logout error:', err);
+              console.warn('Logout error:', err);
             }
           },
         },
@@ -110,7 +110,7 @@ export const SettingsHubScreen = () => {
   };
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
 
       <View style={styles.header}>

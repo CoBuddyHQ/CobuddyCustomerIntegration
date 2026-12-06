@@ -122,7 +122,7 @@ export const NotificationsScreen = () => {
       }
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || String(err);
-      console.error('[NotificationsScreen] fetchNotifications error:', msg);
+      console.warn('[NotificationsScreen] fetchNotifications error:', msg);
       if ((notificationCache.get(cacheKey)?.length ?? 0) === 0 && activeCacheKeyRef.current === cacheKey) {
         setErrorMessage(msg);
         setLoadError(true);
@@ -186,7 +186,7 @@ export const NotificationsScreen = () => {
   };
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
 
       {/* Header */}

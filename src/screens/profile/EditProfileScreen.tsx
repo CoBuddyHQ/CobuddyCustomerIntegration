@@ -27,6 +27,7 @@ export const EditProfileScreen = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const [form, setForm] = useState({
       name: '',
       bio: '',
@@ -36,6 +37,10 @@ export const EditProfileScreen = () => {
       langIds: [] as string[],
       interests: [] as { id: string; label: string; icon: string }[],
   });
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [form.avatarUrl]);
 
   useEffect(() => {
     setIsLoadingProfile(true);
@@ -129,14 +134,14 @@ export const EditProfileScreen = () => {
 
   if (isLoadingProfile) {
     return (
-      <SafeAreaView style={styles.root} edges={['top']}>
+      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <ActivityIndicator color={theme.colors.primary} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
 
       <View style={styles.header}>
@@ -156,8 +161,8 @@ export const EditProfileScreen = () => {
             
             <View style={styles.avatarSection}>
                 <View style={styles.avatarWrap}>
-                    {form.avatarUrl ? (
-                      <Image source={{ uri: form.avatarUrl }} style={styles.avatar} />
+                    {form.avatarUrl && !avatarFailed ? (
+                      <Image source={{ uri: form.avatarUrl }} onError={() => setAvatarFailed(true)} style={styles.avatar} />
                     ) : (
                       <View style={[styles.avatar, { justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.surface }]}>
                         <Icon name="account" size={48} color={theme.colors.textSecondary} />

@@ -467,26 +467,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     marginBottom: 12,
   },
   priceLabel: {
     fontSize: 14,
     color: theme.colors.textSecondary,
+    flex: 1,
   },
   priceAmount: {
     fontSize: 14,
     color: theme.colors.textPrimary,
     fontWeight: '500',
+    flexShrink: 0,
   },
   totalLabel: {
     fontSize: 16,
     color: theme.colors.textPrimary,
     fontWeight: 'bold',
+    flex: 1,
   },
   totalValue: {
     fontSize: 22,
     fontWeight: '900',
     color: theme.colors.primary,
+    flexShrink: 0,
   },
   totalDisclaimer: {
     fontSize: 12,

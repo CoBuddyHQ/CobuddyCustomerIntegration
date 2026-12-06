@@ -240,16 +240,16 @@ export const BookingsListScreen = () => {
               <View style={styles.itineraryGrid}>
                 <View style={styles.gridItem}>
                   <Icon name="calendar-month-outline" size={18} color={theme.colors.primary} style={styles.gridIcon} />
-                  <View>
+                  <View style={{ flex: 1 }}>
                     <Text style={styles.gridLabel}>{t('gridLabelDate', 'Date')}</Text>
                     <Text style={styles.gridValue}>{booking.date}</Text>
                   </View>
                 </View>
                 <View style={styles.gridItem}>
                   <Icon name="clock-outline" size={18} color={theme.colors.primary} style={styles.gridIcon} />
-                  <View>
+                  <View style={{ flex: 1 }}>
                     <Text style={styles.gridLabel}>{t('gridLabelTime', 'Time ({{duration}})', { duration: booking.duration })}</Text>
-                    <Text style={styles.gridValue}>{booking.time.split(' - ')[0]}</Text>
+                    <Text style={styles.gridValue}>{(booking.time || '').split(' - ')[0] || 'Unavailable'}</Text>
                   </View>
                 </View>
               </View>

@@ -16,12 +16,12 @@ export const ReferFriendScreen = () => {
         message: t('shareMessage', 'Join CoBuddy to find amazing local companions and guides! Download the app now at https://cobuddy.app'),
       });
     } catch (error) {
-      console.error(error);
+      console.warn(error);
     }
   };
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
 
       <View style={styles.header}>

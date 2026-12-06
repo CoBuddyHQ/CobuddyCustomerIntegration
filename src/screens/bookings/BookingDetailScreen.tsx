@@ -608,12 +608,20 @@ export const BookingDetailScreen = () => {
 
         {/* Payment Summary */}
         <View style={styles.sectionCard}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-            <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>{t('paymentSummary', 'PAYMENT SUMMARY')}</Text>
-            <Text style={[styles.paymentStateBadge, data.paymentStatus === 'completed' ? { color: theme.colors.success, backgroundColor: 'rgba(16, 185, 129, 0.14)' } : { color: theme.colors.primary, backgroundColor: 'rgba(212, 175, 55, 0.14)' }]}>
-              {t(`paymentState.${data.paymentStatus}`, {
-                defaultValue: data.paymentStatus === 'completed' ? 'Paid' : 'Payment pending',
-              })}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
+            <Text style={[styles.sectionTitle, { marginBottom: 0, flexShrink: 0 }]}>{t('paymentSummary', 'PAYMENT SUMMARY')}</Text>
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              style={[
+                styles.paymentStateBadge,
+                { flexShrink: 1 },
+                data.paymentStatus === 'completed'
+                  ? { color: theme.colors.success, backgroundColor: 'rgba(16, 185, 129, 0.14)' }
+                  : { color: theme.colors.primary, backgroundColor: 'rgba(212, 175, 55, 0.14)' },
+              ]}
+            >
+              {data.paymentStatus === 'completed' ? t('paymentState.completedShort', 'Paid') : t('paymentState.pendingShort', 'Payment pending')}
             </Text>
           </View>
           
@@ -714,14 +722,14 @@ const styles = StyleSheet.create({
   detailSubValue: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 4, lineHeight: 20, flexShrink: 1 },
   
   paymentStateBadge: { backgroundColor: 'rgba(255, 255, 255, 0.06)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, overflow: 'hidden', color: theme.colors.textSecondary, fontSize: 10, fontWeight: 'bold', textTransform: 'uppercase' },
-  paymentRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
-  paymentLabel: { fontSize: 15, color: theme.colors.textSecondary },
-  paymentValue: { fontSize: 15, color: theme.colors.textPrimary, fontWeight: '600' },
+  paymentRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 16 },
+  paymentLabel: { flex: 1, fontSize: 15, color: theme.colors.textSecondary },
+  paymentValue: { flexShrink: 0, fontSize: 15, color: theme.colors.textPrimary, fontWeight: '600' },
   divider: { height: 1, backgroundColor: theme.colors.border, marginVertical: 8, marginBottom: 20 },
-  paymentTotalBox: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'rgba(255, 255, 255, 0.05)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border },
+  paymentTotalBox: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, backgroundColor: 'rgba(255, 255, 255, 0.05)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border },
   paymentTotalLabel: { fontSize: 16, color: theme.colors.textPrimary, fontWeight: 'bold', marginBottom: 4 },
   paymentSubtext: { fontSize: 11, color: theme.colors.textSecondary },
-  paymentTotalValue: { fontSize: 22, color: theme.colors.primary, fontWeight: '900' },
+  paymentTotalValue: { flexShrink: 0, fontSize: 22, color: theme.colors.primary, fontWeight: '900' },
 
   safetyCard: { flexDirection: 'row', backgroundColor: theme.colors.primary, padding: 20, borderRadius: 16, alignItems: 'center' },
   safetyTitle: { fontSize: 14, fontWeight: 'bold', color: theme.colors.background, marginBottom: 4 },
@@ -755,7 +763,7 @@ const styles = StyleSheet.create({
   actionCol: { gap: 12, width: '100%' },
   primaryBtn: { width: '100%', backgroundColor: theme.colors.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, shadowColor: theme.colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
   primaryBtnText: { color: theme.colors.background, fontSize: 15, fontWeight: 'bold' },
-  secondaryBtn: { width: '100%', height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface },
+  secondaryBtn: { width: '100%', height: 52, borderRadius: 26, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface },
   secondaryBtnText: { color: theme.colors.textPrimary, fontSize: 15, fontWeight: '600' },
   ghostBtn: { width: '100%', height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   ghostBtnText: { color: theme.colors.error, fontSize: 15, fontWeight: '600' },

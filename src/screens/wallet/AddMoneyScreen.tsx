@@ -129,7 +129,7 @@ export const AddMoneyScreen = () => {
 
             <View style={styles.trustBanner}>
                     <Icon name="alert-circle-outline" size={16} color={theme.colors.warning} />
-                    <View>
+                    <View style={{ flex: 1 }}>
                 <Text style={styles.trustTitle}>{t('trustTitle', 'Checkout unavailable')}</Text>
                 <Text style={styles.trustSub}>{t('trustSub', 'No payment provider is configured. No amount will be submitted.')}</Text>
                     </View>

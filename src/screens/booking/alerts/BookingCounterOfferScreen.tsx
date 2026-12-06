@@ -158,7 +158,7 @@ export const BookingCounterOfferScreen = ({ route }: { route: any }) => {
   }
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
       
       {/* Luxury Header */}
@@ -202,7 +202,7 @@ export const BookingCounterOfferScreen = ({ route }: { route: any }) => {
           
           <View style={styles.detailRowFixed}>
             <Icon name="calendar-blank" size={20} color={theme.colors.textSecondary} style={styles.detailIcon} />
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={styles.detailLabel}>{t('detailLabelDate', 'Date')}</Text>
               <Text style={styles.detailValueFixed}>{bookingData.date}</Text>
             </View>
@@ -210,7 +210,7 @@ export const BookingCounterOfferScreen = ({ route }: { route: any }) => {
 
           <View style={styles.detailRowFixed}>
             <Icon name="map-marker-outline" size={20} color={theme.colors.textSecondary} style={styles.detailIcon} />
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={styles.detailLabel}>{t('detailLabelVenue', 'Venue')}</Text>
               <Text style={styles.detailValueFixed}>
                 {typeof bookingData.venue === 'object' ? (bookingData.venue as any)?.name : String(bookingData.venue || 'Public Cafe')}

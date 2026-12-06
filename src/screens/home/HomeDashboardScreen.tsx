@@ -114,7 +114,7 @@ export const HomeDashboardScreen = () => {
         }
       }
     } catch (err: any) {
-      console.error('[HomeDashboardScreen] Error loading home data:', err);
+      console.warn('[HomeDashboardScreen] Error loading home data:', err?.message || err);
       setError('Unable to load home data. Tap to retry.');
     } finally {
       isFetchingRef.current = false;
@@ -294,7 +294,7 @@ export const HomeDashboardScreen = () => {
                     <View style={[styles.exploreIconBox, { backgroundColor: `${cat.color || '#D4AF37'}20` }]}>
                       <Icon name={cat.icon || 'star-outline'} size={28} color={cat.color || theme.colors.primary} />
                     </View>
-                    <Text style={styles.exploreCardTitle}>{cat.title}</Text>
+                    <Text style={styles.exploreCardTitle} numberOfLines={2}>{cat.title}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -623,10 +623,10 @@ const styles = StyleSheet.create({
   },
   exploreCard: {
     backgroundColor: theme.colors.surface,
-    width: 120,
-    height: 120,
+    width: 146,
+    minHeight: 124,
     borderRadius: 16,
-    padding: 16,
+    padding: 14,
     borderWidth: 1,
     borderColor: theme.colors.border,
     justifyContent: 'space-between',
@@ -639,9 +639,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   exploreCardTitle: {
-    fontSize: 14,
+    fontSize: 13,
+    lineHeight: 17,
     fontWeight: 'bold',
     color: theme.colors.textPrimary,
+    marginTop: 10,
   },
   cardSection: {
     marginBottom: 20,

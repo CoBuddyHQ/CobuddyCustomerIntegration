@@ -66,7 +66,7 @@ export const IncidentReportScreen = () => {
         [{ text: t('okBtn', 'OK'), onPress: () => smartGoBack() }],
       );
     } catch (err) {
-      console.error('Report submission failed:', err);
+      console.warn('Report submission failed:', err);
       Alert.alert(
         'Report not submitted',
         'Could not submit report at this time. Please check your connection and try again.',

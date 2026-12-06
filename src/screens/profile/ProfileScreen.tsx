@@ -87,7 +87,7 @@ export const ProfileScreen = () => {
             try {
               await useAuthStore.getState().logout();
             } catch (err) {
-              console.error('Logout error:', err);
+              console.warn('Logout error:', err);
             }
           },
         },

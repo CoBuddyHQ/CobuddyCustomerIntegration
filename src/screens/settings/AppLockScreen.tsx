@@ -55,7 +55,7 @@ export const AppLockScreen = () => {
   const biometricName = Platform.OS === 'ios' ? 'Face ID' : t('biometricLockName', 'Biometric Lock');
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
 
       <View style={styles.header}>

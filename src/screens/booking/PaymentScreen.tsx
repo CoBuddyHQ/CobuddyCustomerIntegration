@@ -205,11 +205,11 @@ export const PaymentScreen: React.FC = () => {
           <View style={styles.divider} />
 
           <View style={styles.totalRow}>
-            <View>
+            <View style={{ flex: 1, paddingRight: 12 }}>
               <Text style={styles.totalLabel}>Booking total</Text>
               <Text style={styles.totalSubtext}>Server-reported amount; this screen does not charge or hold funds.</Text>
             </View>
-              <Text style={styles.totalValue}>{formatBookingAmount(totalAmount)}</Text>
+            <Text style={styles.totalValue}>{formatBookingAmount(totalAmount)}</Text>
           </View>
         </View>
 
@@ -469,6 +469,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     marginBottom: 12,
   },
   labelWithBadge: {
@@ -478,11 +479,13 @@ const styles = StyleSheet.create({
   feeLabel: {
     fontSize: 14,
     color: theme.colors.textSecondary,
+    flex: 1,
   },
   feeValue: {
     fontSize: 14,
     color: theme.colors.textPrimary,
     fontWeight: '600',
+    flexShrink: 0,
   },
   divider: {
     height: 1,
@@ -493,6 +496,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     paddingTop: 4,
   },
   totalLabel: {
@@ -509,6 +513,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '900',
     color: theme.colors.primary,
+    flexShrink: 0,
   },
   errorBox: {
     flexDirection: 'row',

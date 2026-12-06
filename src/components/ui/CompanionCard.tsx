@@ -80,12 +80,16 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
   onPress,
 }: CompanionCardProps) => {
   const { t } = useTranslation('common');
+  const [imgFailed, setImgFailed] = React.useState(false);
   const displayTitleName = name || displayName || 'Companion';
   const displayInitials = initials || displayTitleName.charAt(0).toUpperCase() || 'C';
   const firstGalleryUrl = Array.isArray(galleryPhotos) && galleryPhotos.length > 0
     ? (typeof galleryPhotos[0] === 'string' ? galleryPhotos[0] : galleryPhotos[0]?.url || undefined)
     : undefined;
   const resolvedPhoto = photoUrl || avatar || firstGalleryUrl || undefined;
+  React.useEffect(() => {
+    setImgFailed(false);
+  }, [resolvedPhoto]);
   const resolvedTitle = title || tagline || city || 'Verified Companion';
   const computedReviews = typeof reviews === 'object'
     ? (reviews as any)?.count ?? 0
@@ -105,8 +109,8 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
         
         {/* Avatar */}
         <View style={styles.avatarContainer}>
-          {resolvedPhoto ? (
-            <Image source={{ uri: resolvedPhoto }} style={styles.avatarImage} />
+          {resolvedPhoto && !imgFailed ? (
+            <Image source={{ uri: resolvedPhoto }} onError={() => setImgFailed(true)} style={styles.avatarImage} />
           ) : (
             <View style={styles.avatarPlaceholder}>
               <Text style={styles.avatarInitials}>{displayInitials}</Text>
@@ -297,8 +301,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
   },
   rateLabel: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 13,
     color: theme.colors.textSecondary,
   },
@@ -310,6 +317,7 @@ const styles = StyleSheet.create({
   actionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     backgroundColor: theme.colors.primary,
     paddingHorizontal: 16,
     paddingVertical: 10,

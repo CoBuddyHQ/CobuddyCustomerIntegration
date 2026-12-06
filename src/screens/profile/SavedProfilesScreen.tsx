@@ -20,6 +20,7 @@ export const SavedProfilesScreen = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedProfile, setSelectedProfile] = useState<CompanionCard | null>(null);
   const [showSheet, setShowSheet] = useState(false);
+  const [failedImageIds, setFailedImageIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     discoveryApi.getFavorites()
@@ -67,14 +68,15 @@ export const SavedProfilesScreen = () => {
         onPress={() => navigation.navigate('CompanionProfileScreen', { companionId: item.id })} accessibilityRole="button" accessibilityLabel={t('a11yGoToCompanionprofile', 'Go to CompanionProfile')}
     >
         <View style={styles.imagePlaceholder}>
-            {((item as any).photoUrl || (item as any).avatar) ? (
+            {(((item as any).photoUrl || (item as any).avatar) && !failedImageIds[item.id]) ? (
               <Image
                 source={{ uri: (item as any).photoUrl || (item as any).avatar }}
+                onError={() => setFailedImageIds(prev => ({ ...prev, [item.id]: true }))}
                 style={{ width: '100%', height: '100%', position: 'absolute', borderTopLeftRadius: 16, borderTopRightRadius: 16 }}
                 resizeMode="cover"
               />
             ) : (
-              <Icon name="account" size={40} color="rgba(255,255,255,0.1)" />
+              <Icon name="account" size={40} color="rgba(255,255,255,0.25)" />
             )}
             <TouchableOpacity 
                 style={styles.bookmarkBtn}
@@ -114,7 +116,7 @@ export const SavedProfilesScreen = () => {
   );
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
 
       <View style={styles.header}>

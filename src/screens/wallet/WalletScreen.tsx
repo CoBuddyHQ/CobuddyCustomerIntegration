@@ -95,7 +95,7 @@ export const WalletScreen = () => {
   };
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
 
       
@@ -193,7 +193,7 @@ export const WalletScreen = () => {
         
         <View style={styles.txCard}>
           <View style={styles.txHeader}>
-            <View>
+            <View style={{ flex: 1, paddingRight: 12 }}>
               <Text style={styles.sectionTitle}>{t('recentTransactions', 'Recent Transactions')}</Text>
               <TouchableOpacity style={styles.downloadRow} onPress={handleShareStatement} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yDownloadStatement', 'Download Statement')}>
                 <Icon name="download" size={14} color={theme.colors.primary} />
