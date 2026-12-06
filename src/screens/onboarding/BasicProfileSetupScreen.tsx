@@ -23,10 +23,11 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { profileApi } from '../../services/api';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
+import { useAdminValues } from '../../config/adminValues';
 import { useAuthStore } from '../../store/slices/authStore';
 import { showApiError } from '../../utils/errorHandler';
 
-const GENDER_OPTIONS = ['Male', 'Female', 'Non-binary', 'Prefer not to say'];
 const GENDER_OPTION_KEYS: Record<string, string> = {
   'Male': 'profile.genderOptions.man',
   'Female': 'profile.genderOptions.woman',
@@ -47,6 +48,9 @@ export const BasicProfileSetupScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const { user, updateUser } = useAuthStore();
+  const admin = useAdminValues();
+  const genderOptions = admin.genderOptions;
+  const activeCities = admin.cities;
   const [name, setName] = useState(user?.name || '');
   const [dob, setDob] = useState('');
   const [gender, setGender] = useState(user?.gender || '');
@@ -63,6 +67,7 @@ export const BasicProfileSetupScreen = () => {
 
   React.useEffect(() => {
     FlowTracker.saveActiveScreen('BasicProfileSetupScreen');
+    syncRemoteConfigAndMasterData(true).catch(() => {});
   }, []);
 
   const { t } = useTranslation(['onboarding']);
@@ -284,13 +289,13 @@ export const BasicProfileSetupScreen = () => {
                 </TouchableOpacity>
                 {showGender && (
                   <View style={styles.dropdown}>
-                    {GENDER_OPTIONS.map(g => (
+                    {genderOptions.map(g => (
                       <TouchableOpacity
                         key={g}
                         style={styles.dropdownItem}
                         onPress={() => { setGender(g); setShowGender(false); }} accessibilityRole="button" accessibilityLabel={t('profile.a11ySelectGender', 'Select gender')}>
                         <Text style={[styles.dropdownText, g === gender && styles.dropdownTextActive]}>
-                          {t(GENDER_OPTION_KEYS[g], g)}
+                          {t(GENDER_OPTION_KEYS[g] || g, g)}
                         </Text>
                       </TouchableOpacity>
                     ))}
@@ -319,6 +324,33 @@ export const BasicProfileSetupScreen = () => {
                   />
                 </View>
               </View>
+              {activeCities.length > 0 && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }} contentContainerStyle={{ gap: 8 }}>
+                  {activeCities.map((c) => {
+                    const selectedCity = city.trim().toLowerCase() === c.name.trim().toLowerCase();
+                    return (
+                      <TouchableOpacity
+                        key={c.id}
+                        onPress={() => { setCity(c.name); if (cityError) setCityError(''); }}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 6,
+                          borderRadius: 16,
+                          borderWidth: 1,
+                          borderColor: selectedCity ? theme.colors.primary : theme.colors.border,
+                          backgroundColor: selectedCity ? 'rgba(212,175,55,0.15)' : theme.colors.surface,
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={c.name}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: selectedCity ? theme.colors.primary : theme.colors.textSecondary }}>
+                          {c.name}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              )}
               {cityError ? <Text style={styles.errorText}>{cityError}</Text> : null}
             </View>
 

@@ -13,7 +13,9 @@ import { useUserPreferencesStore } from '../../store/slices/userPreferencesStore
 import { selectInterests } from '../../store/selectors/userPreferencesSelectors';
 import { INTEREST_MAPPING } from '../../constants/uiConstants';
 import { useAuthStore } from '../../store/slices/authStore';
+import { useAdminValues } from '../../config/adminValues';
 import { discoveryApi, CompanionCard as CompanionCardType } from '../../services/api';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 
 const DEFAULT_CATEGORIES: discoveryApi.HomeCategory[] = [
   { id: 'coffee', title: 'Coffee Meetups', icon: 'coffee', color: '#D4AF37' },
@@ -36,12 +38,14 @@ export const HomeDashboardScreen = () => {
   const [categories, setCategories] = useState<discoveryApi.HomeCategory[]>(DEFAULT_CATEGORIES);
   const [featuredList, setFeaturedList] = useState<CompanionCardType[]>(DEFAULT_FEATURED_LIST);
   const [campaigns, setCampaigns] = useState<discoveryApi.Campaign[]>([]);
+  const [specialEvents, setSpecialEvents] = useState<any[]>([]);
   const [campaignsAvailable, setCampaignsAvailable] = useState(true);
   const [notificationCount, setNotificationCount] = useState(0);
   const [bookingCount, setBookingCount] = useState(0);
   const [activeBooking, setActiveBooking] = useState<any | null>(null);
 
   const { user, updateUser } = useAuthStore();
+  const admin = useAdminValues();
   const selectedInterests = useUserPreferencesStore(selectInterests);
 
   const sortedCategories = React.useMemo(() => {
@@ -86,6 +90,9 @@ export const HomeDashboardScreen = () => {
         }
         if (Array.isArray(homeData.campaigns)) {
           setCampaigns(homeData.campaigns);
+        }
+        if (Array.isArray((homeData as any).specialEvents)) {
+          setSpecialEvents((homeData as any).specialEvents);
         }
         setCampaignsAvailable(homeData.campaignsAvailable !== false);
         setNotificationCount(homeData.quickAccess?.notificationCount || 0);
@@ -133,6 +140,7 @@ export const HomeDashboardScreen = () => {
 
   const handleRefresh = () => {
     setRefreshing(true);
+    syncRemoteConfigAndMasterData(true).catch(() => {});
     loadHomeData(false);
   };
 
@@ -343,10 +351,44 @@ export const HomeDashboardScreen = () => {
           </View>
         </View>
 
+        {/* Special Events from Admin DB */}
+        {(specialEvents.length > 0 || admin.specialEvents.length > 0) && (
+          <View style={styles.campaignsContainer}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.campaignsScroll}>
+              {(specialEvents.length > 0 ? specialEvents : admin.specialEvents).map((ev: any) => (
+                <TouchableOpacity
+                  key={ev.id}
+                  style={[styles.campaignCard, { borderColor: 'rgba(212, 175, 55, 0.4)' }]}
+                  activeOpacity={0.85}
+                  onPress={() => navigation.navigate('DiscoverTab', {
+                    screen: 'DiscoverScreen',
+                    initial: false,
+                    params: ev.linkedCategory ? { category: ev.linkedCategory } : undefined,
+                  } as never)}
+                >
+                  <View style={styles.campaignBadge}>
+                    <Icon name="calendar-star" size={12} color="#D4AF37" />
+                    <Text style={styles.campaignBadgeText}>{ev.cityName ? `${ev.cityName} EVENT` : 'SPECIAL EVENT'}</Text>
+                  </View>
+                  <Text style={styles.campaignTitle}>{ev.title}</Text>
+                  <Text style={styles.campaignMessage} numberOfLines={2}>{ev.description}</Text>
+                  {ev.endDate ? (
+                    <Text style={styles.campaignValidity}>
+                      Until {new Date(ev.endDate).toLocaleDateString()}
+                    </Text>
+                  ) : null}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
         {/* Featured Companions Section */}
         <View style={styles.featuredSection}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>{t('featuredCompanions', 'Featured Companions')}</Text>
+            <Text style={styles.sectionTitle}>
+              {admin.discoveryUi?.featuredSectionTitle || t('featuredCompanions', 'Featured Companions')}
+            </Text>
             <TouchableOpacity onPress={() => navigation.navigate('DiscoverTab')} accessibilityRole="button" accessibilityLabel={t('a11yViewAll', 'View All')}>
               <Text style={styles.viewAllText}>{t('viewAll', 'View All')}</Text>
             </TouchableOpacity>

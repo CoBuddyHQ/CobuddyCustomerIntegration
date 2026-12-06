@@ -5,20 +5,29 @@ import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
+import { useAdminValues } from '../../config/adminValues';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import i18n from '../../i18n';
-
-const LANGUAGES = [
-    { id: 'en', name: 'English', sub: 'US & UK' },
-    { id: 'hi', name: 'Hindi (हिंदी)', sub: 'India' },
-    { id: 'mr', name: 'Marathi (मराठी)', sub: 'Maharashtra, India' },
-    { id: 'gu', name: 'Gujarati (ગુજરાતી)', sub: 'Gujarat, India' },
-    { id: 'bn', name: 'Bengali (বাংলা)', sub: 'West Bengal, India' },
-];
 
 export const LanguageSelectionScreen = () => { 
   const { t } = useTranslation('settings.languageSelection');
   const { smartGoBack } = useSmartNavigation();
+  const admin = useAdminValues();
   const [selectedLang, setSelectedLang] = useState(i18n.language || 'en');
+
+  React.useEffect(() => {
+    syncRemoteConfigAndMasterData(true).catch(() => {});
+  }, []);
+
+  const LANGUAGES = React.useMemo(
+    () =>
+      admin.appLanguages.map((al) => ({
+        id: al.code,
+        name: al.name,
+        sub: al.code.toUpperCase(),
+      })),
+    [admin.appLanguages],
+  );
 
   const handleSelectLanguage = (langId: string) => {
     setSelectedLang(langId);

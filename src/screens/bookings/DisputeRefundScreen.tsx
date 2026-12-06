@@ -9,10 +9,15 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { bookingApi, Booking as BookingApiType } from '../../services/api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { adminValues } from '../../config/adminValues';
+import { useAdminValues } from '../../config/adminValues';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 
 export const DisputeRefundScreen = () => { 
   const { t } = useTranslation('bookings.dispute');
+  const admin = useAdminValues();
+  React.useEffect(() => {
+    syncRemoteConfigAndMasterData(true).catch(() => {});
+  }, []);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'DisputeRefundScreen'>>();
@@ -100,21 +105,30 @@ export const DisputeRefundScreen = () => {
         <Text style={styles.sectionTitle}>{t('sectionCategory', 'ISSUE CATEGORY')}</Text>
         
         <View style={styles.reasonsContainer}>
-          {adminValues.disputeReasons.map((reasonKey) => (
-            <TouchableOpacity 
-              key={reasonKey} 
-              style={[styles.reasonRow, selectedCategory === reasonKey && styles.reasonRowActive]}
-              onPress={() => setSelectedCategory(reasonKey)}
-              activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t(`category.${reasonKey}`, reasonKey.replace(/_/g, ' '))}
-            >
-              <Text style={[styles.reasonText, selectedCategory === reasonKey && styles.reasonTextActive]}>
-                {t(`category.${reasonKey}`, reasonKey.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' '))}
-              </Text>
-              <View style={[styles.radioCircle, selectedCategory === reasonKey && styles.radioCircleActive]}>
-                {selectedCategory === reasonKey && <View style={styles.radioInner} />}
-              </View>
-            </TouchableOpacity>
-          ))}
+          {admin.disputeReasonOptions.map((item) => {
+            const reasonKey = item.code;
+            const label =
+              item.label ||
+              reasonKey
+                .split('_')
+                .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                .join(' ');
+            return (
+              <TouchableOpacity 
+                key={reasonKey} 
+                style={[styles.reasonRow, selectedCategory === reasonKey && styles.reasonRowActive]}
+                onPress={() => setSelectedCategory(reasonKey)}
+                activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t(`category.${reasonKey}`, label)}
+              >
+                <Text style={[styles.reasonText, selectedCategory === reasonKey && styles.reasonTextActive]}>
+                  {t(`category.${reasonKey}`, label)}
+                </Text>
+                <View style={[styles.radioCircle, selectedCategory === reasonKey && styles.radioCircleActive]}>
+                  {selectedCategory === reasonKey && <View style={styles.radioInner} />}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         <Text style={styles.sectionTitle}>{t('sectionDesc', 'DETAILED DESCRIPTION')}</Text>

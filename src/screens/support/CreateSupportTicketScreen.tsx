@@ -5,19 +5,48 @@ import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
+import { useAdminValues } from '../../config/adminValues';
 import { supportApi } from '../../services/api';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 
+const TICKET_ICONS: Record<string, string> = {
+  payment: 'credit-card-outline',
+  payout: 'credit-card-outline',
+  booking: 'calendar-check-outline',
+  session: 'calendar-check-outline',
+  safety: 'shield-alert-outline',
+  incident: 'shield-alert-outline',
+  verification: 'card-account-details-outline',
+  account: 'account-cog-outline',
+  dispute: 'scale-balance',
+  marketing: 'bullhorn-outline',
+  promo: 'tag-outline',
+  feedback: 'message-draw',
+};
 
+function resolveTicketIcon(code: string): string {
+  const lower = code.toLowerCase();
+  const hit = Object.keys(TICKET_ICONS).find((k) => lower.includes(k));
+  return hit ? TICKET_ICONS[hit] : 'help-circle-outline';
+}
 
 export const CreateSupportTicketScreen = () => { 
   const { t } = useTranslation('support.createTicket');
+  const admin = useAdminValues();
 
-  const CATEGORIES = [
-  { id: 'payment', label: t('ticket.paymentRefunds', 'Payment & Refunds'), icon: 'credit-card-outline' },
-  { id: 'booking', label: t('ticket.bookingIssue', 'Booking Issue'), icon: 'calendar-check-outline' },
-  { id: 'safety', label: t('ticket.safetyConcern', 'Report a Safety Concern'), icon: 'shield-alert-outline' },
-  { id: 'account', label: t('ticket.techSupport', 'Account & Tech Support'), icon: 'account-cog-outline' }
-];
+  React.useEffect(() => {
+    syncRemoteConfigAndMasterData(true).catch(() => {});
+  }, []);
+
+  const CATEGORIES = React.useMemo(
+    () =>
+      admin.ticketCategoryOptions.map((item) => ({
+        id: item.code,
+        label: item.label,
+        icon: resolveTicketIcon(item.code),
+      })),
+    [admin.ticketCategoryOptions],
+  );
 
   const { smartGoBack } = useSmartNavigation();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);

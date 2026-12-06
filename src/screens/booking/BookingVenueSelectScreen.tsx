@@ -8,66 +8,28 @@ import {
   TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTranslation } from 'react-i18next';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useBookingStore } from '../../store/slices/bookingStore';
-import { adminValues } from '../../config/adminValues';
+import { useAdminValues } from '../../config/adminValues';
 import { selectSetDraftBooking } from '../../store/selectors/bookingSelectors';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { getVenues, VenueItem } from '../../services/api/discovery.api';
+import { getVenues, syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 
-// Curated verified safe public venues in accordance with CoBuddy Safety Architecture
-const SAFE_VENUES: { id: string; name: string; address: string; icon: string; type: string; placeType?: string; area?: string }[] = [
-  {
-    id: 'venue-ngma-blr',
-    name: 'National Gallery of Modern Art (NGMA)',
-    address: '49, Manikyavelu Mansion, Palace Rd, Vasanth Nagar, Bengaluru',
-    icon: 'museum',
-    type: 'museum',
-    placeType: 'GALLERY',
-    area: 'Vasanth Nagar',
-  },
-  {
-    id: 'venue-thirdwave-koramangala',
-    name: 'Third Wave Coffee - Koramangala',
-    address: '80 Feet Rd, 4th Block, Koramangala, Bengaluru',
-    icon: 'coffee',
-    type: 'cafe',
-    placeType: 'CAFE',
-    area: 'Koramangala',
-  },
-  {
-    id: 'venue-cubbon-park',
-    name: 'Cubbon Park - Band Stand',
-    address: 'Kasturba Rd, Sampangi Rama Nagara, Bengaluru',
-    icon: 'tree',
-    type: 'park',
-    placeType: 'PARK',
-    area: 'Sampangi Rama Nagara',
-  },
-  {
-    id: 'venue-starbucks-indiranagar',
-    name: 'Starbucks Reserve - Indiranagar',
-    address: '100 Feet Rd, HAL 2nd Stage, Indiranagar, Bengaluru',
-    icon: 'coffee',
-    type: 'cafe',
-    placeType: 'CAFE',
-    area: 'Indiranagar',
-  },
-  {
-    id: 'venue-forum-mall',
-    name: 'The Forum Mall - Koramangala',
-    address: 'Hosur Rd, Chikku Lakshmaiah Layout, Koramangala, Bengaluru',
-    icon: 'shopping',
-    type: 'shopping_mall',
-    placeType: 'MALL',
-    area: 'Koramangala',
-  },
-];
+function resolveVenueIcon(placeType?: string): string {
+  const up = (placeType || '').toUpperCase();
+  if (up.includes('CAFE') || up.includes('COFFEE')) return 'coffee';
+  if (up.includes('MALL') || up.includes('SHOP')) return 'shopping';
+  if (up.includes('GALLERY') || up.includes('MUSEUM')) return 'museum';
+  if (up.includes('PARK')) return 'tree';
+  if (up.includes('RESTAURANT') || up.includes('DINING')) return 'silverware-fork-knife';
+  if (up.includes('MOVIE') || up.includes('THEATER')) return 'movie';
+  return 'map-marker';
+}
 
 export const BookingVenueSelectScreen = () => { 
   const { t } = useTranslation('booking.venueSelect');
@@ -75,31 +37,32 @@ export const BookingVenueSelectScreen = () => {
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'BookingVenueSelectScreen'>>();
   const setDraftBooking = useBookingStore(selectSetDraftBooking);
+  const admin = useAdminValues();
 
   const { activity, companionId, companionName } = route.params || {};
 
-  const [venues, setVenues] = useState<any[]>(SAFE_VENUES);
+  const [venues, setVenues] = useState<any[]>([]);
   const [selectedVenueId, setSelectedVenueId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPlaceType, setSelectedPlaceType] = useState<string | null>(null);
 
-  useEffect(() => {
-    let isMounted = true;
-    getVenues().then((remoteVenues) => {
-      if (isMounted && remoteVenues && remoteVenues.length > 0) {
-        const formatted = remoteVenues.map((v) => ({
-          ...v,
-          type: (v.placeType || 'cafe').toLowerCase(),
-          icon: (v.placeType || '').toUpperCase() === 'CAFE' ? 'coffee' :
-                (v.placeType || '').toUpperCase() === 'MALL' ? 'shopping' :
-                (v.placeType || '').toUpperCase() === 'GALLERY' ? 'museum' :
-                (v.placeType || '').toUpperCase() === 'PARK' ? 'tree' : 'map-marker',
-        }));
-        setVenues(formatted);
-      }
-    }).catch(() => {});
-    return () => { isMounted = false; };
-  }, []);
+  useFocusEffect(
+    React.useCallback(() => {
+      let isMounted = true;
+      syncRemoteConfigAndMasterData(true).catch(() => {});
+      getVenues().then((remoteVenues) => {
+        if (isMounted && Array.isArray(remoteVenues)) {
+          const formatted = remoteVenues.map((v) => ({
+            ...v,
+            type: (v.placeType || 'cafe').toLowerCase(),
+            icon: resolveVenueIcon(v.placeType),
+          }));
+          setVenues(formatted);
+        }
+      }).catch(() => {});
+      return () => { isMounted = false; };
+    }, [])
+  );
 
   const handleBack = () => {
     smartGoBack();
@@ -108,7 +71,7 @@ export const BookingVenueSelectScreen = () => {
   const handleNext = () => {
     if (!selectedVenueId) return;
     
-    const venue = venues.find(v => v.id === selectedVenueId) || SAFE_VENUES.find(v => v.id === selectedVenueId);
+    const venue = venues.find(v => v.id === selectedVenueId);
     if (!venue) return;
 
     setDraftBooking({
@@ -190,7 +153,7 @@ export const BookingVenueSelectScreen = () => {
                 {t('all', 'All')}
               </Text>
             </TouchableOpacity>
-            {adminValues.venue.allowedPlaceTypes.map((type) => (
+            {admin.venue.allowedPlaceTypes.map((type) => (
               <TouchableOpacity
                 key={type}
                 style={[styles.filterChip, selectedPlaceType === type && styles.filterChipActive]}

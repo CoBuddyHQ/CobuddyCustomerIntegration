@@ -6,21 +6,22 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
-import { adminValues } from '../../config/adminValues';
+import { useAdminValues } from '../../config/adminValues';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { profileApi } from '../../services/api';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { extractErrorMessage } from '../../utils/errorHandler';
 import { useAuthStore } from '../../store/slices/authStore';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-
-const INTERESTS_DATA = adminValues.activityCategories;
 
 export const EditProfileScreen = () => {
   const { t } = useTranslation('profile.edit');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'EditProfileScreen'>>();
+  const admin = useAdminValues();
+  const interestsData = admin.activityCategories;
   
   const { user, updateUser } = useAuthStore();
   const [isSaving, setIsSaving] = useState(false);
@@ -38,6 +39,7 @@ export const EditProfileScreen = () => {
 
   useEffect(() => {
     setIsLoadingProfile(true);
+    syncRemoteConfigAndMasterData(true).catch(() => {});
     profileApi.getProfile().then(p => {
       if (p) {
         setForm(prev => ({
@@ -48,11 +50,13 @@ export const EditProfileScreen = () => {
           avatarUrl: p.avatar || user?.avatar || '',
           languages: p.spokenLanguages || [],
           langIds: p.spokenLanguages || [],
-          interests: (p.interests || []).map((id: string) => INTERESTS_DATA.find(d => d.id === id) || { id, label: id, icon: 'star' }),
+          interests: (p.interests || []).map((id: string) =>
+            interestsData.find(d => d.id === id || d.label === id) || { id, label: id, icon: 'star' },
+          ),
         }));
       }
     }).catch(() => {}).finally(() => setIsLoadingProfile(false));
-  }, [user?.avatar]);
+  }, [user?.avatar, interestsData]);
 
   // Handle incoming params from sub-screens (Location, Interests, Languages)
   useEffect(() => {
@@ -62,7 +66,7 @@ export const EditProfileScreen = () => {
       if (route.params?.updatedInterests) {
           // Map IDs back to full interest objects for rendering the grid
           const newInterests = route.params.updatedInterests.map((id: string) => {
-              return INTERESTS_DATA.find(i => i.id === id) || { id, label: id, icon: 'star' };
+              return interestsData.find(i => i.id === id || i.label === id) || { id, label: id, icon: 'star' };
           });
           setForm(prev => ({ ...prev, interests: newInterests }));
       }
@@ -73,7 +77,7 @@ export const EditProfileScreen = () => {
               langIds: (route.params?.updatedLangIds as string[]) || prev.langIds 
           }));
       }
-  }, [route.params]);
+  }, [route.params, interestsData]);
 
   const updateForm = (key: string, value: string) => {
       setForm(prev => ({ ...prev, [key]: value }));

@@ -6,21 +6,53 @@ import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
+import { useAdminValues } from '../../config/adminValues';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-
-const RECENT_LOCATIONS = [
-    { id: '1', mainText: 'Mumbai, MH', subText: 'Maharashtra, India', icon: 'map-marker-outline' },
-    { id: '2', mainText: 'Bandra West', subText: 'Mumbai, MH', icon: 'history' },
-    { id: '3', mainText: 'Andheri East', subText: 'Mumbai, MH', icon: 'history' },
-];
 
 export const LocationSelectionScreen = () => { 
   const { t } = useTranslation('booking.locationSelection');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
+  const admin = useAdminValues();
   const [searchQuery, setSearchQuery] = useState('');
   const [isLocating, setIsLocating] = useState(false);
+
+  React.useEffect(() => {
+    syncRemoteConfigAndMasterData(true).catch(() => {});
+  }, []);
+
+  const cityItems = React.useMemo(
+    () =>
+      admin.cities.map((c) => ({
+        id: c.id,
+        mainText: c.name,
+        subText: c.state ? `${c.state}, India` : 'Active CoBuddy City',
+        icon: 'map-marker-outline',
+      })),
+    [admin.cities],
+  );
+
+  const areaItems = React.useMemo(() => {
+    const cityById = new Map(admin.cities.map((c) => [c.id, c.name]));
+    return admin.areas.map((a) => ({
+      id: `area-${a.id}`,
+      mainText: `${a.name}${a.cityId && cityById.get(a.cityId) ? `, ${cityById.get(a.cityId)}` : ''}`,
+      subText: (a.cityId && cityById.get(a.cityId)) || 'Service Area',
+      icon: 'map-marker-radius-outline',
+    }));
+  }, [admin.cities, admin.areas]);
+
+  const filteredMatches = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return [...cityItems, ...areaItems].filter(
+      (item) =>
+        item.mainText.toLowerCase().includes(q) ||
+        item.subText.toLowerCase().includes(q),
+    );
+  }, [searchQuery, cityItems, areaItems]);
 
   const handleUseCurrentLocation = () => {
       setIsLocating(true);
@@ -103,12 +135,12 @@ export const LocationSelectionScreen = () => {
 
         {searchQuery.length === 0 && (
             <View style={styles.section}>
-                <Text style={styles.sectionTitle}>{t('sectionTitle', 'RECENT & SAVED')}</Text>
+                <Text style={styles.sectionTitle}>{t('sectionTitle', 'AVAILABLE CITIES')}</Text>
                 <View style={styles.card}>
-                    {RECENT_LOCATIONS.map((loc, index) => (
+                    {cityItems.map((loc, index) => (
                         <TouchableOpacity 
                             key={loc.id} 
-                            style={[styles.row, index !== RECENT_LOCATIONS.length - 1 && styles.borderBottom]}
+                            style={[styles.row, index !== cityItems.length - 1 && styles.borderBottom]}
                             activeOpacity={0.7}
                             onPress={() => handleSelectLocation(loc.mainText)} accessibilityRole="button" accessibilityLabel={t('a11ySelectLocation', 'Select {{location}}', { location: loc.mainText })}
                         >
@@ -128,6 +160,23 @@ export const LocationSelectionScreen = () => {
         {searchQuery.length > 0 && (
             <View style={styles.section}>
                 <View style={styles.card}>
+                    {filteredMatches.map((loc, index) => (
+                      <TouchableOpacity
+                        key={loc.id}
+                        style={[styles.row, index !== filteredMatches.length - 1 && styles.borderBottom]}
+                        activeOpacity={0.7}
+                        onPress={() => handleSelectLocation(loc.mainText)}
+                        accessibilityRole="button"
+                      >
+                        <View style={styles.iconWrap}>
+                          <Icon name={loc.icon} size={20} color={theme.colors.primary} />
+                        </View>
+                        <View style={styles.meta}>
+                          <Text style={styles.title}>{loc.mainText}</Text>
+                          <Text style={styles.sub}>{loc.subText}</Text>
+                        </View>
+                      </TouchableOpacity>
+                    ))}
                     <TouchableOpacity style={styles.row} activeOpacity={0.7} onPress={() => handleSelectLocation(searchQuery)} accessibilityRole="button" accessibilityLabel={t('a11ySelectSearchedLocation', 'Select {{location}}', { location: searchQuery })}>
                         <View style={styles.iconWrap}>
                             <Icon name="map-marker" size={20} color={theme.colors.primary} />

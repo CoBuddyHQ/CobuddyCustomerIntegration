@@ -6,13 +6,18 @@ import { useRoute, RouteProp } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
-import { adminValues } from '../../config/adminValues';
+import { useAdminValues } from '../../config/adminValues';
 import { safetyApi } from '../../services/api';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { RootStackParamList } from '../../types/navigation';
 
 export const IncidentReportScreen = () => { 
   const { t } = useTranslation('safety.report');
-  const INCIDENT_TYPES = adminValues.incidentTypes;
+  const admin = useAdminValues();
+  const INCIDENT_TYPES = admin.incidentTypeOptions;
+  React.useEffect(() => {
+    syncRemoteConfigAndMasterData(true).catch(() => {});
+  }, []);
   const route = useRoute<any>();
   const { smartGoBack } = useSmartNavigation();
 
@@ -111,8 +116,9 @@ export const IncidentReportScreen = () => {
 
           <Text style={styles.sectionTitle}>{t('whatHappened', 'WHAT HAPPENED?')}</Text>
           <View style={styles.typeContainer}>
-            {INCIDENT_TYPES.map(type => {
-              const label = type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+            {INCIDENT_TYPES.map(item => {
+              const type = item.code;
+              const label = item.label || type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
               return (
                 <TouchableOpacity 
                   key={type} 

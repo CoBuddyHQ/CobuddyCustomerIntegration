@@ -12,23 +12,23 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useUserPreferencesStore } from '../../store/slices/userPreferencesStore';
-import { adminValues } from '../../config/adminValues';
+import { useAdminValues } from '../../config/adminValues';
 import { selectInterests, selectSetInterests } from '../../store/selectors/userPreferencesSelectors';
 import { profileApi } from '../../services/api';
-import { getMasterData } from '../../services/api/discovery.api';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { showApiError } from '../../utils/errorHandler';
 import { FlowTracker } from '../../services/flowTracker';
-
-const MIN_SELECT = 3;
-const MAX_SELECT = 10;
 
 export const InterestSelectionScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'InterestSelectionScreen'>>();
   const { t } = useTranslation(['onboarding']);
+  const admin = useAdminValues();
 
-  const [interestsData, setInterestsData] = useState(adminValues.activityCategories);
+  const interestsData = admin.activityCategories;
+  const MIN_SELECT = admin.customerInterestSelectionLimits?.min ?? 3;
+  const MAX_SELECT = admin.customerInterestSelectionLimits?.max ?? 10;
 
   
   const isEditMode = route.params?.isEditMode || false;
@@ -42,9 +42,7 @@ export const InterestSelectionScreen = () => {
 
   React.useEffect(() => {
     FlowTracker.saveActiveScreen('InterestSelectionScreen');
-    getMasterData().then(() => {
-      setInterestsData([...adminValues.activityCategories]);
-    });
+    syncRemoteConfigAndMasterData(true).catch(() => {});
   }, []);
 
   const toggle = (id: string) => {

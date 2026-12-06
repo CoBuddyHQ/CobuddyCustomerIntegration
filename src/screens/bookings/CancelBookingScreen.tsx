@@ -11,11 +11,16 @@ import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useBookingStore } from '../../store/slices/bookingStore';
 import { selectCancelBooking } from '../../store/selectors/bookingSelectors';
-import { adminValues } from '../../config/adminValues';
+import { useAdminValues } from '../../config/adminValues';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { ActivityIndicator } from 'react-native';
 
 export const CancelBookingScreen = () => { 
   const { t } = useTranslation('bookings.cancel');
+  const admin = useAdminValues();
+  React.useEffect(() => {
+    syncRemoteConfigAndMasterData(true).catch(() => {});
+  }, []);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'CancelBookingScreen'>>();
@@ -61,7 +66,7 @@ export const CancelBookingScreen = () => {
     ? (parsedDate.getTime() - Date.now()) / (1000 * 60 * 60)
     : Number.NaN;
 
-  const { tier1, tier2, tier3 } = adminValues.cancellationRefundTiers;
+  const { tier1, tier2, tier3 } = admin.cancellationRefundTiers;
   let refundPercent = Number.isFinite(hoursUntilSession) ? 100 : 0;
   let refundText = Number.isFinite(hoursUntilSession)
     ? t('refundText.tier1', 'Cancellation policy assessment: ')
@@ -190,21 +195,25 @@ export const CancelBookingScreen = () => {
         <Text style={styles.sectionTitle}>{t('sectionTitle', 'WHY ARE YOU CANCELLING?')}</Text>
         
         <View style={styles.reasonsContainer}>
-          {adminValues.cancellationReasons.map((reasonKey) => (
-            <TouchableOpacity 
-              key={reasonKey} 
-              style={[styles.reasonRow, selectedReason === reasonKey && styles.reasonRowActive]}
-              onPress={() => setSelectedReason(reasonKey)}
-              activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t(`reason.${reasonKey}`, reasonKey.replace(/_/g, ' '))}
-            >
-              <Text style={[styles.reasonText, selectedReason === reasonKey && styles.reasonTextActive]}>
-                {t(`reason.${reasonKey}`, reasonKey.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()))}
-              </Text>
-              <View style={[styles.radioCircle, selectedReason === reasonKey && styles.radioCircleActive]}>
-                {selectedReason === reasonKey && <View style={styles.radioInner} />}
-              </View>
-            </TouchableOpacity>
-          ))}
+          {admin.cancellationReasonOptions.map((item) => {
+            const reasonKey = item.code;
+            const fallbackLabel = item.label || reasonKey.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+            return (
+              <TouchableOpacity 
+                key={reasonKey} 
+                style={[styles.reasonRow, selectedReason === reasonKey && styles.reasonRowActive]}
+                onPress={() => setSelectedReason(reasonKey)}
+                activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t(`reason.${reasonKey}`, fallbackLabel)}
+              >
+                <Text style={[styles.reasonText, selectedReason === reasonKey && styles.reasonTextActive]}>
+                  {t(`reason.${reasonKey}`, fallbackLabel)}
+                </Text>
+                <View style={[styles.radioCircle, selectedReason === reasonKey && styles.radioCircleActive]}>
+                  {selectedReason === reasonKey && <View style={styles.radioInner} />}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </View>
         
       </ScrollView>

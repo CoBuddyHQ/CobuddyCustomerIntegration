@@ -12,7 +12,9 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useUserPreferencesStore } from '../../store/slices/userPreferencesStore';
 import { selectInterests } from '../../store/selectors/userPreferencesSelectors';
 import { INTEREST_MAPPING } from '../../constants/uiConstants';
+import { useAdminValues } from '../../config/adminValues';
 import { discoveryApi, CompanionCard as CompanionCardType } from '../../services/api';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 
 const FILTER_STATUS = ['All', 'Available Today', 'Top Rated', 'Nearby'];
 const FILTER_STATUS_KEYS: Record<string, string> = {
@@ -97,18 +99,31 @@ const CustomSlider = ({ value, onValueChange, min, max, step, prefix = '', suffi
 
 export const DiscoverScreen = () => {
   const { t } = useTranslation(['discover']);
+  const admin = useAdminValues();
 
-  const MODAL_CATEGORIES = React.useMemo(() => [
-    { id: 'coffee', label: t('categories.coffeeMeetups', 'Coffee Meetups'), aliases: ['int-3', 'cafe', 'coffee', 'cafe hopping', 'cafe_conversation'] },
-    { id: 'movie', label: t('categories.movieBuffs', 'Movie Buffs'), aliases: ['int-4', 'movie', 'movies', 'cinema'] },
-    { id: 'study', label: t('categories.studyBuddy', 'Study Buddy'), aliases: ['int-9', 'study', 'bookstore', 'literature'] },
-    { id: 'city', label: t('categories.cityWalk', 'City Walk'), aliases: ['int-7', 'city', 'walk', 'city walks', 'city_walk'] },
-    { id: 'food', label: 'Food & Dining', aliases: ['int-1', 'dining', 'food tastings', 'italian cuisine', 'food_experience'] },
-    { id: 'art', label: 'Art & Culture', aliases: ['int-2', 'art galleries', 'museums', 'art_culture'] },
-    { id: 'events', label: 'Concerts & Events', aliases: ['int-5', 'int-8', 'live music', 'nightlife', 'events'] },
-    { id: 'wellness', label: 'Fitness & Walk', aliases: ['int-6', 'fitness', 'workout', 'parks', 'wellness_walk'] },
-    { id: 'shopping', label: 'Shopping & Style', aliases: ['int-10', 'shopping', 'lifestyle', 'shopping_assistance'] },
-  ], [t]);
+  React.useEffect(() => {
+    syncRemoteConfigAndMasterData(true).catch(() => {});
+  }, []);
+
+  const MODAL_CATEGORIES = React.useMemo(() => {
+    const live = (admin.activityCategories || []).map((c) => ({
+      id: c.id,
+      label: c.label,
+      aliases: [c.id.toLowerCase(), c.label.toLowerCase(), (c.type || '').toLowerCase()],
+    }));
+    const base = [
+      { id: 'coffee', label: t('categories.coffeeMeetups', 'Coffee Meetups'), aliases: ['int-3', 'cafe', 'coffee', 'cafe hopping', 'cafe_conversation'] },
+      { id: 'movie', label: t('categories.movieBuffs', 'Movie Buffs'), aliases: ['int-4', 'movie', 'movies', 'cinema'] },
+      { id: 'study', label: t('categories.studyBuddy', 'Study Buddy'), aliases: ['int-9', 'study', 'bookstore', 'literature'] },
+      { id: 'city', label: t('categories.cityWalk', 'City Walk'), aliases: ['int-7', 'city', 'walk', 'city walks', 'city_walk'] },
+      { id: 'food', label: 'Food & Dining', aliases: ['int-1', 'dining', 'food tastings', 'italian cuisine', 'food_experience'] },
+      { id: 'art', label: 'Art & Culture', aliases: ['int-2', 'art galleries', 'museums', 'art_culture'] },
+      { id: 'events', label: 'Concerts & Events', aliases: ['int-5', 'int-8', 'live music', 'nightlife', 'events'] },
+      { id: 'wellness', label: 'Fitness & Walk', aliases: ['int-6', 'fitness', 'workout', 'parks', 'wellness_walk'] },
+      { id: 'shopping', label: 'Shopping & Style', aliases: ['int-10', 'shopping', 'lifestyle', 'shopping_assistance'] },
+    ];
+    return live.length > 0 ? live : base;
+  }, [admin.activityCategories, t]);
 
   const selectedInterests = useUserPreferencesStore(selectInterests);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();

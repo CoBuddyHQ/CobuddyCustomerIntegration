@@ -5,40 +5,53 @@ import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
+import { useAdminValues } from '../../config/adminValues';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
+
+const POLICY_ICONS: Record<string, string> = {
+  TERMS_OF_SERVICE: 'file-document-outline',
+  PRIVACY_POLICY: 'shield-account-outline',
+  COMMUNITY_GUIDELINES: 'account-group-outline',
+  REFUND_POLICY: 'cash-refund',
+};
 
 export const LegalAgreementsScreen = () => { 
   const { t } = useTranslation('settings.legalAgreements');
+  const admin = useAdminValues();
 
-  const LEGAL_DOCS = [
-    {
-      id: 'tos',
-      title: t('legal.terms', 'Terms of Service'),
-      sub: t('legal.termsSub', 'Last updated: June 2026'),
-      icon: 'file-document-outline',
-      body: 'CoBuddy connects verified adults for strictly non-romantic, public social companionship experiences. Users must remain respectful, uphold platform safety rules, keep payments within the platform, and honor scheduled commitments.',
-    },
-    {
-      id: 'privacy',
-      title: t('legal.privacy', 'Privacy Policy'),
-      sub: t('legal.privacySub', 'Last updated: June 2026'),
-      icon: 'shield-account-outline',
-      body: 'CoBuddy collects account profile, KYC verification, booking history, and safety telemetry strictly to deliver and safeguard platform experiences. Sensitive identity documents are encrypted and never shared publicly.',
-    },
-    {
-      id: 'community',
-      title: t('legal.community', 'Community Guidelines'),
-      sub: t('legal.communitySub', 'Rules for a safe environment'),
-      icon: 'account-group-outline',
-      body: 'All meetups must occur in well-lit, approved public venues. Zero tolerance applies to harassment, intoxication, solicitation, off-platform cash demands, or sharing private contact information.',
-    },
-    {
-      id: 'refund',
-      title: t('legal.refund', 'Refund Policy'),
-      sub: t('legal.refundSub', 'Cancellation and escrow rules'),
-      icon: 'cash-refund',
-      body: 'Cancellations 48+ hours before session start qualify for 100% policy tier eligibility; 24–48 hours qualify for 50%; under 24 hours have 0% customer-initiated refund unless companion cancels or Admin resolves a dispute.',
-    },
-  ];
+  React.useEffect(() => {
+    syncRemoteConfigAndMasterData(true).catch(() => {});
+  }, []);
+
+  const LEGAL_DOCS = React.useMemo(() => {
+    if (Array.isArray(admin.publishedPolicies) && admin.publishedPolicies.length > 0) {
+      return admin.publishedPolicies.map((doc) => ({
+        id: doc.id || doc.docKey,
+        title: doc.title,
+        sub: `v${doc.version || '1.0'} · Updated ${
+          doc.updatedAt ? new Date(doc.updatedAt).toLocaleDateString() : 'Recently'
+        }`,
+        icon: POLICY_ICONS[doc.docKey || doc.type || ''] || 'file-document-outline',
+        body: doc.content,
+      }));
+    }
+    return [
+      {
+        id: 'tos',
+        title: t('legal.terms', 'Terms of Service'),
+        sub: t('legal.termsSub', 'Last updated: June 2026'),
+        icon: 'file-document-outline',
+        body: 'CoBuddy connects verified adults for strictly non-romantic, public social companionship experiences.',
+      },
+      {
+        id: 'privacy',
+        title: t('legal.privacy', 'Privacy Policy'),
+        sub: t('legal.privacySub', 'Last updated: June 2026'),
+        icon: 'shield-account-outline',
+        body: 'CoBuddy collects account profile, KYC verification, booking history, and safety telemetry strictly to safeguard experiences.',
+      },
+    ];
+  }, [admin.publishedPolicies, t]);
 
   const [activeDoc, setActiveDoc] = useState<typeof LEGAL_DOCS[0] | null>(null);
   const { smartGoBack } = useSmartNavigation();

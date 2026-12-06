@@ -12,6 +12,7 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authApi, profileApi, TokenStorage, setLogoutListener } from '../../services/api';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import type { CustomerFromAuth } from '../../services/api';
 import { extractErrorMessage } from '../../utils/errorHandler';
 
@@ -191,6 +192,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
           kycStatus: toKycStatus(payload.customer?.kycStatus),
         });
 
+        await syncRemoteConfigAndMasterData(true).catch(() => {});
+
         return { isNewCustomer: payload.isNewCustomer };
       } catch (e: any) {
         const data = e?.response?.data;
@@ -240,6 +243,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         }
         await TokenStorage.clearAll();
         get()._clearAuth();
+        syncRemoteConfigAndMasterData(true).catch(() => {});
         set({ isLoading: false });
       }
     },
@@ -269,7 +273,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
             kycStatus: toKycStatus(freshCustomer?.kycStatus),
             isHydrated: true,
           });
+          syncRemoteConfigAndMasterData(true).catch(() => {});
         } else {
+          syncRemoteConfigAndMasterData(true).catch(() => {});
           set({ isHydrated: true });
         }
       } catch (err: any) {
@@ -311,6 +317,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
           get().updateUser(mapCustomer(updated as any));
         }
         set({ isOnboardingComplete: true });
+        await syncRemoteConfigAndMasterData(true).catch(() => {});
       } catch (e: any) {
         set({ error: e?.message || 'Failed to complete onboarding.' });
         throw e;

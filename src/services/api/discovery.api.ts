@@ -227,6 +227,13 @@ export interface HomeDashboardResponse {
     featuredCompanions: CompanionCard[];
     campaigns?: Campaign[];
     campaignsAvailable?: boolean;
+    specialEvents?: any[];
+    discoveryUi?: {
+      enableDarkThemeDefault?: boolean;
+      homeScreenLayout?: string;
+      featuredSectionTitle?: string;
+      maxFeaturedCompanions?: number;
+    } | null;
     quickAccess: {
       notificationCount: number;
       bookingCount: number;
@@ -300,11 +307,13 @@ export const getVenues = async (params?: { cityId?: string; placeType?: string }
   }
 };
 
-export const getMasterData = async (): Promise<any> => {
+export const getMasterData = async (refresh = false): Promise<any> => {
   try {
-    const res: any = await customerApiClient.get<any>('/discovery/master-data');
+    const res: any = await customerApiClient.get<any>(
+      refresh ? '/discovery/master-data?refresh=1' : '/discovery/master-data',
+    );
     const data = res?.data?.data || res?.data;
-    if (data && (data.cities || data.interests)) {
+    if (data && (data.cities || data.interests || data.systemConfig)) {
       updateAdminValues(data);
       return data;
     }
@@ -312,4 +321,24 @@ export const getMasterData = async (): Promise<any> => {
     console.warn('[API ERROR] [Customer API] GET /discovery/master-data failed.', error);
   }
   return null;
+};
+
+export const syncRemoteConfigAndMasterData = async (refresh = true): Promise<any> => {
+  const [masterRes, configRes] = await Promise.allSettled([
+    customerApiClient.get<any>(refresh ? '/discovery/master-data?refresh=1' : '/discovery/master-data'),
+    customerApiClient.get<any>('/system/config'),
+  ]);
+  const masterData =
+    masterRes.status === 'fulfilled'
+      ? (masterRes.value as any)?.data?.data || (masterRes.value as any)?.data
+      : null;
+  const sysConfig =
+    configRes.status === 'fulfilled' ? (configRes.value as any)?.data : null;
+
+  if (masterData && typeof masterData === 'object') {
+    updateAdminValues(sysConfig ? { ...masterData, ...sysConfig } : masterData);
+  } else if (sysConfig && typeof sysConfig === 'object') {
+    updateAdminValues(sysConfig);
+  }
+  return masterData || sysConfig;
 };

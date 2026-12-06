@@ -14,7 +14,7 @@ import { RootNavigator } from './src/navigation/RootNavigator';
 import { theme } from './src/theme';
 import { useHardwareBackLock } from './src/hooks/useSmartNavigation';
 import { initAppStateSync, queryClient } from './src/services/serverState';
-import { getMasterData } from './src/services/api/discovery.api';
+import { syncRemoteConfigAndMasterData } from './src/services/api/discovery.api';
 import { FlowTracker } from './src/services/flowTracker';
 
 export const customerNavRef = createNavigationContainerRef<any>();
@@ -38,8 +38,10 @@ function App() {
   React.useEffect(() => {
     console.log('[CustomerApp] App mounted');
     queryClient.initPersistence().catch(() => {});
-    getMasterData().catch(() => {});
-    const cleanup = initAppStateSync();
+    syncRemoteConfigAndMasterData(true).catch(() => {});
+    const cleanup = initAppStateSync(async () => {
+      await syncRemoteConfigAndMasterData(true);
+    });
     return cleanup;
   }, []);
 

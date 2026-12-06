@@ -23,21 +23,40 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { FlowTracker } from '../../services/flowTracker';
 import * as kycApi from '../../services/api/kyc.api';
 import { pickMedia } from '../../utils/mediaPicker';
+import { useAdminValues } from '../../config/adminValues';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 
-type DocType = 'AADHAAR' | 'PAN' | 'PASSPORT' | 'DRIVING_LICENSE' | 'VOTER_ID';
+type DocType = string;
+
+function resolveDocIcon(code: string): string {
+  const up = code.toUpperCase();
+  if (up.includes('AADHAAR')) return 'card-account-details-outline';
+  if (up.includes('PAN')) return 'card-account-details';
+  if (up.includes('PASSPORT')) return 'book-open-page-variant';
+  if (up.includes('DRIVING') || up === 'DL') return 'car';
+  return 'card-bulleted-outline';
+}
 
 export const DocumentVerificationScreen = () => {
   const { t } = useTranslation('verify.document');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
+  const admin = useAdminValues();
 
-  const DOC_TYPES = [
-    { id: 'AADHAAR', icon: 'card-account-details-outline', label: t('docType.aadhaar', 'Aadhaar') },
-    { id: 'PAN', icon: 'card-account-details', label: t('docType.pan', 'PAN Card') },
-    { id: 'PASSPORT', icon: 'book-open-page-variant', label: t('docType.passport', 'Passport') },
-    { id: 'DRIVING_LICENSE', icon: 'car', label: t('docType.dl', 'Driving License') },
-    { id: 'VOTER_ID', icon: 'card-bulleted-outline', label: t('docType.voterId', 'Voter ID') },
-  ] as const;
+  const DOC_TYPES = React.useMemo(
+    () =>
+      admin.kycDocTypeOptions.map((d) => ({
+        id: d.code,
+        icon: resolveDocIcon(d.code),
+        label: d.name || d.code,
+        requiresBackDoc: d.requiresBackDoc,
+      })),
+    [admin.kycDocTypeOptions],
+  );
+
+  React.useEffect(() => {
+    syncRemoteConfigAndMasterData(true).catch(() => {});
+  }, []);
 
   const UPLOAD_TIPS = [
     { icon: 'white-balance-sunny', label: t('docVerify.clearLighting', 'Use clear lighting') },
@@ -146,7 +165,9 @@ export const DocumentVerificationScreen = () => {
     );
   };
 
-  const requiresBack = selectedDoc === 'AADHAAR' || selectedDoc === 'DRIVING_LICENSE' || selectedDoc === 'VOTER_ID';
+  const requiresBack =
+    DOC_TYPES.find((d) => d.id === selectedDoc)?.requiresBackDoc ??
+    (selectedDoc === 'AADHAAR' || selectedDoc === 'DRIVING_LICENSE' || selectedDoc === 'VOTER_ID');
 
   const canSubmit = () => {
     if (!frontUri) return false;

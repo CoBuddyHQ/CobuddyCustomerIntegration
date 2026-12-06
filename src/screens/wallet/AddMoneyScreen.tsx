@@ -7,7 +7,9 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
+import { useAdminValues } from '../../config/adminValues';
 import { walletApi } from '../../services/api';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -16,6 +18,11 @@ const DEFAULT_PAYMENT = { id: 'unavailable', icon: 'credit-card-outline', title:
 
 export const AddMoneyScreen = () => { 
   const { t } = useTranslation('wallet.addMoney');
+  const admin = useAdminValues();
+  const nonKycLimit = admin.walletBalanceLimits?.nonKycMax ?? 10000;
+  React.useEffect(() => {
+    syncRemoteConfigAndMasterData(true).catch(() => {});
+  }, []);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'AddMoneyScreen'>>();
@@ -94,7 +101,11 @@ export const AddMoneyScreen = () => {
                     </TouchableOpacity>
                 ))}
             </View>
-            <Text style={styles.helperText}>{t('helperText', 'Minimum top-up is ₹100. Max limit ₹10,000 per transaction.')}</Text>
+            <Text style={styles.helperText}>
+              {t('helperText', 'Minimum top-up is ₹100. Non-KYC wallet limit: ₹{{limit}}.', {
+                limit: nonKycLimit.toLocaleString(),
+              })}
+            </Text>
 
             <View style={styles.paymentCard}>
                 <Text style={styles.sectionTitle}>{t('sectionTitle', 'PAYING FROM')}</Text>

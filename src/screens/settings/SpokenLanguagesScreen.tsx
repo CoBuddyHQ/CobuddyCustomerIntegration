@@ -6,32 +6,31 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
+import { useAdminValues } from '../../config/adminValues';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-
-const SPOKEN_LANGUAGES = [
-    { id: 'en', label: 'English', native: 'English' },
-    { id: 'hi', label: 'Hindi', native: 'हिंदी' },
-    { id: 'mr', label: 'Marathi', native: 'मराठी' },
-    { id: 'gu', label: 'Gujarati', native: 'ગુજરાતી' },
-    { id: 'bn', label: 'Bengali', native: 'বাংলা' },
-    { id: 'ta', label: 'Tamil', native: 'தமிழ்' },
-    { id: 'te', label: 'Telugu', native: 'తెలుగు' },
-    { id: 'kn', label: 'Kannada', native: 'ಕನ್ನಡ' },
-    { id: 'ml', label: 'Malayalam', native: 'മലയാളം' },
-    { id: 'pa', label: 'Punjabi', native: 'ਪੰਜਾਬੀ' },
-    { id: 'ur', label: 'Urdu', native: 'اردو' },
-    { id: 'or', label: 'Odia', native: 'ଓଡ଼ିଆ' },
-    { id: 'hinglish', label: 'Hinglish', native: 'Hinglish' },
-    { id: 'fr', label: 'French', native: 'Français' },
-    { id: 'es', label: 'Spanish', native: 'Español' },
-];
 
 export const SpokenLanguagesScreen = () => { 
   const { t } = useTranslation('settings.spokenLanguages');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'SpokenLanguagesScreen'>>();
+  const admin = useAdminValues();
+
+  React.useEffect(() => {
+    syncRemoteConfigAndMasterData(true).catch(() => {});
+  }, []);
+
+  const spokenList = React.useMemo(
+    () =>
+      admin.spokenLanguageOptions.map((item) => ({
+        id: item.code,
+        label: item.name,
+        native: item.native || item.name,
+      })),
+    [admin.spokenLanguageOptions],
+  );
   
   const initialLanguages = route.params?.initialLanguages || ['en', 'hi'];
   const [selected, setSelected] = useState<Set<string>>(new Set(initialLanguages));
@@ -51,7 +50,7 @@ export const SpokenLanguagesScreen = () => {
   const handleSave = () => {
       // Map IDs back to Labels for simple display in EditProfile
       const selectedLabels = Array.from(selected).map(
-          id => SPOKEN_LANGUAGES.find(l => l.id === id)?.label || id
+          id => spokenList.find(l => l.id === id)?.label || id
       );
       
       navigation.navigate({
@@ -78,7 +77,7 @@ export const SpokenLanguagesScreen = () => {
         <Text style={styles.subtitle}>{t('subtitle', 'Select up to 5 languages you are comfortable speaking.')}</Text>
 
         <View style={styles.listContainer}>
-            {SPOKEN_LANGUAGES.map(lang => {
+            {spokenList.map(lang => {
                 const isSelected = selected.has(lang.id);
                 return (
                     <TouchableOpacity 

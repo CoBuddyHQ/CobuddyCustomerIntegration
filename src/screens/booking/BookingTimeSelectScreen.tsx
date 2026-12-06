@@ -13,29 +13,56 @@ import { useTranslation } from 'react-i18next';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useBookingStore } from '../../store/slices/bookingStore';
+import { useAdminValues } from '../../config/adminValues';
 import { selectSetDraftBooking } from '../../store/selectors/bookingSelectors';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-// Calendar dates alone do not establish companion availability.
-const generateNext7Days = () => {
-  const dates = [];
-  const today = new Date();
-  for (let i = 0; i < 7; i++) {
-    const nextDate = new Date(today);
-    nextDate.setDate(today.getDate() + i);
-    dates.push({
-      id: `d${i}`,
-      dateStr: nextDate.toISOString().split('T')[0],
-      dayName: i === 0 ? 'Today' : nextDate.toLocaleDateString('en-US', { weekday: 'short' }),
-      dayNumber: nextDate.getDate(),
+interface DayOption {
+  id: string;
+  dayName: string;
+  dayNumber: string;
+  dateStr: string;
+}
+
+function generateNext7Days(): DayOption[] {
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const days: DayOption[] = [];
+  const now = new Date();
+  for (let i = 0; i < 7; i += 1) {
+    const dt = new Date(now);
+    dt.setDate(now.getDate() + i);
+    const yyyy = dt.getFullYear();
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getDate()).padStart(2, '0');
+    const dateStr = `${yyyy}-${mm}-${dd}`;
+    days.push({
+      id: dateStr,
+      dayName: dayNames[dt.getDay()],
+      dayNumber: dd,
+      dateStr,
     });
   }
-  return dates;
-};
+  return days;
+}
 
-// Available booking time slots
-const TIME_SLOTS: string[] = ['10:00 AM', '11:30 AM', '02:00 PM', '04:00 PM', '06:00 PM', '07:30 PM'];
+function buildSlotsFromHours(openTime?: string, closeTime?: string): string[] {
+  const parseHour = (hhmm: string | undefined, fallback: number) => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
+    if (!m) return fallback;
+    const h = Number(m[1]);
+    return Number.isFinite(h) && h >= 0 && h <= 23 ? h : fallback;
+  };
+  const startH = parseHour(openTime, 8);
+  const endH = Math.max(startH + 1, parseHour(closeTime, 23));
+  const slots: string[] = [];
+  for (let h = startH; h <= endH; h += 2) {
+    const suffix = h >= 12 ? 'PM' : 'AM';
+    const hour12 = h % 12 === 0 ? 12 : h % 12;
+    slots.push(`${String(hour12).padStart(2, '0')}:00 ${suffix}`);
+  }
+  return slots.length > 0 ? slots : ['10:00 AM', '12:00 PM', '02:00 PM', '04:00 PM', '06:00 PM', '08:00 PM'];
+}
 
 export const BookingTimeSelectScreen = () => { 
   const { t } = useTranslation('booking.timeSelect');
@@ -43,13 +70,25 @@ export const BookingTimeSelectScreen = () => {
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'BookingTimeSelectScreen'>>();
   const setDraftBooking = useBookingStore(selectSetDraftBooking);
+  const admin = useAdminValues();
 
   const DATES = React.useMemo(() => generateNext7Days(), []);
+  const TIME_SLOTS = React.useMemo(
+    () => buildSlotsFromHours(admin.serviceHours?.openTime, admin.serviceHours?.closeTime),
+    [admin.serviceHours?.openTime, admin.serviceHours?.closeTime],
+  );
+  const DURATION_HOURS = React.useMemo(() => {
+    const hrs = (admin.sessionDurations || [60, 120, 180, 240])
+      .map((mins) => Math.max(1, Math.round(Number(mins) / 60)))
+      .filter((h, idx, arr) => Number.isFinite(h) && h >= 1 && h <= 8 && arr.indexOf(h) === idx);
+    return hrs.length > 0 ? hrs : [1, 2, 3, 4];
+  }, [admin.sessionDurations]);
+
   const { activity, venue, companionId, companionName } = route.params || {};
 
   const [selectedDateId, setSelectedDateId] = useState<string>(DATES[0].id);
-  const [selectedTime, setSelectedTime] = useState<string | null>(TIME_SLOTS[4]); // Default 06:00 PM
-  const [duration, setDuration] = useState<number>(2); // Default 2 hours
+  const [selectedTime, setSelectedTime] = useState<string | null>(TIME_SLOTS[Math.min(2, TIME_SLOTS.length - 1)] || TIME_SLOTS[0]);
+  const [duration, setDuration] = useState<number>(DURATION_HOURS.includes(2) ? 2 : DURATION_HOURS[0]);
 
   const handleBack = () => {
     smartGoBack();
@@ -141,7 +180,7 @@ export const BookingTimeSelectScreen = () => {
 
         <Text style={[styles.sectionTitle, { marginTop: 32 }]}>{t('sectionTitleDuration', 'Duration')}</Text>
         <View style={styles.durationRow}>
-          {[1, 2, 3, 4].map((hrs) => {
+          {DURATION_HOURS.map((hrs) => {
             const isSelected = duration === hrs;
             return (
               <TouchableOpacity

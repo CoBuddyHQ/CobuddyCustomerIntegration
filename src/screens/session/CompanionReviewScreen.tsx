@@ -5,13 +5,18 @@ import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
-import { adminValues } from '../../config/adminValues';
+import { useAdminValues } from '../../config/adminValues';
 import { reviewsApi } from '../../services/api';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 export const CompanionReviewScreen = () => { 
   const { t } = useTranslation('session.companionReview');
+  const admin = useAdminValues();
+  React.useEffect(() => {
+    syncRemoteConfigAndMasterData(true).catch(() => {});
+  }, []);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [rating, setRating] = useState(0);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -109,9 +114,10 @@ export const CompanionReviewScreen = () => {
           <View style={styles.tagsSection}>
             <Text style={styles.tagsHeader}>{t('tagsPraiseHeader', 'Praise')}</Text>
             <View style={styles.tagsContainer}>
-              {adminValues.reviewTags.praise.map(tag => {
+              {admin.reviewTagOptions.praise.map(item => {
+                const tag = item.code;
                 const isSelected = selectedTags.includes(tag);
-                const label = tag.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                const label = item.label || tag.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
                 return (
                   <TouchableOpacity 
                     key={tag} 
@@ -127,9 +133,10 @@ export const CompanionReviewScreen = () => {
 
             <Text style={styles.tagsHeader}>{t('tagsConcernHeader', 'Concerns')}</Text>
             <View style={styles.tagsContainer}>
-              {adminValues.reviewTags.concern.map(tag => {
+              {admin.reviewTagOptions.concern.map(item => {
+                const tag = item.code;
                 const isSelected = selectedTags.includes(tag);
-                const label = tag.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                const label = item.label || tag.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
                 return (
                   <TouchableOpacity 
                     key={tag} 
