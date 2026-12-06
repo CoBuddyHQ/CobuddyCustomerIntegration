@@ -220,9 +220,9 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
                   <Text style={styles.trustScore}>{profile.trustScore}</Text>
                 </View>
               </View>
-              {(Boolean(profile.location) || Boolean(profile.distance)) && (
+              {[profile.location, profile.distance].map(v => String(v || '').trim()).filter(Boolean).length > 0 && (
                 <Text style={styles.heroSubtitle}>
-                  {[profile.location, profile.distance].filter(Boolean).join(' • ')}
+                  {[profile.location, profile.distance].map(v => String(v || '').trim()).filter(Boolean).join(' • ')}
                 </Text>
               )}
               

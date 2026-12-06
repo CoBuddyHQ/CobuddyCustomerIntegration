@@ -46,7 +46,7 @@ export const SafetyHubScreen = () => {
   const isSessionActive = useSafetyStore(selectIsSessionActive);
   const lastKnownLocation = useSafetyStore(selectLastKnownLocation);
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
 
       {/* Header */}
@@ -160,7 +160,7 @@ export const SafetyHubScreen = () => {
             )} accessibilityRole="button" accessibilityLabel={t('a11yToggle', 'Toggle')}
         >
             <View style={[styles.cardIconBox, { backgroundColor: isSessionActive ? 'rgba(34, 197, 94, 0.1)' : 'rgba(156, 163, 175, 0.1)' }]}>
-                <Icon name={isSessionActive ? "radar" : "radar-off"} size={24} color={isSessionActive ? theme.colors.success : theme.colors.textSecondary} />
+                <Icon name={isSessionActive ? "radar" : "crosshairs-off"} size={24} color={isSessionActive ? theme.colors.success : theme.colors.textSecondary} />
             </View>
             <View style={styles.cardTextContent}>
                 <Text style={styles.cardTitle}>{isSessionActive ? t('stopLiveSession', 'Stop Live Session') : t('startLiveSession', 'Start Live Session')}</Text>
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
   headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
   
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 50 },
+  scrollContent: { paddingHorizontal: 20, paddingBottom: 80 },
 
   statusWrapper: { alignItems: 'center', marginTop: 16, marginBottom: 20 },
   statusPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(34, 197, 94, 0.1)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(34, 197, 94, 0.2)' },

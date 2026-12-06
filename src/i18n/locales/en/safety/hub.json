@@ -18,12 +18,12 @@
   "a11yGoBack": "Go back",
   "a11ySettings": "Settings",
   "statusInactive": "No Active Session",
-  "mockGps": "Mock GPS",
+  "mockGps": "GPS Coordinates",
   "a11yAction": "Action",
   "a11yToggle": "Toggle",
   "a11yNext": "Next",
   "yesSafe": "Yes, I am safe",
-  "startLiveSession": "Start Live Session (Mock)",
+  "startLiveSession": "Start Live Session",
   "stopLiveSession": "Stop Live Session",
   "alertTitleCancelSOS": "Cancel SOS",
   "alertMsgAreYouSureYouWantToCancel": "Are you sure you want to cancel the SOS?",
@@ -37,6 +37,6 @@
   "a11yOpenHelpCenter": "Open help center",
   "sosBtnSafe": "SAFE",
   "safety": {
-    "toggleLocationMock": "Toggle background location service mocking."
+    "toggleLocationMock": "Manage background location service settings."
   }
 }
