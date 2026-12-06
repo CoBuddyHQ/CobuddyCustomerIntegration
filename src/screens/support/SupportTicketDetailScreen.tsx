@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, StatusBar, KeyboardAvoidingView, Platform } from 'react-native';
+import React, { useState, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, StatusBar, KeyboardAvoidingView, Platform, Alert, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { useRoute, RouteProp } from '@react-navigation/native';
+import { useRoute, useFocusEffect, RouteProp } from '@react-navigation/native';
+import { launchImageLibrary } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
-import { supportApi } from '../../services/api';
+import { supportApi, apiClient } from '../../services/api';
+import { extractErrorMessage } from '../../utils/errorHandler';
 import { RootStackParamList } from '../../types/navigation';
 
 export const SupportTicketDetailScreen = () => { 
@@ -19,31 +21,76 @@ export const SupportTicketDetailScreen = () => {
   const [replyText, setReplyText] = useState('');
   const [messages, setMessages] = useState<any[]>([]);
   const [isSending, setIsSending] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const isClosed = ticketInfo?.status === 'closed';
 
-  React.useEffect(() => {
-    let isMounted = true;
-    supportApi.getTicketDetail(ticketId).then(detail => {
-      if (isMounted && detail) {
+  const loadTicket = useCallback(async (showRefresh = false) => {
+    if (showRefresh) setIsRefreshing(true);
+    try {
+      const detail = await supportApi.getTicketDetail(ticketId);
+      if (detail) {
         setTicketInfo(detail);
-        if (detail.messages && detail.messages.length > 0) {
+        if (Array.isArray(detail.messages)) {
           setMessages(detail.messages.map((m: any) => ({
             id: m.id,
-            sender: m.senderType === 'agent' ? 'support' : 'user',
+            sender: ['agent', 'concierge', 'staff', 'support'].includes(String(m.senderType || m.sender || '').toLowerCase())
+              ? 'support'
+              : 'user',
             text: m.content || m.text,
             time: m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now',
           })));
         }
       }
-    }).catch(() => {});
-    return () => { isMounted = false; };
+    } catch {
+      // Ignore transient poll errors cleanly
+    } finally {
+      if (showRefresh) setIsRefreshing(false);
+    }
   }, [ticketId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadTicket(false);
+      const timer = setInterval(() => {
+        loadTicket(false);
+      }, 5000);
+      return () => clearInterval(timer);
+    }, [loadTicket]),
+  );
+
+  const handleAttachPhoto = async () => {
+    if (isSending) return;
+    try {
+      const result = await launchImageLibrary({ mediaType: 'photo', quality: 0.8 });
+      if (result.didCancel || !result.assets?.[0]?.uri) return;
+      const asset = result.assets[0];
+      setIsSending(true);
+      const formData = new FormData();
+      formData.append('file', {
+        uri: asset.uri,
+        name: asset.fileName || `ticket_${Date.now()}.jpg`,
+        type: asset.type || 'image/jpeg',
+      } as any);
+      const uploadRes = await apiClient.post<any>('/uploads', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      const fileUrl = uploadRes?.data?.url || uploadRes?.data?.filename || asset.fileName || 'Attachment uploaded';
+      const attachMsg = `📎 Attached photo: ${fileUrl}`;
+      await supportApi.replyToTicket(ticketId, attachMsg);
+      await loadTicket(false);
+    } catch (err) {
+      Alert.alert(t('uploadFailedTitle', 'Attachment failed'), extractErrorMessage(err));
+    } finally {
+      setIsSending(false);
+    }
+  };
 
   const handleSend = async () => {
     if (!replyText.trim() || isSending) return;
     const txt = replyText.trim();
+    const tempId = Date.now().toString();
     const newMsg = {
-      id: Date.now().toString(),
+      id: tempId,
       sender: 'user',
       text: txt,
       time: t('justNow', 'Just now')
@@ -54,8 +101,11 @@ export const SupportTicketDetailScreen = () => {
     setIsSending(true);
     try {
       await supportApi.replyToTicket(ticketId, txt);
-    } catch {
-      // Optimistic update retained
+      loadTicket(false);
+    } catch (err) {
+      setMessages(prev => prev.filter(m => m.id !== tempId));
+      setReplyText(txt);
+      Alert.alert(t('sendFailedTitle', 'Reply not sent'), extractErrorMessage(err));
     } finally {
       setIsSending(false);
     }
@@ -73,7 +123,7 @@ export const SupportTicketDetailScreen = () => {
           <Text style={styles.headerTitle}>{ticketId}</Text>
           <View style={styles.statusBadge}>
             <View style={styles.statusDot} />
-            {ticketInfo?.status === 'open' || !ticketInfo ? <Text style={styles.statusText}>{t('statusOpen', 'Open')}</Text> : ticketInfo?.status === 'closed' ? <Text style={[styles.statusText, { color: theme.colors.textSecondary }]}>{t('statusClosed', 'Closed')}</Text> : <Text style={[styles.statusText, { color: theme.colors.primary }]}>{t('statusInProgress', 'In Progress')}</Text>}
+            {ticketInfo?.status === 'open' || !ticketInfo ? <Text style={styles.statusText}>{t('statusOpen', 'Open')}</Text> : ticketInfo?.status === 'resolved' ? <Text style={[styles.statusText, { color: theme.colors.success }]}>{t('statusResolved', 'Resolved')}</Text> : ticketInfo?.status === 'closed' ? <Text style={[styles.statusText, { color: theme.colors.textSecondary }]}>{t('statusClosed', 'Closed')}</Text> : <Text style={[styles.statusText, { color: theme.colors.primary }]}>{t('statusInProgress', 'In Progress')}</Text>}
           </View>
         </View>
         <View style={styles.backBtn} />
@@ -87,7 +137,11 @@ export const SupportTicketDetailScreen = () => {
           <Text style={styles.contextMeta}>{t('ticketMeta', 'Category: {{category}} • Created {{date}}', { category: t(`category.${ticketInfo?.category || 'General'}`, ticketInfo?.category || 'General'), date: ticketInfo?.createdAt ? new Date(ticketInfo.createdAt).toLocaleDateString() : 'Recent' })}</Text>
         </View>
 
-        <ScrollView contentContainerStyle={styles.chatScroll} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={styles.chatScroll}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => loadTicket(true)} tintColor={theme.colors.primary} />}
+        >
           {messages.map((msg: any) => {
             const isUser = msg.sender === 'user';
             return (
@@ -109,7 +163,7 @@ export const SupportTicketDetailScreen = () => {
         {/* Reply Box */}
         {!isClosed ? (
           <View style={styles.replyBox}>
-            <TouchableOpacity style={styles.attachBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yAttachFile', 'Attach file')}>
+            <TouchableOpacity style={styles.attachBtn} onPress={handleAttachPhoto} disabled={isSending} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yAttachFile', 'Attach file')}>
               <Icon name="paperclip" size={24} color={theme.colors.textSecondary} />
             </TouchableOpacity>
             <TextInput

@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -10,12 +10,37 @@ export const LegalAgreementsScreen = () => {
   const { t } = useTranslation('settings.legalAgreements');
 
   const LEGAL_DOCS = [
-    { id: 'tos', title: t('legal.terms', 'Terms of Service'), sub: t('legal.termsSub', 'Last updated: June 2026'), icon: 'file-document-outline' },
-    { id: 'privacy', title: t('legal.privacy', 'Privacy Policy'), sub: t('legal.privacySub', 'Last updated: June 2026'), icon: 'shield-account-outline' },
-    { id: 'community', title: t('legal.community', 'Community Guidelines'), sub: t('legal.communitySub', 'Rules for a safe environment'), icon: 'account-group-outline' },
-    { id: 'refund', title: t('legal.refund', 'Refund Policy'), sub: t('legal.refundSub', 'Cancellation and escrow rules'), icon: 'cash-refund' },
-];
+    {
+      id: 'tos',
+      title: t('legal.terms', 'Terms of Service'),
+      sub: t('legal.termsSub', 'Last updated: June 2026'),
+      icon: 'file-document-outline',
+      body: 'CoBuddy connects verified adults for strictly non-romantic, public social companionship experiences. Users must remain respectful, uphold platform safety rules, keep payments within the platform, and honor scheduled commitments.',
+    },
+    {
+      id: 'privacy',
+      title: t('legal.privacy', 'Privacy Policy'),
+      sub: t('legal.privacySub', 'Last updated: June 2026'),
+      icon: 'shield-account-outline',
+      body: 'CoBuddy collects account profile, KYC verification, booking history, and safety telemetry strictly to deliver and safeguard platform experiences. Sensitive identity documents are encrypted and never shared publicly.',
+    },
+    {
+      id: 'community',
+      title: t('legal.community', 'Community Guidelines'),
+      sub: t('legal.communitySub', 'Rules for a safe environment'),
+      icon: 'account-group-outline',
+      body: 'All meetups must occur in well-lit, approved public venues. Zero tolerance applies to harassment, intoxication, solicitation, off-platform cash demands, or sharing private contact information.',
+    },
+    {
+      id: 'refund',
+      title: t('legal.refund', 'Refund Policy'),
+      sub: t('legal.refundSub', 'Cancellation and escrow rules'),
+      icon: 'cash-refund',
+      body: 'Cancellations 48+ hours before session start qualify for 100% policy tier eligibility; 24–48 hours qualify for 50%; under 24 hours have 0% customer-initiated refund unless companion cancels or Admin resolves a dispute.',
+    },
+  ];
 
+  const [activeDoc, setActiveDoc] = useState<typeof LEGAL_DOCS[0] | null>(null);
   const { smartGoBack } = useSmartNavigation();
 
   return (
@@ -37,6 +62,7 @@ export const LegalAgreementsScreen = () => {
                 <TouchableOpacity 
                     key={doc.id} 
                     style={[styles.row, index !== LEGAL_DOCS.length - 1 && styles.borderBottom]}
+                    onPress={() => setActiveDoc(doc)}
                     activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={doc.title}
                 >
                     <View style={styles.iconWrap}>
@@ -58,6 +84,23 @@ export const LegalAgreementsScreen = () => {
         </View>
 
       </ScrollView>
+
+      <Modal visible={!!activeDoc} transparent animationType="slide" onRequestClose={() => setActiveDoc(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' }}>
+          <View style={{ backgroundColor: theme.colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, maxHeight: '70%' }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <Text style={{ fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary, flex: 1 }}>{activeDoc?.title}</Text>
+              <TouchableOpacity onPress={() => setActiveDoc(null)} accessibilityRole="button" accessibilityLabel="Close">
+                <Icon name="close" size={24} color={theme.colors.textPrimary} />
+              </TouchableOpacity>
+            </View>
+            <Text style={{ fontSize: 12, color: theme.colors.primary, marginBottom: 14 }}>{activeDoc?.sub}</Text>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={{ fontSize: 14, lineHeight: 22, color: theme.colors.textSecondary }}>{activeDoc?.body}</Text>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };

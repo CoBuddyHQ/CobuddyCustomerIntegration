@@ -62,6 +62,7 @@ export const ModifyBookingScreen = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   const [venueModalVisible, setVenueModalVisible] = useState(false);
+  const [venueSearch, setVenueSearch] = useState('');
     const handleDateChange = (text: string) => {
     let cleaned = text.replace(/\D/g, '');
     let formatted = cleaned;
@@ -85,7 +86,7 @@ export const ModifyBookingScreen = () => {
   };
 
   const adjustDuration = (amount: number) => {
-    setDuration(prev => Math.max(1, Math.min(12, prev + amount)));
+    setDuration(prev => Math.max(1, Math.min(8, prev + amount)));
   };
 
   const handleBack = () => smartGoBack();
@@ -152,7 +153,9 @@ export const ModifyBookingScreen = () => {
     }
   };
 
-  const isFormValid = newDate.length === 10 && newTime.length > 3;
+  const hasSchedule = newDate.length === 10 && newTime.length > 3;
+  const originalDuration = booking?.durationHours || (booking as any)?.duration || 1;
+  const isFormValid = Boolean(hasSchedule || newVenue || (booking && duration !== originalDuration));
 
   if (isLoading) {
     return (
@@ -322,11 +325,13 @@ export const ModifyBookingScreen = () => {
                 style={styles.modalSearchInput}
                 placeholder={t('placeholder.SearchCafesMall', 'Search cafes, malls, restaurants...')}
                 placeholderTextColor={theme.colors.textSecondary}
+                value={venueSearch}
+                onChangeText={setVenueSearch}
               />
             </View>
             
             <FlatList
-              data={POPULAR_VENUES}
+              data={POPULAR_VENUES.filter(v => !venueSearch.trim() || v === 'Keep Original Venue' || v.toLowerCase().includes(venueSearch.trim().toLowerCase()))}
               keyExtractor={(item) => item}
               renderItem={({ item }) => {
                 const isKeepOriginal = item === 'Keep Original Venue';

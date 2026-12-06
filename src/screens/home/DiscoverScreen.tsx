@@ -424,6 +424,17 @@ export const DiscoverScreen = () => {
     appliedMaxPrice, appliedDistance, selectedInterests
   ]);
 
+  const handleOpenCompanionProfile = React.useCallback((id: string) => {
+    navigation.navigate('CompanionProfileScreen', { companionId: id });
+  }, [navigation]);
+
+  const renderCompanionItem = React.useCallback(({ item }: { item: any }) => (
+    <CompanionCard
+      {...item}
+      onPress={handleOpenCompanionProfile}
+    />
+  ), [handleOpenCompanionProfile]);
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       
@@ -584,12 +595,7 @@ export const DiscoverScreen = () => {
               colors={[theme.colors.primary]}
             />
           }
-          renderItem={({ item }) => (
-            <CompanionCard
-              {...item}
-              onPress={(id) => navigation.navigate('CompanionProfileScreen', { companionId: id })}
-            />
-          )}
+          renderItem={renderCompanionItem}
           ListFooterComponent={
             loadingMore ? (
               <View style={styles.footerLoader}>

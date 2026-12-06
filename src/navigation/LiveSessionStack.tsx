@@ -10,6 +10,9 @@ import { CompanionReviewScreen } from '../screens/session/CompanionReviewScreen'
 import { TipGratuityScreen } from '../screens/session/TipGratuityScreen';
 import { CompanionChatScreen } from '../screens/chat/CompanionChatScreen';
 import { VoiceCallScreen } from '../screens/chat/VoiceCallScreen';
+import { CompanionProfileScreen } from '../screens/home/CompanionProfileScreen';
+import { CancelBookingScreen } from '../screens/bookings/CancelBookingScreen';
+import { BookingDetailScreen } from '../screens/bookings/BookingDetailScreen';
 
 const Stack = createStackNavigator();
 
@@ -25,6 +28,9 @@ export const LiveSessionStack = () => {
       <Stack.Screen name="PostSessionFeedbackScreen" component={PostSessionFeedbackScreen} />
       <Stack.Screen name="CompanionReviewScreen" component={CompanionReviewScreen} />
       <Stack.Screen name="TipGratuityScreen" component={TipGratuityScreen} />
+      <Stack.Screen name="CompanionProfileScreen" component={CompanionProfileScreen} />
+      <Stack.Screen name="CancelBookingScreen" component={CancelBookingScreen} />
+      <Stack.Screen name="BookingDetailScreen" component={BookingDetailScreen} />
     </Stack.Navigator>
   );
 };

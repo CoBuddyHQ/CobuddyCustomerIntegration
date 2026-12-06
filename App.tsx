@@ -13,7 +13,7 @@ import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from 
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { theme } from './src/theme';
 import { useHardwareBackLock } from './src/hooks/useSmartNavigation';
-import { initAppStateSync } from './src/services/serverState';
+import { initAppStateSync, queryClient } from './src/services/serverState';
 import { getMasterData } from './src/services/api/discovery.api';
 import { FlowTracker } from './src/services/flowTracker';
 
@@ -37,6 +37,7 @@ function App() {
 
   React.useEffect(() => {
     console.log('[CustomerApp] App mounted');
+    queryClient.initPersistence().catch(() => {});
     getMasterData().catch(() => {});
     const cleanup = initAppStateSync();
     return cleanup;

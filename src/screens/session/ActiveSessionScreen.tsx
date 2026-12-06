@@ -257,6 +257,7 @@ export const ActiveSessionScreen = () => {
         companionId,
         companionName,
         sessionId: sessionData.id,
+        bookingId: sessionData.bookingId || route.params?.bookingId || sessionData.id,
         sessionStatus: res?.status || 'completed',
       });
     } catch (e: any) {

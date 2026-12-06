@@ -1,6 +1,6 @@
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, ActivityIndicator, Share } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
@@ -66,13 +66,33 @@ export const TransactionHistoryScreen = () => {
           if (isMounted) setIsLoading(false);
         });
 
-      return () => { isMounted = false; };
+      const handleExport = async () => {
+    const rows = filtered.length > 0
+      ? filtered.map(item => `• ${item.date} | ${item.label} | ${item.amount} (${item.status})`).join('\n')
+      : 'No transactions in this filter.';
+    await Share.share({
+      title: 'CoBuddy Transaction History',
+      message: `CoBuddy Transaction History (${activeFilter})\n\n${rows}`,
+    }).catch(() => {});
+  };
+
+  return () => { isMounted = false; };
     }, [t])
   );
 
   const filtered = activeFilter === 'All'
     ? transactions
     : transactions.filter(t => t.category === activeFilter);
+
+  const handleExport = async () => {
+    const rows = filtered.length > 0
+      ? filtered.map(item => `• ${item.date} | ${item.label} | ${item.amount} (${item.status})`).join('\n')
+      : 'No transactions in this filter.';
+    await Share.share({
+      title: 'CoBuddy Transaction History',
+      message: `CoBuddy Transaction History (${activeFilter})\n\n${rows}`,
+    }).catch(() => {});
+  };
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -83,7 +103,7 @@ export const TransactionHistoryScreen = () => {
           <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Transaction History')}</Text>
-        <TouchableOpacity style={styles.backBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yDownload', 'Download')}>
+        <TouchableOpacity style={styles.backBtn} onPress={handleExport} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yDownload', 'Download')}>
             <Icon name="download" size={22} color={theme.colors.primary} />
         </TouchableOpacity>
       </View>

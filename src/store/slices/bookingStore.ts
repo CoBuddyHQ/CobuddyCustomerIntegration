@@ -8,6 +8,7 @@ export interface Venue {
   name: string;
   area: string;
   city: string;
+  cityId?: string;
   isApproved: boolean;
   venueType: string;
   meetingPoint: string;

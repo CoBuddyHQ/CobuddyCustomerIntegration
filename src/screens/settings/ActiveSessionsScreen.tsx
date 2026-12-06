@@ -54,18 +54,18 @@ const INITIAL_SESSIONS: Session[] = [
 export const ActiveSessionsScreen = () => { 
   const { t } = useTranslation('settings.activeSessions');
   const { smartGoBack } = useSmartNavigation();
-  const [sessions, setSessions] = useState<Session[]>(INITIAL_SESSIONS);
+  const [sessions, setSessions] = useState<Session[]>([]);
 
   React.useEffect(() => {
     let isMounted = true;
     accountApi.getActiveSessions().then(list => {
-      if (isMounted && list && list.length > 0) {
+      if (isMounted && Array.isArray(list)) {
         setSessions(list.map(s => ({
           id: s.id,
           deviceName: s.deviceInfo || 'Mobile Device',
           os: 'CoBuddy App',
           location: s.ipAddress ? `IP: ${s.ipAddress}` : 'India',
-          ipAddress: s.ipAddress || '192.168.1.1',
+          ipAddress: s.ipAddress || '—',
           lastActive: s.createdAt ? new Date(s.createdAt).toLocaleTimeString() : 'Active Now',
           isCurrentDevice: s.isCurrent ?? false,
           deviceType: 'mobile' as const,

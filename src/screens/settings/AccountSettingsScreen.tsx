@@ -11,6 +11,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuthStore } from '../../store/slices/authStore';
 import { profileApi } from '../../services/api';
 import { validateEmail } from '../../utils/validation';
+import { extractErrorMessage } from '../../utils/errorHandler';
 
 export const AccountSettingsScreen = () => { 
   const { t } = useTranslation('settings.accountSettings');
@@ -19,14 +20,14 @@ export const AccountSettingsScreen = () => {
   const { user, updateUser, kycStatus } = useAuthStore();
 
   const isKycVerified = kycStatus === 'verified';
-  const [email, setEmail] = useState(user?.email || 'shlok.dev@example.com');
+  const [email, setEmail] = useState(user?.email || '');
   const [appleConnected, setAppleConnected] = useState(false);
   const [showGenderModal, setShowGenderModal] = useState(false);
 
-  const displayName = user?.name || 'Shlok Sharma';
-  const displayDob = user?.dob || '15 Aug 1998';
-  const displayGender = user?.gender || 'Male';
-  const rawPhone = user?.phone || '9876541234';
+  const displayName = user?.name || 'Member';
+  const displayDob = user?.dob || 'Not set';
+  const displayGender = user?.gender || 'Not specified';
+  const rawPhone = user?.phone || '';
   const displayPhone = rawPhone.length >= 10 
     ? `+91 ${rawPhone.slice(0, 2)}****${rawPhone.slice(-4)}`
     : `+91 ${rawPhone}`;
@@ -101,13 +102,15 @@ export const AccountSettingsScreen = () => {
       Alert.alert(t('alertTitleInvalidEmail', 'Invalid Email'), t('alertMsgPleaseEnterValidEmail', 'Please enter a valid email address.'));
       return;
     }
-    updateUser({ email });
+    const previousEmail = user?.email || '';
     try {
-      await profileApi.updateProfile({ email });
-    } catch {
-      // Local update preserved
+      await profileApi.updateProfile({ email: email.trim() });
+      updateUser({ email: email.trim() });
+      Alert.alert(t('alertTitleEmailUpdated', 'Email Updated'), t('alertMsgYouremailaddresshasb', 'Your email address has been successfully updated.'));
+    } catch (err) {
+      setEmail(previousEmail);
+      Alert.alert(t('alertTitleUpdateFailed', 'Update Failed'), extractErrorMessage(err));
     }
-    Alert.alert(t('alertTitleEmailUpdated', 'Email Updated'), t('alertMsgYouremailaddresshasb', 'Your email address has been successfully updated.'));
   };
 
   const handleDataRequest = () => {

@@ -1,7 +1,7 @@
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useTranslation } from 'react-i18next';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert, ActivityIndicator, Share } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, RouteProp } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -75,8 +75,23 @@ export const TransactionDetailScreen = () => {
       ? theme.colors.success
       : theme.colors.warning;
 
-  const handleDownload = () => {
-    Alert.alert('Receipt unavailable', 'Receipt export is not implemented. No file was generated or saved.');
+  const anyTx = tx as any;
+  const createdDate = anyTx.createdAt ? new Date(anyTx.createdAt) : null;
+  const displayRef = tx.refId || anyTx.referenceId || tx.id;
+  const displayDate = tx.date || (createdDate ? createdDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Recent');
+  const displayTime = tx.time || (createdDate ? createdDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—');
+  const displayCategory = tx.category || tx.type || 'Wallet';
+  const displaySource = tx.paymentSource || anyTx.gateway || 'CoBuddy Wallet';
+  const displayCompanion = tx.companion || anyTx.booking?.companionName;
+  const displayDuration = tx.duration || (anyTx.booking?.durationHours ? `${anyTx.booking.durationHours} hrs` : '—');
+  const isPositive = tx.positive !== undefined ? tx.positive : ['credit', 'add_money', 'refund', 'cashback'].includes(String(tx.type || '').toLowerCase());
+  const displayAmount = typeof tx.amount === 'number' ? `${isPositive ? '+' : '-'} ₹${Math.abs(tx.amount).toLocaleString('en-IN')}` : tx.amount;
+
+  const handleDownload = async () => {
+    await Share.share({
+      title: `CoBuddy Receipt ${displayRef}`,
+      message: `CoBuddy Transaction Receipt\nRef: ${displayRef}\nStatus: ${tx.status}\nAmount: ${displayAmount}\nDate: ${displayDate} ${displayTime}\nCategory: ${displayCategory}${displayCompanion ? `\nCompanion: ${displayCompanion}` : ''}`,
+    }).catch(() => {});
   };
 
   return (
@@ -102,7 +117,7 @@ export const TransactionDetailScreen = () => {
                 </View>
                 <View style={styles.refBlock}>
                     <Text style={styles.refLabel}>{t('refLabel', 'TRANSACTION ID')}</Text>
-                    <Text style={styles.refValue}>{tx.refId}</Text>
+                    <Text style={styles.refValue}>{displayRef}</Text>
                     <View style={styles.statusBadge}>
                         <Icon name={isSettled ? 'check-circle' : transactionState === 'failed' ? 'close-circle' : 'clock-outline'} size={12} color={statusColor} />
                         <Text style={[styles.statusBadgeText, { color: statusColor }]}>{t(`status.${tx.status}`, String(tx.status))}</Text>
@@ -110,7 +125,7 @@ export const TransactionDetailScreen = () => {
                 </View>
             </View>
 
-            <Text style={[styles.heroAmount, isSettled && tx.positive && styles.heroAmountPos]}>{tx.amount}</Text>
+            <Text style={[styles.heroAmount, isSettled && isPositive && styles.heroAmountPos]}>{displayAmount}</Text>
 
             <View style={styles.verifiedBanner}>
                 <Icon name="information-outline" size={16} color={theme.colors.textSecondary} />
@@ -125,10 +140,10 @@ export const TransactionDetailScreen = () => {
         <View style={styles.card}>
             <Text style={styles.sectionTitle}>{t('infoTitle', 'TRANSACTION INFO')}</Text>
             {[
-                { icon: 'calendar', label: t('txDetail.date', 'Date'), value: tx.date },
-                { icon: 'clock-outline', label: t('txDetail.time', 'Time'), value: tx.time },
-                { icon: 'tag-outline', label: t('txDetail.category', 'Category'), value: t(`categoryValues.${tx.category}`, String(tx.category)) },
-                { icon: 'credit-card-outline', label: t('txDetail.paymentSource', 'Payment Source'), value: tx.paymentSource },
+                { icon: 'calendar', label: t('txDetail.date', 'Date'), value: displayDate },
+                { icon: 'clock-outline', label: t('txDetail.time', 'Time'), value: displayTime },
+                { icon: 'tag-outline', label: t('txDetail.category', 'Category'), value: t(`categoryValues.${displayCategory}`, String(displayCategory)) },
+                { icon: 'credit-card-outline', label: t('txDetail.paymentSource', 'Payment Source'), value: displaySource },
             ].map((row, i, arr) => (
                 <View key={row.label} style={[styles.infoRow, i !== arr.length - 1 && styles.infoBorder]}>
                     <Icon name={row.icon} size={18} color={theme.colors.textSecondary} />
@@ -139,18 +154,18 @@ export const TransactionDetailScreen = () => {
         </View>
 
         
-        {tx.companion ? (
+        {displayCompanion ? (
             <View style={styles.card}>
                 <Text style={styles.sectionTitle}>{t('sessionTitle', 'SESSION DETAILS')}</Text>
                 <View style={[styles.infoRow, styles.infoBorder]}>
                     <Icon name="account-outline" size={18} color={theme.colors.primary} />
                     <Text style={styles.infoLabel}>{t('infoCompanion', 'Companion')}</Text>
-                    <Text style={styles.infoValue}>{tx.companion}</Text>
+                    <Text style={styles.infoValue}>{displayCompanion}</Text>
                 </View>
                 <View style={styles.infoRow}>
                     <Icon name="timer-sand" size={18} color={theme.colors.primary} />
                     <Text style={styles.infoLabel}>{t('infoDuration', 'Duration')}</Text>
-                    <Text style={styles.infoValue}>{tx.duration}</Text>
+                    <Text style={styles.infoValue}>{displayDuration}</Text>
                 </View>
             </View>
         ) : null}

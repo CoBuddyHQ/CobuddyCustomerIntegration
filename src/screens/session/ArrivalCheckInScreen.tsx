@@ -259,7 +259,7 @@ export const ArrivalCheckInScreen = () => {
               const nav = navigation as unknown as { navigate: (route: string, params?: unknown) => void };
               nav.navigate('MainTabNavigator', {
                 screen: 'ChatTab',
-                params: { screen: 'CompanionChatScreen', initial: false, params: { companionName: companionName, companionId: companionId } }
+                params: { screen: 'CompanionChatScreen', initial: false, params: { companionName: companionName, companionId: companionId, bookingId: bookingId } }
               });
             }} accessibilityRole="button" accessibilityLabel={t('a11yMessage', 'Message')}>
               <Icon name="chat" size={20} color={theme.colors.primary} />
@@ -271,7 +271,7 @@ export const ArrivalCheckInScreen = () => {
         {/* Safety Issue Link */}
         <TouchableOpacity 
           style={styles.reportBtn} 
-          onPress={() => navigation.navigate('SafetySupportStack', { screen: 'IncidentReportScreen', params: { companionName: companionName } })} accessibilityRole="button" accessibilityLabel={t('a11yCompanionDidntShowUp', "Companion didn't show up")}
+          onPress={() => navigation.navigate('SafetySupportStack', { screen: 'IncidentReportScreen', params: { companionName: companionName, companionId: companionId, bookingId: bookingId } })} accessibilityRole="button" accessibilityLabel={t('a11yCompanionDidntShowUp', "Companion didn't show up")}
         >
           <Icon name="alert-circle-outline" size={16} color={theme.colors.error} />
           <Text style={styles.reportText}>{t('reportText', "Companion didn't show up or looks different? Report Issue")}</Text>
@@ -283,7 +283,7 @@ export const ArrivalCheckInScreen = () => {
         <View style={styles.bottomBar}>
           <TouchableOpacity 
             style={styles.primaryBtn} 
-            onPress={() => navigation.navigate('ActiveSessionScreen', { companionId, companionName, sessionId: customerSessionId || undefined })} accessibilityRole="button" accessibilityLabel={t('a11yContinueToActiveSession', 'Continue to Active Session')}
+            onPress={() => navigation.navigate('ActiveSessionScreen', { companionId, companionName, bookingId, sessionId: customerSessionId || undefined })} accessibilityRole="button" accessibilityLabel={t('a11yContinueToActiveSession', 'Continue to Active Session')}
           >
             <Text style={styles.primaryBtnText}>{t('continueSession', 'Continue to Active Session')}</Text>
           </TouchableOpacity>

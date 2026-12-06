@@ -24,7 +24,7 @@ export interface CompanionCardProps {
   onPress: (id: string) => void;
 }
 
-export const CompanionCard = ({
+export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
   id,
   name,
   initials = name?.charAt(0) || 'C',
@@ -119,7 +119,7 @@ export const CompanionCard = ({
 
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   cardContainer: {

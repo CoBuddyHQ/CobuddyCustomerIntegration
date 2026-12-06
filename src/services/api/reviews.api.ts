@@ -29,6 +29,7 @@ export interface CreateReviewRequest {
   rating: number;
   text?: string;
   comment?: string;
+  privateFeedback?: string;
   tags?: string[];
   punctuality?: number;
   communication?: number;
@@ -48,6 +49,8 @@ export const createReview = async (data: CreateReviewRequest): Promise<Review> =
     rating: Number(data.rating || 5),
     comment: data.comment || data.text || '',
     text: data.text || data.comment || '',
+    tags: data.tags,
+    privateFeedback: data.privateFeedback,
     punctuality: data.punctuality ?? data.categoryRatings?.punctuality,
     communication: data.communication ?? data.categoryRatings?.communication,
     behavior: data.behavior ?? data.categoryRatings?.behavior,

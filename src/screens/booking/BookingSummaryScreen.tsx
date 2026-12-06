@@ -109,12 +109,41 @@ export const BookingSummaryScreen = () => {
 
     setIsSubmitting(true);
     try {
+      const venuePayload = venueName
+        ? {
+            name: venueName,
+            ...(venueInfo && 'venueId' in venueInfo && venueInfo.venueId
+              ? { venueId: String(venueInfo.venueId) }
+              : venue && typeof venue === 'object' && 'id' in venue && venue.id
+                ? { venueId: String(venue.id) }
+                : {}),
+            ...(venueInfo && 'area' in venueInfo && venueInfo.area
+              ? { area: String(venueInfo.area) }
+              : {}),
+            ...(venueInfo && 'city' in venueInfo && venueInfo.city
+              ? { city: String(venueInfo.city) }
+              : {}),
+            ...(venueInfo && 'cityId' in venueInfo && venueInfo.cityId
+              ? { cityId: String(venueInfo.cityId) }
+              : {}),
+            ...(venueInfo && 'venueType' in venueInfo && venueInfo.venueType
+              ? { venueType: String(venueInfo.venueType) }
+              : {}),
+            ...(venueInfo && 'meetingPoint' in venueInfo && venueInfo.meetingPoint
+              ? { meetingPoint: String(venueInfo.meetingPoint) }
+              : {}),
+            ...(venueInfo && 'landmark' in venueInfo && venueInfo.landmark
+              ? { landmark: String(venueInfo.landmark) }
+              : {}),
+          }
+        : undefined;
       const resBooking = await bookingApi.createBooking({
         companionId,
         companionName: route.params?.companionName,
         activityId,
         activityName: activityTitle,
         activityIcon: activity?.icon,
+        venue: venuePayload,
         venueName,
         venueAddress,
         date,

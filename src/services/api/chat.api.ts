@@ -24,6 +24,7 @@ export interface ChatMessage {
   senderType: 'customer' | 'companion' | 'concierge' | 'staff';
   text?: string;
   attachmentUrl?: string;
+  attachmentType?: string;
   isRead: boolean;
   createdAt: string;
 }
@@ -83,10 +84,11 @@ export const sendMessage = async (
   conversationId: string,
   text: string,
   attachmentUrl?: string,
+  attachmentType?: string,
 ): Promise<ChatMessage> => {
   const res = await apiClient.post<ChatMessage>(
     `/chat/conversations/${conversationId}/messages`,
-    { text, attachmentUrl },
+    { text, attachmentUrl, attachmentType },
   );
   return res.data;
 };

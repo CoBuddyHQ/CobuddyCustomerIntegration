@@ -24,48 +24,29 @@ export const BookingDetailScreen = () => {
   const [notFound, setNotFound] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
 
-  useEffect(() => {
-    if (!bookingId) {
-      setIsLoading(false);
-      setNotFound(true);
-      return;
-    }
-    let isMounted = true;
-    setIsLoading(true);
-    setLoadError(false);
-    setNotFound(false);
-    setApiBooking(null);
-    bookingApi.getBooking(bookingId)
-      .then(res => {
-        if (isMounted && res) {
-          setApiBooking(res);
-        } else if (isMounted) {
-          setLoadError(true);
-        }
-      })
-      .catch(error => {
-        if (!isMounted) return;
-        const status = (error as { response?: { status?: number } })?.response?.status;
-        setNotFound(status === 404);
-        setLoadError(status !== 404);
-      })
-      .finally(() => {
-        if (isMounted) setIsLoading(false);
-      });
-    return () => { isMounted = false; };
-  }, [bookingId, loadAttempt]);
-
-  // Live polling so status transitions reflect instantly (fetch immediately on focus too)
   useFocusEffect(
     useCallback(() => {
-      if (!bookingId) return;
+      if (!bookingId) {
+        setIsLoading(false);
+        setNotFound(true);
+        return;
+      }
       let isMounted = true;
       let hasAutoNavigated = false;
-      const pollBooking = () => {
+      setLoadError(false);
+      setNotFound(false);
+      const pollBooking = (isInitial: boolean) => {
+        if (isInitial) setIsLoading(true);
         bookingApi.getBooking(bookingId)
           .then(res => {
-            if (!isMounted || !res) return;
+            if (!isMounted) return;
+            if (!res) {
+              if (isInitial) setLoadError(true);
+              return;
+            }
             setApiBooking(res);
+            setLoadError(false);
+            setNotFound(false);
             const st = (res.status || '').toLowerCase().trim();
             const sst = ((res as any)?.sessionStatus || (res as any)?.sessions?.[0]?.status || '').toLowerCase().trim();
             if ((['in_progress', 'active', 'started'].includes(st) || ['active', 'in_progress', 'started', 'extending'].includes(sst)) && !hasAutoNavigated) {
@@ -81,15 +62,23 @@ export const BookingDetailScreen = () => {
               });
             }
           })
-          .catch(() => {});
+          .catch(error => {
+            if (!isMounted || !isInitial) return;
+            const status = (error as { response?: { status?: number } })?.response?.status;
+            setNotFound(status === 404);
+            setLoadError(status !== 404);
+          })
+          .finally(() => {
+            if (isMounted && isInitial) setIsLoading(false);
+          });
       };
-      pollBooking();
-      const interval = setInterval(pollBooking, 4000);
+      pollBooking(true);
+      const interval = setInterval(() => pollBooking(false), 4000);
       return () => {
         isMounted = false;
         clearInterval(interval);
       };
-    }, [bookingId, navigation])
+    }, [bookingId, loadAttempt, navigation])
   );
 
   const rawStatus = (apiBooking?.status || route.params?.status || 'pending').toLowerCase().trim();
@@ -664,7 +653,7 @@ export const BookingDetailScreen = () => {
         </View>
 
         {/* Action Buttons for Inactive States */}
-        {(data.status === 'Declined' || data.status === 'Completed' || data.status === 'History') && (
+        {(data.status === 'Declined' || data.status === 'Completed' || data.status === 'History' || data.status === 'Cancelled') && (
           <View style={styles.actionContainer}>
             {renderActionButtons()}
           </View>
@@ -673,7 +662,7 @@ export const BookingDetailScreen = () => {
       </ScrollView>
 
       {/* Fixed Sticky Footer for Active States */}
-      {(data.status === 'Pending' || data.status === 'Awaiting Reply' || data.status === 'Accepted') && (
+      {(data.status === 'Pending' || data.status === 'Awaiting Reply' || data.status === 'Accepted' || data.status === 'Counter-Proposed' || data.status === 'In Progress') && (
         <View style={styles.bottomBar}>
           <View style={styles.bottomBarHandle} />
           {renderActionButtons()}

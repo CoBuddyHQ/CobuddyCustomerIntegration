@@ -53,6 +53,17 @@ export interface Booking {
   updatedAt?: string;
 }
 
+export interface CreateBookingVenueInput {
+  venueId?: string;
+  name: string;
+  area?: string;
+  city?: string;
+  cityId?: string;
+  venueType?: string;
+  meetingPoint?: string;
+  landmark?: string;
+}
+
 export interface CreateBookingRequest {
   companionId: string;
   companionName?: string;
@@ -60,7 +71,7 @@ export interface CreateBookingRequest {
   activityName?: string;
   activityId?: string;
   activityIcon?: string;
-  venue?: string;
+  venue?: string | CreateBookingVenueInput;
   venueName?: string;
   venueAddress?: string;
   date?: string;
@@ -121,7 +132,8 @@ export const getBookingPriceQuote = async (data: {
 // ─── Create booking ───────────────────────────────────────────────────────────
 export const createBooking = async (data: CreateBookingRequest): Promise<Booking> => {
   const activityName = data.activityName || data.activity;
-  const venueName = data.venueName || data.venue;
+  const rawVenue = data.venue && typeof data.venue === 'object' ? data.venue : undefined;
+  const venueName = data.venueName || (typeof data.venue === 'string' ? data.venue : rawVenue?.name);
   const durationHours = Number(data.durationHours ?? data.duration);
   if (!data.companionId || !data.activityId || !activityName || !venueName || !data.date || !data.time) {
     throw new Error('Companion, activity, venue, date, and time are required to create a booking.');
@@ -138,12 +150,25 @@ export const createBooking = async (data: CreateBookingRequest): Promise<Booking
   }
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (!timeZone) throw new Error('The device time zone is unavailable; booking time cannot be verified.');
+  const venuePayload: CreateBookingVenueInput | undefined = rawVenue
+    ? {
+        name: rawVenue.name || venueName,
+        ...(rawVenue.venueId ? { venueId: rawVenue.venueId } : {}),
+        ...(rawVenue.area ? { area: rawVenue.area } : {}),
+        ...(rawVenue.city ? { city: rawVenue.city } : {}),
+        ...(rawVenue.cityId ? { cityId: rawVenue.cityId } : {}),
+        ...(rawVenue.venueType ? { venueType: rawVenue.venueType } : {}),
+        ...(rawVenue.meetingPoint ? { meetingPoint: rawVenue.meetingPoint } : {}),
+        ...(rawVenue.landmark ? { landmark: rawVenue.landmark } : {}),
+      }
+    : undefined;
   const payload = {
     companionId: data.companionId,
     companionName: data.companionName,
     activityName,
     activityId: data.activityId,
     activityIcon: data.activityIcon,
+    ...(venuePayload ? { venue: venuePayload } : {}),
     venueName,
     venueAddress: data.venueAddress,
     date: data.date,

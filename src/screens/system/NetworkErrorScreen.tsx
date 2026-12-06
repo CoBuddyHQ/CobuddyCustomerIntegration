@@ -1,19 +1,41 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, StatusBar, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, StatusBar, ActivityIndicator, Alert } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
+import { CUSTOMER_BASE_URL } from '../../services/api/customerApiClient';
+import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 
 export const NetworkErrorScreen = () => {
   const { t } = useTranslation('system.networkError');
+  const { smartGoBack } = useSmartNavigation();
   const [isRetrying, setIsRetrying] = useState(false);
 
-  const handleRetry = () => {
+  const handleRetry = async () => {
+    if (isRetrying) return;
     setIsRetrying(true);
-    setTimeout(() => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    try {
+      const healthUrl = `${CUSTOMER_BASE_URL.replace(/\/api\/v1\/?$/, '')}/health`;
+      const res = await fetch(healthUrl, { method: 'GET', signal: controller.signal });
+      if (res.ok) {
+        smartGoBack();
+        return;
+      }
+      Alert.alert(
+        t('stillOfflineTitle', 'Still Offline'),
+        t('stillOfflineMsg', 'Server reachable check did not succeed yet. Please try again in a moment.'),
+      );
+    } catch {
+      Alert.alert(
+        t('stillOfflineTitle', 'Still Offline'),
+        t('itLooksLikeYoureOffline', 'No active connection detected. Please check your Wi-Fi or mobile data and try again.'),
+      );
+    } finally {
+      clearTimeout(timeoutId);
       setIsRetrying(false);
-      // In a real app, you would check network state and navigate away if connected
-    }, 1500);
+    }
   };
 
   return (

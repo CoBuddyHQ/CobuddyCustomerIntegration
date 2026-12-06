@@ -2,30 +2,122 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { 
   View, Text, StyleSheet, TouchableOpacity, 
-  TextInput, Modal, Platform 
+  TextInput, Modal, Platform, Alert, ActivityIndicator
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
+import apiClient from '../../services/api/apiClient';
+import { profileApi, bookingApi } from '../../services/api';
+import { extractErrorMessage } from '../../utils/errorHandler';
 
 interface ChatInputBarProps {
-  onSend: (text: string) => void;
+  onSend: (text: string, attachmentUrl?: string, attachmentType?: string) => void;
 }
 
 export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
   const { t } = useTranslation('common');
   const [inputText, setInputText] = useState('');
   const [isAttachmentMenuVisible, setAttachmentMenuVisible] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
 
   const handleSend = (text: string) => {
-    if (!text.trim()) return;
-    onSend(text);
+    if (!text.trim() || isUploading) return;
+    onSend(text.trim());
     setInputText('');
   };
 
-  const handleAttachment = (type: string) => {
+  const handleUploadAsset = async (
+    mode: 'camera' | 'photo' | 'media',
+    fallbackLabel: string,
+  ) => {
     setAttachmentMenuVisible(false);
-    onSend(type);
+    if (isUploading) return;
+    try {
+      const pickerRes =
+        mode === 'camera'
+          ? await launchCamera({ mediaType: 'photo', quality: 0.8 })
+          : await launchImageLibrary({
+              mediaType: mode === 'media' ? 'mixed' : 'photo',
+              quality: 0.8,
+            });
+      if (pickerRes.didCancel || !pickerRes.assets?.[0]?.uri) return;
+      const asset = pickerRes.assets[0];
+      setIsUploading(true);
+      const formData = new FormData();
+      const mimeType = asset.type || 'image/jpeg';
+      const defaultExt = mimeType.includes('video') ? 'mp4' : 'jpg';
+      formData.append('file', {
+        uri: asset.uri,
+        name: asset.fileName || `chat_${Date.now()}.${defaultExt}`,
+        type: mimeType,
+      } as unknown as Blob);
+      const res = await apiClient.post<{ url?: string; filename?: string }>(
+        '/uploads',
+        formData,
+        { headers: { 'Content-Type': 'multipart/form-data' } },
+      );
+      const fileUrl =
+        res?.data?.url ||
+        (res?.data?.filename ? `/uploads/public/${res.data.filename}` : undefined);
+      if (!fileUrl) {
+        Alert.alert('Upload Failed', 'Could not upload file. Please try again.');
+        return;
+      }
+      const attachmentType = mimeType.startsWith('video/')
+        ? 'video'
+        : mimeType.startsWith('image/')
+          ? 'image'
+          : 'file';
+      onSend(fallbackLabel, fileUrl, attachmentType);
+    } catch (err) {
+      Alert.alert('Upload Failed', extractErrorMessage(err));
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleShareLocation = async () => {
+    setAttachmentMenuVisible(false);
+    if (isUploading) return;
+    setIsUploading(true);
+    try {
+      const [bookings, prof] = await Promise.all([
+        bookingApi.listBookings().catch(() => [] as any[]),
+        profileApi.getProfile().catch(() => null),
+      ]);
+      const activeBooking = Array.isArray(bookings)
+        ? bookings.find((b: any) =>
+            ['accepted', 'in_progress', 'active', 'pending'].includes(
+              String(b.status || '').toLowerCase(),
+            ),
+          )
+        : null;
+      const venueLabel =
+        activeBooking?.venueName ||
+        (typeof activeBooking?.venue === 'object'
+          ? activeBooking?.venue?.name
+          : activeBooking?.venue);
+      const locationLabel = venueLabel
+        ? `📍 Meetup Venue: ${venueLabel}`
+        : prof?.city
+          ? `📍 City: ${prof.city}`
+          : '';
+      if (!locationLabel) {
+        Alert.alert(
+          t('chatInput.locationUnavailableTitle', 'Location Unavailable'),
+          t(
+            'chatInput.locationUnavailableMsg',
+            'Please set your city in Location Settings or select a booking venue first.',
+          ),
+        );
+        return;
+      }
+      onSend(locationLabel);
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   return (
@@ -49,14 +141,18 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
             multiline
             onSubmitEditing={() => handleSend(inputText)}
           />
-          {inputText.trim().length > 0 ? (
+          {isUploading ? (
+            <View style={styles.attachBtn}>
+              <ActivityIndicator size="small" color={theme.colors.primary} />
+            </View>
+          ) : inputText.trim().length > 0 ? (
             <TouchableOpacity style={styles.sendBtn} onPress={() => handleSend(inputText)} accessibilityRole="button" accessibilityLabel={t('a11ySendMessage', 'Send message')}>
               <Icon name="send" size={20} color={theme.colors.background} />
             </TouchableOpacity>
           ) : (
             <TouchableOpacity 
               style={styles.attachBtn}
-              onPress={() => handleAttachment(t('chatInput.sentCamera', '📷 Sent a photo'))}
+              onPress={() => handleUploadAsset('camera', t('chatInput.sentCamera', '📷 Sent a photo'))}
               accessibilityRole="button"
               accessibilityLabel={t('a11yOpenCamera', 'Open camera')}
             >
@@ -86,28 +182,28 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
             
             <View style={styles.attachmentGrid}>
               
-              <TouchableOpacity style={styles.attachItem} onPress={() => handleAttachment(t('chatInput.sentCamera', '📷 Sent a photo'))} accessibilityRole="button" accessibilityLabel={t('a11yTakePhoto', 'Take photo')}>
+              <TouchableOpacity style={styles.attachItem} onPress={() => handleUploadAsset('camera', t('chatInput.sentCamera', '📷 Sent a photo'))} accessibilityRole="button" accessibilityLabel={t('a11yTakePhoto', 'Take photo')}>
                 <View style={[styles.attachIconWrap, { backgroundColor: 'rgba(212,175,55,0.1)' }]}>
                   <Icon name="camera" size={28} color={theme.colors.primary} />
                 </View>
                 <Text style={styles.attachLabel}>{t('chatInput.camera', 'Camera')}</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.attachItem} onPress={() => handleAttachment(t('chatInput.sentPhoto', '🖼️ Sent an image'))} accessibilityRole="button" accessibilityLabel={t('a11yChoosePhoto', 'Choose photo')}>
+              <TouchableOpacity style={styles.attachItem} onPress={() => handleUploadAsset('photo', t('chatInput.sentPhoto', '🖼️ Sent an image'))} accessibilityRole="button" accessibilityLabel={t('a11yChoosePhoto', 'Choose photo')}>
                 <View style={[styles.attachIconWrap, { backgroundColor: 'rgba(212,175,55,0.1)' }]}>
                   <Icon name="image" size={28} color={theme.colors.primary} />
                 </View>
                 <Text style={styles.attachLabel}>{t('chatInput.photo', 'Photo')}</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.attachItem} onPress={() => handleAttachment(t('chatInput.sentDocument', '📄 Sent a document'))} accessibilityRole="button" accessibilityLabel={t('a11yAttachDocument', 'Attach document')}>
+              <TouchableOpacity style={styles.attachItem} onPress={() => handleUploadAsset('media', t('chatInput.sentMedia', '🎞️ Sent media'))} accessibilityRole="button" accessibilityLabel={t('a11yAttachMedia', 'Attach photo or video')}>
                 <View style={[styles.attachIconWrap, { backgroundColor: 'rgba(212,175,55,0.1)' }]}>
-                  <Icon name="file-document" size={28} color={theme.colors.primary} />
+                  <Icon name="video-image" size={28} color={theme.colors.primary} />
                 </View>
-                <Text style={styles.attachLabel}>{t('chatInput.document', 'Document')}</Text>
+                <Text style={styles.attachLabel}>{t('chatInput.media', 'Media')}</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.attachItem} onPress={() => handleAttachment(t('chatInput.sentLocation', '📍 Shared a location'))} accessibilityRole="button" accessibilityLabel={t('a11yShareLocation', 'Share location')}>
+              <TouchableOpacity style={styles.attachItem} onPress={handleShareLocation} accessibilityRole="button" accessibilityLabel={t('a11yShareLocation', 'Share location')}>
                 <View style={[styles.attachIconWrap, { backgroundColor: 'rgba(212,175,55,0.1)' }]}>
                   <Icon name="map-marker" size={28} color={theme.colors.primary} />
                 </View>

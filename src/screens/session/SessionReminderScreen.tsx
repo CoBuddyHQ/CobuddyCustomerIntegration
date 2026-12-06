@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StatusBar, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, StatusBar, ScrollView, Linking, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -79,7 +79,21 @@ export const SessionReminderScreen = () => {
             <Text style={{color: theme.colors.textSecondary, marginTop: 8}}>{t('mapPlaceholder', 'Map View Placeholder')}</Text>
           </View>
 
-          <TouchableOpacity style={styles.secondaryBtn} accessibilityRole="button" accessibilityLabel={t('a11yGetDirections', 'Get Directions')}>
+          <TouchableOpacity
+            style={styles.secondaryBtn}
+            onPress={() => {
+              const targetVenue = (venue || '').trim();
+              if (!targetVenue) {
+                Alert.alert(t('directionsUnavailableTitle', 'Venue not set'), t('directionsUnavailableMsg', 'Venue details are not available yet.'));
+                return;
+              }
+              Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(targetVenue)}`).catch(() => {
+                Alert.alert(t('errorTitle', 'Unable to open maps'), t('directionsErrorMsg', 'Could not launch maps app on this device.'));
+              });
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t('a11yGetDirections', 'Get Directions')}
+          >
             <Icon name="directions" size={18} color={theme.colors.primary} />
             <Text style={styles.secondaryBtnText}>{t('getDirections', 'Get Directions')}</Text>
           </TouchableOpacity>

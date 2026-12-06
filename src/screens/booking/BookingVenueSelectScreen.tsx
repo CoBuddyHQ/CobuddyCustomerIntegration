@@ -115,8 +115,9 @@ export const BookingVenueSelectScreen = () => {
       venue: {
         venueId: venue.id,
         name: venue.name,
-        area: (venue as any).area || 'Central',
-        city: (venue as any).city || 'Mumbai',
+        area: (venue as any).area || '',
+        city: (venue as any).city || (!(venue as any).cityId ? 'Bengaluru' : ''),
+        cityId: (venue as any).cityId,
         isApproved: true,
         venueType: venue.type || venue.placeType || 'cafe',
         meetingPoint: venue.name,

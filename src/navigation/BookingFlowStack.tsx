@@ -12,6 +12,7 @@ import { BookingCounterOfferScreen } from '../screens/booking/alerts/BookingCoun
 import { BookingDetailScreen } from '../screens/bookings/BookingDetailScreen';
 import { CompanionChatScreen } from '../screens/chat/CompanionChatScreen';
 import { PaymentScreen } from '../screens/booking/PaymentScreen';
+import { CompanionProfileScreen } from '../screens/home/CompanionProfileScreen';
 
 const Stack = createStackNavigator();
 
@@ -29,6 +30,7 @@ export const BookingFlowStack = () => {
       <Stack.Screen name="BookingDetailScreen" component={BookingDetailScreen} />
       <Stack.Screen name="CompanionChatScreen" component={CompanionChatScreen} />
       <Stack.Screen name="PaymentScreen" component={PaymentScreen} />
+      <Stack.Screen name="CompanionProfileScreen" component={CompanionProfileScreen} />
     </Stack.Navigator>
   );
 };

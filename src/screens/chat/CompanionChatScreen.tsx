@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { 
   View, Text, StyleSheet, TouchableOpacity, ScrollView, 
-  StatusBar, KeyboardAvoidingView, Platform, Modal, Alert
+  StatusBar, KeyboardAvoidingView, Platform, Modal, Alert, Image
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,8 @@ import { theme } from '../../theme';
 import { ChatInputBar } from '../../components/common/ChatInputBar';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { chatApi, sessionApi } from '../../services/api';
+import { CUSTOMER_BASE_URL } from '../../services/api/customerApiClient';
+import { extractErrorMessage } from '../../utils/errorHandler';
 import { chatSocketService } from '../../services/socket/chatSocket.service';
 import { RootStackParamList } from '../../types/navigation';
 import { isFeatureEnabled } from '../../config/featureFlags';
@@ -99,6 +101,8 @@ export const CompanionChatScreen = () => {
                 id: m.id,
                 type: 'text',
                 text: m.text || '',
+                attachmentUrl: m.attachmentUrl,
+                attachmentType: (m as any).attachmentType,
                 sender: m.senderType === 'companion' ? 'them' : m.senderType === 'staff' ? 'staff' : 'me',
                 time: m.createdAt
                   ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -122,6 +126,8 @@ export const CompanionChatScreen = () => {
                   id: incoming.id || String(Date.now()),
                   type: 'text',
                   text: incoming.text || '',
+                  attachmentUrl: incoming.attachmentUrl,
+                  attachmentType: (incoming as any).attachmentType,
                   sender: incoming.senderType === 'companion' ? 'them' : incoming.senderType === 'staff' ? 'staff' : 'me',
                   time: incoming.createdAt
                     ? new Date(incoming.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -144,6 +150,8 @@ export const CompanionChatScreen = () => {
                   id: m.id,
                   type: 'text',
                   text: m.text || '',
+                  attachmentUrl: m.attachmentUrl,
+                  attachmentType: (m as any).attachmentType,
                   sender: m.senderType === 'companion' ? 'them' : m.senderType === 'staff' ? 'staff' : 'me',
                   time: m.createdAt
                     ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -165,8 +173,8 @@ export const CompanionChatScreen = () => {
     };
   }, [conversationId, companionId, bookingId, paramConversationId]);
 
-  const handleSend = async (text: string) => {
-    if (!text.trim()) return;
+  const handleSend = async (text: string, attachmentUrl?: string, attachmentType?: string) => {
+    if (!text.trim() && !attachmentUrl) return;
 
     let activeConvId = conversationId;
     if (!activeConvId) {
@@ -192,10 +200,13 @@ export const CompanionChatScreen = () => {
     }
 
     const tempId = 'temp_' + Date.now();
+    const cleanText = text.trim() || '[Attachment]';
     const newMsg = {
       id: tempId,
       type: 'text',
-      text: text.trim(),
+      text: cleanText,
+      attachmentUrl,
+      attachmentType,
       sender: 'me',
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
@@ -204,13 +215,14 @@ export const CompanionChatScreen = () => {
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
 
     try {
-      const saved = await chatApi.sendMessage(activeConvId, text.trim());
+      const saved = await chatApi.sendMessage(activeConvId, cleanText, attachmentUrl, attachmentType);
       if (saved?.id) {
-        setMessages(prev => prev.map(m => (m.id === tempId ? { ...m, id: saved.id } : m)));
+        setMessages(prev => prev.map(m => (m.id === tempId ? { ...m, id: saved.id, attachmentUrl: saved.attachmentUrl || attachmentUrl } : m)));
       }
     } catch (e: any) {
       console.warn('Message send failed:', e);
-      Alert.alert('Message not sent', 'Could not deliver message. Please retry.');
+      setMessages(prev => prev.filter(m => m.id !== tempId));
+      Alert.alert('Message not sent', extractErrorMessage(e));
     }
   };
 
@@ -242,7 +254,25 @@ export const CompanionChatScreen = () => {
             </TouchableOpacity>
             <View style={{ marginLeft: 12, flexShrink: 1 }}>
               <Text style={styles.headerTitle} numberOfLines={1}>{companionName}</Text>
-              <TouchableOpacity onPress={() => navigation.navigate('BookingsTab', { screen: 'BookingDetailScreen', initial: false, params: { bookingId } })} accessibilityRole="button" accessibilityLabel={t('a11yViewBooking', 'View Booking')}>
+              <TouchableOpacity
+                onPress={() => {
+                  if (!bookingId) {
+                    Alert.alert('Booking Unavailable', 'No booking is linked to this conversation yet.');
+                    return;
+                  }
+                  const routes = (navigation as any).getState?.()?.routeNames || [];
+                  if (routes.includes('BookingDetailScreen')) {
+                    (navigation as any).navigate('BookingDetailScreen', { bookingId });
+                  } else {
+                    (navigation as any).navigate('MainTabNavigator', {
+                      screen: 'BookingsTab',
+                      params: { screen: 'BookingDetailScreen', initial: false, params: { bookingId } },
+                    });
+                  }
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t('a11yViewBooking', 'View Booking')}
+              >
                 <Text style={styles.viewBookingText}>{t('viewBookingText', 'View Booking')}</Text>
               </TouchableOpacity>
             </View>
@@ -287,9 +317,18 @@ export const CompanionChatScreen = () => {
           }
 
           const isMe = msg.sender === 'me';
+          const origin = CUSTOMER_BASE_URL.replace(/\/api\/v1\/?$/, '');
+          const resolvedAttachment = msg.attachmentUrl
+            ? (msg.attachmentUrl.startsWith('http')
+                ? msg.attachmentUrl
+                : `${origin}${msg.attachmentUrl.startsWith('/') ? '' : '/'}${msg.attachmentUrl}`)
+            : null;
           return (
             <View key={`${msg.id || 'msg'}-${index}`} style={[styles.messageRow, isMe ? styles.messageRowMe : styles.messageRowThem]}>
               <View style={[styles.bubble, isMe ? styles.bubbleMe : styles.bubbleThem]}>
+                {resolvedAttachment && msg.attachmentType !== 'video' ? (
+                  <Image source={{ uri: resolvedAttachment }} style={styles.attachmentImage} resizeMode="cover" />
+                ) : null}
                 <Text style={[styles.bubbleText, isMe && { color: theme.colors.background }]}>{msg.text}</Text>
                 <Text style={[styles.msgTime, isMe && { color: 'rgba(0,0,0,0.5)' }]}>{msg.time}</Text>
               </View>
@@ -354,9 +393,11 @@ export const CompanionChatScreen = () => {
               <TouchableOpacity 
                 style={[styles.optionItem, { borderBottomWidth: 0, marginTop: 12 }]} 
                 onPress={() => { 
-                  setOptionsMenuVisible(false); 
-                  // If we have an IncidentReport screen we can navigate there, or mock it:
-                  Alert.alert(t('alertTitleOurSafetyTeamha', 'Our Safety Team has been notified. We take your safety seriously.')); 
+                  setOptionsMenuVisible(false);
+                  navigation.navigate('SafetySupportStack', {
+                    screen: 'IncidentReportScreen',
+                    params: { companionId, companionName, bookingId },
+                  });
                 }} accessibilityRole="button" accessibilityLabel={t('a11yReportSafetyIssue', 'Report Safety Issue')}
               >
                 <Icon name="shield-alert-outline" size={24} color={theme.colors.error} style={styles.optionIcon} />
@@ -412,6 +453,7 @@ const styles = StyleSheet.create({
   bubbleThem: { backgroundColor: theme.colors.surface, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: theme.colors.border },
   
   bubbleText: { color: theme.colors.textPrimary, fontSize: 15, lineHeight: 22 },
+  attachmentImage: { width: 200, height: 150, borderRadius: 12, marginBottom: 8 },
   msgTime: { color: theme.colors.textSecondary, fontSize: 10, marginTop: 6, alignSelf: 'flex-end' },
 
   // Options Menu Specific

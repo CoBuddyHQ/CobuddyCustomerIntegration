@@ -1,21 +1,35 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
+import { accountApi } from '../../services/api';
+import { useAuthStore } from '../../store/slices/authStore';
+import { extractErrorMessage } from '../../utils/errorHandler';
 
 export const DeactivateAccountScreen = () => { 
   const { t } = useTranslation('settings.deactivateAccount');
   const { smartGoBack } = useSmartNavigation();
+  const logout = useAuthStore((s) => s.logout);
+  const [isDeactivating, setIsDeactivating] = useState(false);
 
   const handleDeactivate = () => {
+      if (isDeactivating) return;
       Alert.alert(t('alertTitleDeactivateAccou', 'Deactivate Account'), t('alertMsgAreyousureyouwanttod', 'Are you sure you want to deactivate your account? You will be logged out, and your profile will be hidden.'),
           [
               { text: t('cancelBtn', 'Cancel'), style: 'cancel' },
-              { text: t('confirmDeactivate', 'Yes, Deactivate'), style: 'destructive', onPress: () => {
-                  Alert.alert(t('alertTitleAccountDeactiva', 'Account Deactivated'), t('alertMsgYouraccounthasbeende', 'Your account has been deactivated successfully. You can reactivate by logging in again.'), [{ text: t('okBtn', 'OK') }]);
+              { text: t('confirmDeactivate', 'Yes, Deactivate'), style: 'destructive', onPress: async () => {
+                  try {
+                    setIsDeactivating(true);
+                    await accountApi.deactivateAccount();
+                    await logout();
+                  } catch (err) {
+                    Alert.alert(t('errorTitle', 'Deactivation failed'), extractErrorMessage(err));
+                  } finally {
+                    setIsDeactivating(false);
+                  }
               }}
           ]
       );
@@ -83,8 +97,12 @@ export const DeactivateAccountScreen = () => {
       </ScrollView>
 
       <View style={styles.footer}>
-          <TouchableOpacity style={styles.actionBtn} activeOpacity={0.8} onPress={handleDeactivate} accessibilityRole="button" accessibilityLabel={t('a11yDeactivateMyAccount', 'Deactivate My Account')}>
-              <Text style={styles.actionBtnText}>{t('deactivateBtn', 'Deactivate My Account')}</Text>
+          <TouchableOpacity style={[styles.actionBtn, isDeactivating && { opacity: 0.6 }]} activeOpacity={0.8} disabled={isDeactivating} onPress={handleDeactivate} accessibilityRole="button" accessibilityLabel={t('a11yDeactivateMyAccount', 'Deactivate My Account')}>
+              {isDeactivating ? (
+                <ActivityIndicator color={theme.colors.background} />
+              ) : (
+                <Text style={styles.actionBtnText}>{t('deactivateBtn', 'Deactivate My Account')}</Text>
+              )}
           </TouchableOpacity>
       </View>
 

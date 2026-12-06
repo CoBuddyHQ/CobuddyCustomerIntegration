@@ -3,11 +3,13 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, TextIn
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { launchImageLibrary } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { adminValues } from '../../config/adminValues';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { profileApi } from '../../services/api';
+import { extractErrorMessage } from '../../utils/errorHandler';
 import { useAuthStore } from '../../store/slices/authStore';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -20,8 +22,9 @@ export const EditProfileScreen = () => {
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'EditProfileScreen'>>();
   
-  const { user } = useAuthStore();
+  const { user, updateUser } = useAuthStore();
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [form, setForm] = useState({
       name: '',
@@ -76,6 +79,25 @@ export const EditProfileScreen = () => {
       setForm(prev => ({ ...prev, [key]: value }));
   };
 
+  const handleChangePhoto = async () => {
+    if (isUploadingPhoto) return;
+    try {
+      const result = await launchImageLibrary({ mediaType: 'photo', quality: 0.8 });
+      if (result.didCancel || !result.assets?.[0]?.uri) return;
+      const asset = result.assets[0];
+      setIsUploadingPhoto(true);
+      const res = await profileApi.uploadProfilePhoto(asset.uri!, asset.type || 'image/jpeg');
+      if (res?.photoUrl) {
+        updateForm('avatarUrl', res.photoUrl);
+        updateUser({ avatar: res.photoUrl });
+      }
+    } catch (error) {
+      Alert.alert(t('errorTitle', 'Photo upload failed'), extractErrorMessage(error));
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
   const handleSave = async () => {
       if (!form.name.trim()) {
           Alert.alert(t('errorTitle', 'Error'), t('errorEmptyName', 'Display name cannot be empty.'));
@@ -95,8 +117,7 @@ export const EditProfileScreen = () => {
         }
         Alert.alert(t('successTitle', 'Success'), t('successProfileUpdate', 'Profile updated successfully!'), [{ text: t('ok', 'OK'), onPress: () => smartGoBack() }]);
       } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : t('updateFailed', 'Profile update failed. Please try again.');
-        Alert.alert(t('errorTitle', 'Unable to save'), message);
+        Alert.alert(t('errorTitle', 'Unable to save'), extractErrorMessage(error));
       } finally {
         setIsSaving(false);
       }
@@ -138,8 +159,12 @@ export const EditProfileScreen = () => {
                         <Icon name="account" size={48} color={theme.colors.textSecondary} />
                       </View>
                     )}
-                    <TouchableOpacity style={styles.editAvatarBtn} accessibilityRole="button" accessibilityLabel={t('a11yCamera', 'Camera')}>
-                        <Icon name="camera" size={16} color={theme.colors.surface} />
+                    <TouchableOpacity style={styles.editAvatarBtn} onPress={handleChangePhoto} disabled={isUploadingPhoto} accessibilityRole="button" accessibilityLabel={t('a11yCamera', 'Camera')}>
+                        {isUploadingPhoto ? (
+                          <ActivityIndicator size="small" color={theme.colors.surface} />
+                        ) : (
+                          <Icon name="camera" size={16} color={theme.colors.surface} />
+                        )}
                     </TouchableOpacity>
                 </View>
                 <Text style={styles.avatarSub}>{t('changePhoto', 'Tap to change photo')}</Text>

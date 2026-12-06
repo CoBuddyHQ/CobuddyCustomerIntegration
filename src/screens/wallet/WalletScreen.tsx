@@ -2,7 +2,7 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import React, { useState } from 'react';
 import { 
   View, Text, StyleSheet, ScrollView, TouchableOpacity, 
-  StatusBar, Alert 
+  StatusBar, Alert, Share 
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -61,20 +61,38 @@ export const WalletScreen = () => {
     };
   }, []);
 
-  const displayTransactions = transactions.map((tx: Transaction) => {
+  const displayTransactions = transactions.map((tx: any) => {
     const isSettled = isTransactionSettled(tx.status);
+    const isCredit = ['credit', 'add_money', 'refund', 'cashback'].includes(String(tx.type || '').toLowerCase());
+    const isRefund = String(tx.type || '').toLowerCase() === 'refund';
+    const positive = tx.positive !== undefined ? tx.positive : isCredit;
+    const rawDate = tx.createdAt || tx.date;
+    const formattedDate = rawDate
+      ? new Date(rawDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+      : 'Recent';
     return ({
-    id: tx.id,
-    type: tx.type,
-    title: tx.type === 'credit' ? t('txTypes.moneyAdded', 'Money Added') : tx.type === 'refund' ? t('txTypes.refundProcessed', 'Refund') : t('txTypes.sessionPayment', 'Wallet transaction'),
-    method: tx.category || tx.paymentSource || 'Wallet Transaction',
-    isSettled,
-    amount: `${isSettled ? (tx.positive ? '+' : '-') : ''} ₹${Math.abs(tx.amount).toLocaleString()}`,
-    date: tx.date || (tx.time ? `${tx.date} ${tx.time}` : 'Recent'),
-    positive: isSettled && tx.positive,
-    isRefund: tx.type === 'refund',
+      id: tx.id,
+      type: tx.type,
+      title: tx.description || (isRefund ? t('txTypes.refundProcessed', 'Refund') : isCredit ? t('txTypes.moneyAdded', 'Money Added') : tx.booking?.companionName ? `Session with ${tx.booking.companionName}` : t('txTypes.sessionPayment', 'Wallet transaction')),
+      method: tx.category || tx.paymentSource || tx.referenceId || 'Wallet Transaction',
+      isSettled,
+      amount: `${isSettled ? (positive ? '+' : '-') : ''} ₹${Math.abs(Number(tx.amount) || 0).toLocaleString()}`,
+      date: formattedDate,
+      positive: isSettled && positive,
+      isRefund,
     });
   });
+
+  const handleShareStatement = async () => {
+    const balanceLine = `Wallet Balance: ₹${Number(wallet?.balance || 0).toLocaleString('en-IN')}`;
+    const txLines = displayTransactions.length > 0
+      ? displayTransactions.map(item => `• ${item.date} | ${item.title} | ${item.amount}`).join('\n')
+      : 'No transactions recorded yet.';
+    await Share.share({
+      title: 'CoBuddy Wallet Statement',
+      message: `CoBuddy Wallet Statement\n${balanceLine}\n\nRecent Transactions:\n${txLines}`,
+    }).catch(() => {});
+  };
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -177,7 +195,7 @@ export const WalletScreen = () => {
           <View style={styles.txHeader}>
             <View>
               <Text style={styles.sectionTitle}>{t('recentTransactions', 'Recent Transactions')}</Text>
-              <TouchableOpacity style={styles.downloadRow} onPress={() => Alert.alert('Statement unavailable', 'Statement export is not implemented. No file was generated or saved.')} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yDownloadStatement', 'Download Statement')}>
+              <TouchableOpacity style={styles.downloadRow} onPress={handleShareStatement} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yDownloadStatement', 'Download Statement')}>
                 <Icon name="download" size={14} color={theme.colors.primary} />
                 <Text style={styles.downloadText}>{t('downloadStatement', 'Download Statement')}</Text>
               </TouchableOpacity>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StatusBar, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StatusBar, TextInput, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -34,21 +34,25 @@ export const CompanionReviewScreen = () => {
       if (rating > 0) {
         await reviewsApi.createReview({
           companionId: companionId || 'c1',
-          bookingId,
+          bookingId: bookingId || sessionId,
           sessionId,
           rating,
           text: publicReview,
           tags: selectedTags,
+          ...(privateFeedback.trim() ? { privateFeedback: privateFeedback.trim() } : {}),
         });
       }
-    } catch {
-      // Graceful fallback
-    } finally {
-      setIsSubmitting(false);
       navigation.reset({
         index: 0,
         routes: [{ name: 'MainTabNavigator' }],
       });
+    } catch (err: any) {
+      Alert.alert(
+        t('reviewErrorTitle', 'Review not submitted'),
+        err?.response?.data?.message || err?.message || 'Unable to submit review right now. Please try again.',
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

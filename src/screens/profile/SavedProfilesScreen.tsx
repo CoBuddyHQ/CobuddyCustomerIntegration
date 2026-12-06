@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, StatusBar, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, StatusBar, ActivityIndicator, Image, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
@@ -29,9 +29,13 @@ export const SavedProfilesScreen = () => {
   }, []);
 
   const handleUnsave = (id: string) => {
+    const previous = savedProfiles;
     setSavedProfiles(prev => prev.filter(p => p.id !== id));
     setShowSheet(false);
-    discoveryApi.removeFavorite(id).catch(() => {});
+    discoveryApi.removeFavorite(id).catch(() => {
+      setSavedProfiles(previous);
+      Alert.alert(t('unsaveErrorTitle', 'Action failed'), t('unsaveErrorMsg', 'Could not remove saved profile. Please retry.'));
+    });
   };
 
   const openOptions = (profile: CompanionCard) => {
@@ -63,7 +67,15 @@ export const SavedProfilesScreen = () => {
         onPress={() => navigation.navigate('CompanionProfileScreen', { companionId: item.id })} accessibilityRole="button" accessibilityLabel={t('a11yGoToCompanionprofile', 'Go to CompanionProfile')}
     >
         <View style={styles.imagePlaceholder}>
-            <Icon name="account" size={40} color="rgba(255,255,255,0.1)" />
+            {((item as any).photoUrl || (item as any).avatar) ? (
+              <Image
+                source={{ uri: (item as any).photoUrl || (item as any).avatar }}
+                style={{ width: '100%', height: '100%', position: 'absolute', borderTopLeftRadius: 16, borderTopRightRadius: 16 }}
+                resizeMode="cover"
+              />
+            ) : (
+              <Icon name="account" size={40} color="rgba(255,255,255,0.1)" />
+            )}
             <TouchableOpacity 
                 style={styles.bookmarkBtn}
                 activeOpacity={0.7}

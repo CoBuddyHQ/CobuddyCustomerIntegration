@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StatusBar, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StatusBar, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -17,33 +17,34 @@ export const BookingsListScreen = () => {
   const [activeTab, setActiveTab] = useState<TabType>('pending');
   const [apiBookings, setApiBookings] = useState<BookingApiType[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadBookings = useCallback(async (isInitial: boolean, isManualRefresh = false) => {
+    if (isInitial) setIsLoading(true);
+    if (isManualRefresh) setRefreshing(true);
+    try {
+      const list = await bookingApi.listBookings(activeTab);
+      setApiBookings(Array.isArray(list) ? list : []);
+    } catch {
+      if (isInitial) setApiBookings([]);
+    } finally {
+      if (isInitial) setIsLoading(false);
+      if (isManualRefresh) setRefreshing(false);
+    }
+  }, [activeTab]);
 
   useFocusEffect(
     useCallback(() => {
       let isMounted = true;
-      const fetchBookings = async () => {
-        setIsLoading(true);
-        try {
-          const list = await bookingApi.listBookings(activeTab);
-          if (isMounted && list && list.length > 0) {
-            setApiBookings(list);
-          } else if (isMounted) {
-            setApiBookings([]);
-          }
-        } catch {
-          if (isMounted) setApiBookings([]);
-        } finally {
-          if (isMounted) setIsLoading(false);
-        }
-      };
-
-      fetchBookings();
-      const interval = setInterval(fetchBookings, 6000);
+      loadBookings(true);
+      const interval = setInterval(() => {
+        if (isMounted) loadBookings(false);
+      }, 6000);
       return () => {
         isMounted = false;
         clearInterval(interval);
       };
-    }, [activeTab])
+    }, [loadBookings])
   );
 
   const displayList = apiBookings.map(b => {
@@ -71,12 +72,12 @@ export const BookingsListScreen = () => {
       type: 'companion',
       companionId: b.companionId,
       companionName: b.companionName || 'Companion',
-      rating: '5.0',
+      rating: (b as any).companionRating ? Number((b as any).companionRating).toFixed(1) : '—',
       activity: b.activityName || b.activity || 'Experience Meetup',
       date: b.date ? new Date(b.date).toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short' }) : 'Today',
       time: `${formattedTime} (${b.durationHours || b.duration || 1} hrs)`,
       venue: typeof b.venue === 'object' ? ((b.venue as any)?.name || 'Public Venue') : (b.venueName || b.venue || 'Public Venue'),
-      price: (b.pricing?.totalAmount || b.totalAmount) ? `₹${b.pricing?.totalAmount || b.totalAmount}` : '₹550',
+      price: (b.pricing?.totalAmount || b.totalAmount) ? `₹${b.pricing?.totalAmount || b.totalAmount}` : '₹—',
       displayStatus,
       duration: `${b.durationHours || b.duration || 1} hrs`,
     };
@@ -172,7 +173,18 @@ export const BookingsListScreen = () => {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadBookings(false, true)}
+            tintColor={theme.colors.primary}
+            colors={[theme.colors.primary]}
+          />
+        }
+      >
         {isLoading && displayList.length === 0 ? (
           <View style={[styles.emptyState, { paddingTop: 60 }]}>
             <ActivityIndicator size="large" color={theme.colors.primary} />

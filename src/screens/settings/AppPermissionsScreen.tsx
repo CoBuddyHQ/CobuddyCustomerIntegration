@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert, Animated } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert, Animated, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -84,7 +84,7 @@ export const AppPermissionsScreen = () => {
           Alert.alert(t('alertTitleRevokePermissio', 'Revoke Permission'), t('alertMsgTodisablethispermiss', 'To disable this permission, please go to your device Settings.'),
               [
                   { text: t('cancelBtn', 'Cancel'), style: 'cancel' },
-                  { text: t('openSettingsBtn', 'Open Settings'), style: 'default' }
+                  { text: t('openSettingsBtn', 'Open Settings'), style: 'default', onPress: () => Linking.openSettings().catch(() => {}) }
               ]
           );
           return;

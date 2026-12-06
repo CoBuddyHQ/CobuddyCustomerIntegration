@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, ActivityIndicator } from 'react-native';
+import React, { useState, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
@@ -18,13 +18,26 @@ export const SupportCenterScreen = () => {
   const [activeTab, setActiveTab] = useState<'Active' | 'Closed'>('Active');
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  useEffect(() => {
-    supportApi.listTickets()
-      .then(data => setTickets(Array.isArray(data) ? data : []))
-      .catch(() => setTickets([]))
-      .finally(() => setIsLoading(false));
+  const loadTickets = useCallback(async (showRefresh = false) => {
+    if (showRefresh) setIsRefreshing(true);
+    try {
+      const data = await supportApi.listTickets();
+      setTickets(Array.isArray(data) ? data : []);
+    } catch {
+      // Preserve last known tickets on transient errors
+    } finally {
+      setIsLoading(false);
+      if (showRefresh) setIsRefreshing(false);
+    }
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadTickets(false);
+    }, [loadTickets]),
+  );
 
   const filteredTickets = tickets.filter(ticket =>
     activeTab === 'Active'
@@ -53,12 +66,12 @@ export const SupportCenterScreen = () => {
   };
 
   const getCategoryIcon = (cat: string) => {
-    switch(cat) {
-      case 'Payment': return 'credit-card-outline';
-      case 'Safety': return 'shield-alert-outline';
-      case 'Account': return 'account-cog-outline';
-      default: return 'help-circle-outline';
-    }
+    const normalized = String(cat || '').toLowerCase();
+    if (normalized.includes('pay') || normalized.includes('bill')) return 'credit-card-outline';
+    if (normalized.includes('safe') || normalized.includes('inc')) return 'shield-alert-outline';
+    if (normalized.includes('acc')) return 'account-cog-outline';
+    if (normalized.includes('book') || normalized.includes('sess')) return 'calendar-alert';
+    return 'help-circle-outline';
   };
 
   return (
@@ -92,7 +105,13 @@ export const SupportCenterScreen = () => {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={isRefreshing} onRefresh={() => loadTickets(true)} tintColor={theme.colors.primary} />
+        }
+      >
         {isLoading ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 60 }}>
             <ActivityIndicator size="large" color={theme.colors.primary} />

@@ -51,7 +51,7 @@ export const MyReviewsScreen = () => {
                   <Text style={styles.scoreTotal}>/5</Text>
               </View>
             )}
-            <Text style={styles.reviewsCount}>{t('reviews.basedOn', 'Based on ')}{reviews.length} {t('reviews.fromCompanions', 'reviews from companions')}</Text>
+            <Text style={styles.reviewsCount}>{t('reviews.basedOn', 'Based on ')}{reviews.length} {t('reviews.submitted', 'reviews submitted')}</Text>
         </View>
 
         <View style={styles.trustBanner}>
@@ -69,15 +69,18 @@ export const MyReviewsScreen = () => {
             </View>
         ) : (
             <View style={styles.reviewsList}>
-                {reviews.map(rev => (
+                {reviews.map((rev: any) => {
+                  const compName = rev.booking?.companionName || rev.companionName || t('unknownCompanion', 'Companion');
+                  const commentText = rev.comment || rev.text;
+                  return (
                     <View key={rev.id} style={styles.reviewCard}>
                         <View style={styles.reviewHeader}>
                             <View style={styles.reviewerInfo}>
                                 <View style={styles.avatarPlaceholder}>
-                                    <Text style={styles.avatarInitials}>{(rev.companionName || 'C').charAt(0)}</Text>
+                                    <Text style={styles.avatarInitials}>{compName.charAt(0)}</Text>
                                 </View>
                                 <View>
-                                    <Text style={styles.reviewerName}>{rev.companionName || t('unknownCompanion', 'Companion')}</Text>
+                                    <Text style={styles.reviewerName}>{compName}</Text>
                                     <Text style={styles.reviewDate}>{new Date(rev.createdAt).toLocaleDateString()}</Text>
                                 </View>
                             </View>
@@ -86,9 +89,10 @@ export const MyReviewsScreen = () => {
                                 <Icon name="star" size={12} color={theme.colors.primary} />
                             </View>
                         </View>
-                        {rev.text ? <Text style={styles.reviewComment}>{rev.text}</Text> : null}
+                        {commentText ? <Text style={styles.reviewComment}>{commentText}</Text> : null}
                     </View>
-                ))}
+                  );
+                })}
             </View>
         )}
 
