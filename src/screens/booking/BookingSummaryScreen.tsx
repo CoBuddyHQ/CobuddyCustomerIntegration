@@ -214,7 +214,7 @@ export const BookingSummaryScreen = () => {
               <Text style={styles.summaryValue}>{activityTitle || t('activityUnavailable', 'Activity unavailable')}</Text>
             </View>
             <Text style={styles.priceValue}>
-              {priceQuote ? '₹' + priceQuote.baseRate.toLocaleString('en-IN') + '/hr' : 'Unavailable'}
+              {priceQuote ? '₹' + Math.round(priceQuote.baseRate).toLocaleString('en-IN') + '/hr' : 'Unavailable'}
             </Text>
           </View>
 
@@ -271,7 +271,7 @@ export const BookingSummaryScreen = () => {
               <View style={styles.priceRow}>
                 <Text style={styles.priceLabel}>
                   {t('baseFare', 'Base Fare (₹{{baseRate}} x {{duration}} hr)', {
-                    baseRate: priceQuote.baseRate,
+                    baseRate: Math.round(priceQuote.baseRate).toLocaleString('en-IN'),
                     duration: priceQuote.durationHours,
                   })}
                 </Text>

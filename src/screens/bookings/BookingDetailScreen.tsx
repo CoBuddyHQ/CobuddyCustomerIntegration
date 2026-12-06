@@ -450,7 +450,9 @@ export const BookingDetailScreen = () => {
         <TouchableOpacity onPress={handleBack} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
           <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t('headerTitle', 'Booking ID: {{id}}', { id: data.id })}</Text>
+        <Text style={styles.headerTitle} numberOfLines={1} ellipsizeMode="middle">
+          {t('headerTitle', 'Booking ID: {{id}}', { id: data.id })}
+        </Text>
         <TouchableOpacity style={styles.helpBtn} onPress={() => navigation.navigate('SafetySupportStack', { screen: 'SafetyHubScreen' })} accessibilityRole="button" accessibilityLabel={t('a11ySos', 'SOS')}>
           <Icon name="shield-half-full" size={16} color={theme.colors.background} />
           <Text style={styles.helpBtnText}>{t('sos', 'SOS')}</Text>
@@ -674,10 +676,10 @@ export const BookingDetailScreen = () => {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  iconBtn: { padding: 8, backgroundColor: theme.colors.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border },
-  headerTitle: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary, letterSpacing: 0.5 },
-  helpBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.error, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, gap: 4 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.border, gap: 10 },
+  iconBtn: { padding: 8, backgroundColor: theme.colors.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, flexShrink: 0 },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: 15, fontWeight: 'bold', color: theme.colors.textPrimary, letterSpacing: 0.4 },
+  helpBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.error, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, gap: 4, flexShrink: 0 },
   helpBtnText: { color: theme.colors.background, fontSize: 12, fontWeight: 'bold' },
   
   scrollContent: { padding: 20, paddingBottom: 40, gap: 20 },

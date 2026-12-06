@@ -213,7 +213,7 @@ export const BookingsListScreen = () => {
             >
               {/* Top Section: ID & Status */}
               <View style={styles.cardTopRow}>
-                <Text style={styles.bookingId}>{booking.displayId}</Text>
+                <Text style={styles.bookingId} numberOfLines={1} ellipsizeMode="middle">{booking.displayId}</Text>
                 {renderStatusBadge(booking.displayStatus)}
               </View>
 
@@ -310,9 +310,9 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4
   },
-  cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  bookingId: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '700', letterSpacing: 1 },
-  statusBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, borderWidth: 1 },
+  cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 10 },
+  bookingId: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '700', letterSpacing: 1, flexShrink: 1 },
+  statusBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, borderWidth: 1, flexShrink: 0 },
   statusText: { fontSize: 11, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 0.5 },
 
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 16, width: '100%' },

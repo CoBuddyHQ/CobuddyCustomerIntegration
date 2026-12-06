@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -56,12 +56,32 @@ function buildSlotsFromHours(openTime?: string, closeTime?: string): string[] {
   const startH = parseHour(openTime, 8);
   const endH = Math.max(startH + 1, parseHour(closeTime, 23));
   const slots: string[] = [];
-  for (let h = startH; h <= endH; h += 2) {
+  for (let h = startH; h <= endH; h += 1) {
     const suffix = h >= 12 ? 'PM' : 'AM';
     const hour12 = h % 12 === 0 ? 12 : h % 12;
     slots.push(`${String(hour12).padStart(2, '0')}:00 ${suffix}`);
   }
   return slots.length > 0 ? slots : ['10:00 AM', '12:00 PM', '02:00 PM', '04:00 PM', '06:00 PM', '08:00 PM'];
+}
+
+function parseSlotLocalDate(dateStr: string, slotLabel: string): Date | null {
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  const tm = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(slotLabel.trim());
+  if (!dm || !tm) return null;
+  let hour = Number(tm[1]);
+  const minute = Number(tm[2]);
+  const meridiem = tm[3].toUpperCase();
+  if (meridiem === 'AM') hour = hour === 12 ? 0 : hour;
+  else hour = hour === 12 ? 12 : hour + 12;
+  return new Date(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]), hour, minute, 0, 0);
+}
+
+function filterFutureSlots(slots: string[], dateStr: string, minLeadMinutes = 15): string[] {
+  const cutoff = Date.now() + minLeadMinutes * 60 * 1000;
+  return slots.filter((slot) => {
+    const dt = parseSlotLocalDate(dateStr, slot);
+    return dt !== null && dt.getTime() >= cutoff;
+  });
 }
 
 export const BookingTimeSelectScreen = () => { 
@@ -72,12 +92,12 @@ export const BookingTimeSelectScreen = () => {
   const setDraftBooking = useBookingStore(selectSetDraftBooking);
   const admin = useAdminValues();
 
-  const DATES = React.useMemo(() => generateNext7Days(), []);
-  const TIME_SLOTS = React.useMemo(
+  const DATES = useMemo(() => generateNext7Days(), []);
+  const TIME_SLOTS = useMemo(
     () => buildSlotsFromHours(admin.serviceHours?.openTime, admin.serviceHours?.closeTime),
     [admin.serviceHours?.openTime, admin.serviceHours?.closeTime],
   );
-  const DURATION_HOURS = React.useMemo(() => {
+  const DURATION_HOURS = useMemo(() => {
     const hrs = (admin.sessionDurations || [60, 120, 180, 240])
       .map((mins) => Math.max(1, Math.round(Number(mins) / 60)))
       .filter((h, idx, arr) => Number.isFinite(h) && h >= 1 && h <= 8 && arr.indexOf(h) === idx);
@@ -86,9 +106,31 @@ export const BookingTimeSelectScreen = () => {
 
   const { activity, venue, companionId, companionName } = route.params || {};
 
-  const [selectedDateId, setSelectedDateId] = useState<string>(DATES[0].id);
-  const [selectedTime, setSelectedTime] = useState<string | null>(TIME_SLOTS[Math.min(2, TIME_SLOTS.length - 1)] || TIME_SLOTS[0]);
+  const initialDateId = useMemo(() => {
+    const todaySlots = filterFutureSlots(TIME_SLOTS, DATES[0].dateStr);
+    if (todaySlots.length > 0) return DATES[0].id;
+    return DATES[1]?.id || DATES[0].id;
+  }, [DATES, TIME_SLOTS]);
+
+  const [selectedDateId, setSelectedDateId] = useState<string>(initialDateId);
+
+  const availableSlots = useMemo(() => {
+    const selectedDate = DATES.find((d) => d.id === selectedDateId) || DATES[0];
+    return filterFutureSlots(TIME_SLOTS, selectedDate.dateStr);
+  }, [DATES, TIME_SLOTS, selectedDateId]);
+
+  const [selectedTime, setSelectedTime] = useState<string | null>(() => {
+    const initialDate = DATES.find((d) => d.id === initialDateId) || DATES[0];
+    const initialFuture = filterFutureSlots(TIME_SLOTS, initialDate.dateStr);
+    return initialFuture[0] ?? null;
+  });
   const [duration, setDuration] = useState<number>(DURATION_HOURS.includes(2) ? 2 : DURATION_HOURS[0]);
+
+  useEffect(() => {
+    if (!selectedTime || !availableSlots.includes(selectedTime)) {
+      setSelectedTime(availableSlots[0] ?? null);
+    }
+  }, [availableSlots, selectedTime]);
 
   const handleBack = () => {
     smartGoBack();
@@ -163,20 +205,26 @@ export const BookingTimeSelectScreen = () => {
         </ScrollView>
 
         <Text style={[styles.sectionTitle, { marginTop: 32 }]}>{t('sectionTitleTime', 'Select Time')}</Text>
-        <View style={styles.timeGrid}>
-          {TIME_SLOTS.map((time) => {
-            const isSelected = selectedTime === time;
-            return (
-              <TouchableOpacity
-                key={time}
-                style={[styles.timeSlot, isSelected && styles.timeSlotSelected]}
-                onPress={() => setSelectedTime(time)} accessibilityRole="button" accessibilityLabel={t('a11yTime', 'time')}
-              >
-                <Text style={[styles.timeText, isSelected && styles.textSelected]}>{time}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        {availableSlots.length === 0 ? (
+          <Text accessibilityRole="alert" style={{ color: theme.colors.textSecondary, marginBottom: 12 }}>
+            No remaining future slots for today. Please choose Tomorrow or a later date.
+          </Text>
+        ) : (
+          <View style={styles.timeGrid}>
+            {availableSlots.map((time) => {
+              const isSelected = selectedTime === time;
+              return (
+                <TouchableOpacity
+                  key={time}
+                  style={[styles.timeSlot, isSelected && styles.timeSlotSelected]}
+                  onPress={() => setSelectedTime(time)} accessibilityRole="button" accessibilityLabel={t('a11yTime', 'time')}
+                >
+                  <Text style={[styles.timeText, isSelected && styles.textSelected]}>{time}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
 
         <Text style={[styles.sectionTitle, { marginTop: 32 }]}>{t('sectionTitleDuration', 'Duration')}</Text>
         <View style={styles.durationRow}>

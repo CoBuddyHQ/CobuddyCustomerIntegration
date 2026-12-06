@@ -205,21 +205,34 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
             ))}
           </Animated.ScrollView>
           
-          {/* Dark Overlay at bottom of image for contrast */}
+          {/* Layered scrims for smooth top/bottom transition and high contrast */}
+          <View pointerEvents="none" style={styles.heroTopScrim} />
+          <View pointerEvents="none" style={styles.heroScrimUpper} />
+          <View pointerEvents="none" style={styles.heroScrimMid} />
           <View style={styles.heroOverlay}>
             <View style={styles.heroDetails}>
               <View style={styles.nameRow}>
-                <Text style={styles.heroName}>{profile.name}, {profile.age}</Text>
+                <Text style={styles.heroName}>
+                  {profile.age ? `${profile.name}, ${profile.age}` : profile.name}
+                </Text>
                 <View style={styles.trustBadge}>
                   <Icon name="shield-check" size={16} color={theme.colors.background} />
                   <Text style={styles.trustScore}>{profile.trustScore}</Text>
                 </View>
               </View>
-              <Text style={styles.heroSubtitle}>{profile.location} • {profile.distance}</Text>
+              {(Boolean(profile.location) || Boolean(profile.distance)) && (
+                <Text style={styles.heroSubtitle}>
+                  {[profile.location, profile.distance].filter(Boolean).join(' • ')}
+                </Text>
+              )}
               
               <View style={styles.metaRow}>
-                <Text style={[styles.heroSubtitle, { fontSize: 14, opacity: 0.8 }]}>{profile.pronouns}</Text>
-                <View style={styles.dotSeparator} />
+                {Boolean(profile.pronouns) && (
+                  <>
+                    <Text style={[styles.heroSubtitle, { fontSize: 14, opacity: 0.8 }]}>{profile.pronouns}</Text>
+                    <View style={styles.dotSeparator} />
+                  </>
+                )}
                 <View style={styles.activeStatusRow}>
                   <View style={styles.activeDot} />
                   <Text style={styles.activeStatusText}>{profile.lastActive}</Text>
@@ -228,11 +241,13 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
             </View>
           </View>
 
-          <View style={styles.paginationContainer}>
-            {profile.photos.map((_: string, i: number) => (
-              <View key={i} style={[styles.dot, activePhotoIndex === i && styles.paginationActiveDot]} />
-            ))}
-          </View>
+          {profile.photos.length > 1 && (
+            <View style={styles.paginationContainer}>
+              {profile.photos.map((_: string, i: number) => (
+                <View key={i} style={[styles.dot, activePhotoIndex === i && styles.paginationActiveDot]} />
+              ))}
+            </View>
+          )}
         </View>
 
         {/* Content Body */}
@@ -553,13 +568,37 @@ const styles = StyleSheet.create({
     height: HERO_HEIGHT,
     resizeMode: 'cover',
   },
+  heroTopScrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 110,
+    backgroundColor: 'rgba(11, 13, 26, 0.35)',
+  },
+  heroScrimUpper: {
+    position: 'absolute',
+    bottom: 180,
+    left: 0,
+    right: 0,
+    height: 90,
+    backgroundColor: 'rgba(11, 13, 26, 0.32)',
+  },
+  heroScrimMid: {
+    position: 'absolute',
+    bottom: 90,
+    left: 0,
+    right: 0,
+    height: 120,
+    backgroundColor: 'rgba(11, 13, 26, 0.58)',
+  },
   heroOverlay: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    height: 180,
-    backgroundColor: 'rgba(11, 13, 26, 0.65)', // Match Deep Navy base better
+    height: 175,
+    backgroundColor: 'rgba(11, 13, 26, 0.88)',
     justifyContent: 'flex-end',
     padding: 24,
   },

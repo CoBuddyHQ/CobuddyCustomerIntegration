@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StatusBar, Animated } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, StatusBar, Animated, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
@@ -65,12 +65,12 @@ export const BookingRequestSentScreen = ({ route }: { route: any }) => {
     <SafeAreaView style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
       
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.iconContainer}>
           <Animated.View style={[styles.glow, { transform: [{ scale: pulseAnim }] }]} />
           <Icon
             name={bookingData.companionRequestStatus === 'sent' ? 'send-circle' : 'alert-circle'}
-            size={90}
+            size={84}
             color={bookingData.companionRequestStatus === 'sent' ? theme.colors.primary : theme.colors.error}
           />
         </View>
@@ -87,9 +87,11 @@ export const BookingRequestSentScreen = ({ route }: { route: any }) => {
         </Text>
 
         <View style={styles.card}>
-          <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16}}>
+          <View style={styles.cardHeaderRow}>
             <Text style={styles.cardHeader}>{t('cardHeader', 'REQUEST SNAPSHOT')}</Text>
-            <Text style={styles.bookingId}>#{bookingData.bookingId}</Text>
+            <Text style={styles.bookingId} numberOfLines={1} ellipsizeMode="middle">
+              #{bookingData.bookingId}
+            </Text>
           </View>
           
           <View style={styles.detailRow}>
@@ -114,7 +116,7 @@ export const BookingRequestSentScreen = ({ route }: { route: any }) => {
             <Text style={styles.amountText}>{bookingData.amount}</Text>
           </View>
         </View>
-      </View>
+      </ScrollView>
 
       <View style={styles.bottomBar}>
         <TouchableOpacity style={styles.primaryBtn} onPress={handleViewDetails} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={t('a11yViewRequestDetails', 'View Request Details')}>
@@ -130,17 +132,18 @@ export const BookingRequestSentScreen = ({ route }: { route: any }) => {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.background },
-  content: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24, paddingBottom: 16 },
   
-  iconContainer: { alignItems: 'center', justifyContent: 'center', marginBottom: 32, position: 'relative' },
-  glow: { position: 'absolute', width: 120, height: 120, borderRadius: 60, backgroundColor: theme.colors.primary, opacity: 0.15 },
+  iconContainer: { alignItems: 'center', justifyContent: 'center', marginBottom: 20, position: 'relative' },
+  glow: { position: 'absolute', width: 112, height: 112, borderRadius: 56, backgroundColor: theme.colors.primary, opacity: 0.15 },
   
-  title: { fontSize: 32, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 12, textAlign: 'center' },
-  subtitle: { fontSize: 15, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 24, marginBottom: 40, paddingHorizontal: 10 },
+  title: { fontSize: 28, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 10, textAlign: 'center' },
+  subtitle: { fontSize: 15, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 22, marginBottom: 24, paddingHorizontal: 10 },
   
   card: { width: '100%', backgroundColor: theme.colors.surface, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: theme.colors.border },
-  cardHeader: { fontSize: 11, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1.2 },
-  bookingId: { fontSize: 12, color: theme.colors.textSecondary, opacity: 0.7 },
+  cardHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 12 },
+  cardHeader: { fontSize: 11, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1.2, flexShrink: 0 },
+  bookingId: { fontSize: 12, color: theme.colors.textSecondary, opacity: 0.7, flexShrink: 1, textAlign: 'right' },
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
   detailText: { fontSize: 15, color: theme.colors.textPrimary, fontWeight: '500' },
   detailLabel: { fontSize: 14, color: theme.colors.textSecondary },
