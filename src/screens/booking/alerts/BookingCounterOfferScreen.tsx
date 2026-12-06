@@ -197,7 +197,7 @@ export const BookingCounterOfferScreen = ({ route }: { route: any }) => {
         <View style={styles.sectionCard}>
           <View style={styles.cardHeaderRow}>
             <Text style={styles.sectionTitle}>{t('sectionTitle', 'PROPOSED CHANGES')}</Text>
-            <Text style={styles.bookingId}>#{bookingData.bookingId}</Text>
+            <Text style={styles.bookingId} numberOfLines={1} ellipsizeMode="middle">#{bookingData.bookingId}</Text>
           </View>
           
           <View style={styles.detailRowFixed}>
@@ -309,9 +309,9 @@ const styles = StyleSheet.create({
   messageText: { fontSize: 15, color: theme.colors.textPrimary, fontStyle: 'italic', lineHeight: 24 },
 
   sectionCard: { width: '100%', backgroundColor: theme.colors.surface, borderRadius: 20, padding: 24, borderWidth: 1, borderColor: theme.colors.border, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 5 },
-  cardHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },
-  sectionTitle: { fontSize: 12, fontWeight: '900', color: theme.colors.textSecondary, letterSpacing: 1.5 },
-  bookingId: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: 'bold' },
+  cardHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, gap: 12 },
+  sectionTitle: { fontSize: 12, fontWeight: '900', color: theme.colors.textSecondary, letterSpacing: 1.5, flexShrink: 0 },
+  bookingId: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: 'bold', flexShrink: 1, textAlign: 'right' },
   
   detailRowFixed: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 16 },
   detailIcon: { marginRight: 12, marginTop: 2 },

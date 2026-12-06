@@ -216,7 +216,9 @@ export const WalletScreen = () => {
               </View>
               <View style={styles.txItemMeta}>
                 <Text style={styles.txItemTitle}>{tx.title}</Text>
-                <Text style={styles.txItemDate}>{tx.date} • {tx.method} • {tx.isSettled ? 'Server reported settled' : 'Not confirmed settled'}</Text>
+                <Text style={styles.txItemDate}>
+                  {[tx.date, tx.method, tx.isSettled ? 'Server reported settled' : 'Not confirmed settled'].filter(Boolean).join(' • ')}
+                </Text>
               </View>
               <Text style={[styles.txItemAmount, tx.positive ? styles.txAmountPos : styles.txAmountNeg, tx.isRefund && styles.txAmountRefund]}>
                 {tx.amount}

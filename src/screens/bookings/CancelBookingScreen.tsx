@@ -154,14 +154,14 @@ export const CancelBookingScreen = () => {
         
         {/* Booking Summary */}
         <View style={styles.summaryCard}>
-          <Text style={styles.summaryTitle}>{t('summaryTitle', 'Cancelling Booking: {{id}}', { id: bookingId })}</Text>
+          <Text style={styles.summaryTitle} numberOfLines={1} ellipsizeMode="middle">{t('summaryTitle', 'Cancelling Booking: {{id}}', { id: bookingId })}</Text>
           <View style={styles.summaryRow}>
             <Icon name="account" size={16} color={theme.colors.textSecondary} />
             <Text style={styles.summaryText}>{booking?.companionName || t('fallbackCompanion', 'Companion')}</Text>
           </View>
           <View style={styles.summaryRow}>
             <Icon name="calendar-clock" size={16} color={theme.colors.textSecondary} />
-            <Text style={styles.summaryText}>{booking?.date} • {booking?.time || '18:00'}</Text>
+            <Text style={styles.summaryText}>{[booking?.date, booking?.time].filter(Boolean).join(' • ') || 'Time TBD'}</Text>
           </View>
         </View>
 

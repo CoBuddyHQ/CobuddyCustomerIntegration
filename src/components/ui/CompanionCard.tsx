@@ -6,45 +6,96 @@ import { theme } from '../../theme';
 
 export interface CompanionCardProps {
   id: string;
-  name: string;
+  name?: string;
+  displayName?: string | null;
   initials?: string;
-  photoUrl?: string; // Optional, fallback to initials if none
-  title?: string; // The sub-line below name
+  photoUrl?: string | null;
+  avatar?: string | null;
+  galleryPhotos?: Array<{ url?: string | null } | string>;
+  title?: string;
+  tagline?: string | null;
   activities?: string[];
+  categories?: string[];
   trustScore?: number;
   rating?: number;
   reviews?: number | { count?: number; average?: number };
   reviewsCount?: number;
+  totalReviews?: number;
   sessions?: number;
   sessionsCount?: number;
-  rate?: string; // e.g. "₹500 /hr"
-  distance?: string; // e.g. "2.5 km away"
+  totalSessions?: number;
+  rate?: string;
+  hourlyRate?: number | null;
+  distance?: string;
   isOnline?: boolean;
+  isAvailable?: boolean;
   city?: string | null;
   onPress: (id: string) => void;
+}
+
+const SLUG_LABELS: Record<string, string> = {
+  cafe_conversation: 'Cafe & Conversation',
+  city_walk: 'City Walk',
+  art_culture: 'Art & Culture',
+  food_experience: 'Food & Dining',
+  shopping_assistance: 'Shopping',
+  events: 'Events',
+  business_networking: 'Networking',
+  bookstore: 'Bookstore',
+  wellness_walk: 'Wellness Walk',
+  movies: 'Movies',
+};
+
+function formatTag(raw: string): string {
+  const key = raw.trim().toLowerCase().replace(/[-\s]+/g, '_');
+  return SLUG_LABELS[key] || raw.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
   id,
   name,
-  initials = name?.charAt(0) || 'C',
+  displayName,
+  initials,
   photoUrl,
-  title = 'Companion',
+  avatar,
+  galleryPhotos,
+  title,
+  tagline,
   activities = [],
-  trustScore = 95,
-  rating = 4.8,
-  reviews = 10,
+  categories = [],
+  trustScore,
+  rating,
+  reviews,
   reviewsCount,
-  sessions = 12,
+  totalReviews,
+  sessions,
   sessionsCount,
-  rate = '₹500 /hr',
+  totalSessions,
+  rate,
+  hourlyRate,
   distance,
   isOnline = false,
+  isAvailable = false,
+  city,
   onPress,
 }: CompanionCardProps) => {
   const { t } = useTranslation('common');
-  const computedReviews = typeof reviews === 'object' ? (reviews as any)?.count ?? 0 : (reviews ?? reviewsCount ?? 0);
-  const computedSessions = sessions ?? sessionsCount ?? 0;
+  const displayTitleName = name || displayName || 'Companion';
+  const displayInitials = initials || displayTitleName.charAt(0).toUpperCase() || 'C';
+  const firstGalleryUrl = Array.isArray(galleryPhotos) && galleryPhotos.length > 0
+    ? (typeof galleryPhotos[0] === 'string' ? galleryPhotos[0] : galleryPhotos[0]?.url || undefined)
+    : undefined;
+  const resolvedPhoto = photoUrl || avatar || firstGalleryUrl || undefined;
+  const resolvedTitle = title || tagline || city || 'Verified Companion';
+  const computedReviews = typeof reviews === 'object'
+    ? (reviews as any)?.count ?? 0
+    : (reviews ?? reviewsCount ?? totalReviews ?? 0);
+  const computedSessions = sessions ?? sessionsCount ?? totalSessions ?? 0;
+  const computedTrust = trustScore ?? (typeof rating === 'number' && rating > 0 ? Math.round(rating * 20) : 95);
+  const computedRating = typeof rating === 'number' ? rating : 0;
+  const resolvedRate = rate || (typeof hourlyRate === 'number' && hourlyRate > 0 ? `₹${Math.round(hourlyRate).toLocaleString('en-IN')} /hr` : 'Rate TBD');
+  const resolvedChips = (activities.length > 0 ? activities : categories.slice(0, 3)).map(formatTag);
+  const onlineNow = Boolean(isOnline || isAvailable);
 
   return (
     <View style={styles.cardContainer}>
@@ -54,11 +105,11 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
         
         {/* Avatar */}
         <View style={styles.avatarContainer}>
-          {photoUrl ? (
-            <Image source={{ uri: photoUrl }} style={styles.avatarImage} />
+          {resolvedPhoto ? (
+            <Image source={{ uri: resolvedPhoto }} style={styles.avatarImage} />
           ) : (
             <View style={styles.avatarPlaceholder}>
-              <Text style={styles.avatarInitials}>{initials}</Text>
+              <Text style={styles.avatarInitials}>{displayInitials}</Text>
             </View>
           )}
         </View>
@@ -67,50 +118,57 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
         <View style={styles.infoCol}>
           
           <View style={styles.nameRow}>
-            <Text style={styles.name} numberOfLines={1}>{name}</Text>
+            <Text style={styles.name} numberOfLines={1}>{displayTitleName}</Text>
             <View style={styles.trustBadge}>
               <Icon name="shield-check" size={12} color={theme.colors.textPrimary} />
-              <Text style={styles.trustScore}>{trustScore}</Text>
+              <Text style={styles.trustScore}>{computedTrust}</Text>
             </View>
-            {isOnline && <View style={styles.onlineDot} />}
+            {onlineNow && <View style={styles.onlineDot} />}
           </View>
 
-          <Text style={styles.title} numberOfLines={1}>{title}</Text>
+          <Text style={styles.title} numberOfLines={1}>{resolvedTitle}</Text>
 
           <View style={styles.statsRow}>
             <Icon name="star" size={14} color={theme.colors.primary} />
-            <Text style={styles.statsText}>{rating} <Text style={styles.statsMuted}>{t('companionCard.statsMuted', '• {{reviews}} reviews • {{sessions}} sessions', { reviews: computedReviews, sessions: computedSessions })}</Text></Text>
+            <Text style={styles.statsText}>
+              {computedRating > 0 ? computedRating.toFixed(1).replace(/\.0$/, '') : 'New'}{' '}
+              <Text style={styles.statsMuted}>
+                {t('companionCard.statsMuted', '• {{reviews}} reviews • {{sessions}} sessions', { reviews: computedReviews, sessions: computedSessions })}
+              </Text>
+            </Text>
           </View>
           
-          {distance && (
+          {distance ? (
             <View style={[styles.statsRow, { marginTop: 4 }]}>
               <Icon name="map-marker-outline" size={14} color={theme.colors.textSecondary} />
               <Text style={styles.statsMuted}>{distance}</Text>
             </View>
-          )}
+          ) : null}
           
         </View>
       </View>
 
       {/* Chips Section */}
-      <View style={styles.chipsRow}>
-        {activities.map((act, idx) => (
-          <View key={idx} style={styles.chip}>
-            <Text style={styles.chipText}>{act}</Text>
-          </View>
-        ))}
-      </View>
+      {resolvedChips.length > 0 && (
+        <View style={styles.chipsRow}>
+          {resolvedChips.map((act, idx) => (
+            <View key={idx} style={styles.chip}>
+              <Text style={styles.chipText}>{act}</Text>
+            </View>
+          ))}
+        </View>
+      )}
 
       {/* Bottom Action Section */}
       <View style={styles.bottomRow}>
-        <Text style={styles.rateLabel}>{t('companionCard.fromRate', 'From ')}<Text style={styles.rateValue}>{rate}</Text></Text>
+        <Text style={styles.rateLabel}>{t('companionCard.fromRate', 'From ')}<Text style={styles.rateValue}>{resolvedRate}</Text></Text>
         
         <TouchableOpacity
           style={styles.actionBtn}
           activeOpacity={0.8}
           onPress={() => onPress(id)}
           accessibilityRole="button"
-          accessibilityLabel={`${t('companionCard.viewProfile', 'View Profile')} for ${name}`}
+          accessibilityLabel={`${t('companionCard.viewProfile', 'View Profile')} for ${displayTitleName}`}
         >
           <Text style={styles.actionBtnText}>{t('companionCard.viewProfile', 'View Profile')}</Text>
           <Icon name="arrow-right" size={16} color={theme.colors.background} />

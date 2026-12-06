@@ -157,7 +157,7 @@ export const PaymentScreen: React.FC = () => {
               <Text style={styles.activityTitle}>{activityName}</Text>
               <View style={styles.infoRow}>
                 <Icon name="calendar-clock" size={14} color={theme.colors.textSecondary} />
-                <Text style={styles.infoText}>{formattedDate} • {timeSlot}</Text>
+                <Text style={styles.infoText}>{[formattedDate, timeSlot].filter(Boolean).join(' • ')}</Text>
               </View>
               <View style={styles.infoRow}>
                 <Icon name="map-marker-outline" size={14} color={theme.colors.textSecondary} />

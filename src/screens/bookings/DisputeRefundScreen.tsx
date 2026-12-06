@@ -82,7 +82,7 @@ export const DisputeRefundScreen = () => {
         
         {/* Booking Reference */}
         <View style={styles.summaryCard}>
-          <Text style={styles.summaryTitle}>{t('summaryTitle', 'Disputing Booking: {{id}}', { id: bookingId })}</Text>
+          <Text style={styles.summaryTitle} numberOfLines={1} ellipsizeMode="middle">{t('summaryTitle', 'Disputing Booking: {{id}}', { id: bookingId })}</Text>
           <View style={styles.summaryRow}>
             <Icon name="account" size={16} color={theme.colors.textSecondary} />
             <Text style={styles.summaryText}>{t('labelCompanion', 'Companion:')} {booking?.companionName || t('fallback.companionName', 'Companion')}</Text>

@@ -410,8 +410,9 @@ export const DiscoverScreen = () => {
       }
 
       // Max Price Filter
-      if (appliedMaxPrice < 2000 && c.rate) {
-        const rateValue = typeof c.rate === 'number' ? c.rate : parseInt(String(c.rate).replace(/\D/g, ''), 10);
+      const rawRate = c.rate ?? (c as any).hourlyRate;
+      if (appliedMaxPrice < 2000 && rawRate) {
+        const rateValue = typeof rawRate === 'number' ? rawRate : parseInt(String(rawRate).replace(/\D/g, ''), 10);
         if (!isNaN(rateValue) && rateValue > appliedMaxPrice) return false;
       }
 

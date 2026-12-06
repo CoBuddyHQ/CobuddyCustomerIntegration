@@ -123,9 +123,9 @@ export const BookingAcceptedScreen = ({ route }: { route: any }) => {
         </Text>
 
         <View style={styles.card}>
-          <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20}}>
+          <View style={styles.cardHeaderRow}>
             <Text style={styles.cardHeader}>{t('cardHeader', 'BOOKING DETAILS')}</Text>
-            <Text style={styles.bookingId}>#{bookingData.bookingId}</Text>
+            <Text style={styles.bookingId} numberOfLines={1} ellipsizeMode="middle">#{bookingData.bookingId}</Text>
           </View>
           
           <View style={styles.detailRow}>
@@ -221,8 +221,9 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 15, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 24, marginBottom: 40, paddingHorizontal: 10 },
   
   card: { width: '100%', backgroundColor: theme.colors.surface, borderRadius: 20, padding: 24, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.2)', shadowColor: theme.colors.success, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 12, elevation: 5 },
-  cardHeader: { fontSize: 12, fontWeight: '900', color: theme.colors.textSecondary, letterSpacing: 1.5 },
-  bookingId: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: 'bold' },
+  cardHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, gap: 12 },
+  cardHeader: { fontSize: 12, fontWeight: '900', color: theme.colors.textSecondary, letterSpacing: 1.5, flexShrink: 0 },
+  bookingId: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: 'bold', flexShrink: 1, textAlign: 'right' },
   
   detailRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 20 },
   iconBox: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center', marginRight: 16 },

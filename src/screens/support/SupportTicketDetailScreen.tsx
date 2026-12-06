@@ -120,7 +120,7 @@ export const SupportTicketDetailScreen = () => {
           <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>{ticketId}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} ellipsizeMode="middle">{ticketId}</Text>
           <View style={styles.statusBadge}>
             <View style={styles.statusDot} />
             {ticketInfo?.status === 'open' || !ticketInfo ? <Text style={styles.statusText}>{t('statusOpen', 'Open')}</Text> : ticketInfo?.status === 'resolved' ? <Text style={[styles.statusText, { color: theme.colors.success }]}>{t('statusResolved', 'Resolved')}</Text> : ticketInfo?.status === 'closed' ? <Text style={[styles.statusText, { color: theme.colors.textSecondary }]}>{t('statusClosed', 'Closed')}</Text> : <Text style={[styles.statusText, { color: theme.colors.primary }]}>{t('statusInProgress', 'In Progress')}</Text>}
@@ -198,8 +198,8 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.background },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitleWrap: { alignItems: 'center' },
-  headerTitle: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 2 },
+  headerTitleWrap: { alignItems: 'center', flex: 1, marginHorizontal: 8 },
+  headerTitle: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 2, maxWidth: '100%' },
   
   statusBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(239, 68, 68, 0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8, gap: 4 },
   statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.colors.error },

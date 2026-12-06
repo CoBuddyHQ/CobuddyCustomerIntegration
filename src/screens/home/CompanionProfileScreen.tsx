@@ -388,7 +388,7 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
                   </View>
                   <View>
                     <Text style={styles.reviewAuthor}>{rev.author}</Text>
-                    <Text style={styles.reviewDate}>{rev.date} • {rev.activity}</Text>
+                    <Text style={styles.reviewDate}>{[rev.date, rev.activity].filter(Boolean).join(' • ')}</Text>
                   </View>
                 </View>
                 <Text style={styles.reviewText}>{rev.text}</Text>
