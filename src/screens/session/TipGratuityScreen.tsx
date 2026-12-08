@@ -33,18 +33,36 @@ export const TipGratuityScreen = () => {
 
   const handlePayTip = async () => {
     const amount = selectedTip === -1 ? parseInt(customTip, 10) || 0 : (selectedTip || 0);
-    if (amount <= 0) return;
+    if (amount <= 0 || isSubmitting) return;
 
     setIsSubmitting(true);
     try {
-      const current = await sessionApi.getCurrentSession();
-      if (!current?.id) throw new Error('No active session was returned by the server.');
-      await sessionApi.submitTip(current.id, amount);
-      navigation.navigate('CompanionReviewScreen', { ...(route.params || {}), companionId, companionName });
-    } catch {
+      let targetSessionId: string | undefined = route.params?.sessionId;
+      if (!targetSessionId && route.params?.bookingId) {
+        const byBooking = await sessionApi.getSessionForBooking(route.params.bookingId).catch(() => null);
+        targetSessionId = byBooking?.id;
+      }
+      if (!targetSessionId) {
+        const current = await sessionApi.getCurrentSession().catch(() => null);
+        targetSessionId = current?.id;
+      }
+      if (!targetSessionId) {
+        throw new Error('Could not find the session to apply this tip.');
+      }
+
+      await sessionApi.submitTip(targetSessionId, amount);
       Alert.alert(
-        'Tip unavailable',
-        'The payment provider did not confirm a tip. No tip was charged or recorded.',
+        'Tip Sent!',
+        `Your ₹${amount.toLocaleString('en-IN')} appreciation tip has been credited to ${companionName || 'your companion'}.`,
+        [{
+          text: 'Continue',
+          onPress: () => navigation.navigate('CompanionReviewScreen', { ...(route.params || {}), companionId, companionName, sessionId: targetSessionId }),
+        }],
+      );
+    } catch (e: any) {
+      Alert.alert(
+        'Could Not Send Tip',
+        e?.response?.data?.message || e?.message || 'Unable to process your tip right now.',
       );
     } finally {
       setIsSubmitting(false);

@@ -82,7 +82,11 @@ export const CancelBookingScreen = () => {
     refundPercent = tier3.refundPercent;
     refundText = t('refundText.tier3', 'Cancellation policy assessment: ');
   }
-  const providerRefundUnavailable = booking?.paymentStatus === 'completed' && refundPercent > 0;
+  const refundsEnabled = admin.features?.refundsEnabled !== false;
+  const providerRefundUnavailable = !refundsEnabled && booking?.paymentStatus === 'completed' && refundPercent > 0;
+  const eligibleRefundAmount = booking?.paymentStatus === 'completed'
+    ? Math.round((Number(booking?.pricing?.totalAmount ?? booking?.totalAmount ?? 0) * refundPercent) / 100)
+    : 0;
 
   // Guard: should never arrive here without a real bookingId
   useEffect(() => {
@@ -182,11 +186,15 @@ export const CancelBookingScreen = () => {
               <Text style={styles.warningDesc}>
                 {refundText}{refundPercent}% would be eligible under the policy, but provider refunds are not configured. This booking will remain active if cancellation is rejected.
               </Text>
+            ) : booking.paymentStatus === 'completed' && eligibleRefundAmount > 0 ? (
+              <Text style={styles.warningDesc}>
+                {refundText}{refundPercent}% eligible — ₹{eligibleRefundAmount.toLocaleString('en-IN')} will be refunded to your CoBuddy Wallet immediately upon cancellation.
+              </Text>
             ) : (
               <Text style={styles.warningDesc}>
                 {booking.paymentStatus === 'completed'
-                  ? 'No refund is due under the current cancellation window.'
-                  : 'No successful payment is recorded for this booking, so no refund is due.'}
+                  ? 'No refund is due under the current cancellation window (<24 hrs).'
+                  : 'No payment has been collected for this booking, so no refund is required.'}
               </Text>
             )}
           </View>

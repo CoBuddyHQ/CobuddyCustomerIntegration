@@ -53,11 +53,11 @@ export const ProfileScreen = () => {
     memberSince: profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : null,
     phone: authUser?.phone || profile?.phone || null,
     email: profile?.email || null,
-    profileCompleteness: completionPercentage,
+    profileCompleteness: typeof profile?.profileCompleteness === 'number' ? profile.profileCompleteness : completionPercentage,
     trustScore: typeof profile?.trustScore === 'number' ? profile.trustScore : null,
     kycStatus: authKyc || profile?.kycStatus || 'unverified',
     walletBalance: walletBal,
-    reviewsCount: null,
+    reviewsCount: typeof profile?.reviewsCount === 'number' ? profile.reviewsCount : null,
     totalMeetups: typeof profile?.totalSessions === 'number' ? profile.totalSessions : null,
     hasActiveBooking: false,
   };
@@ -351,7 +351,7 @@ export const ProfileScreen = () => {
           <Text style={styles.cardTitle}>{t('walletActivityTitle', 'Wallet & Activity')}</Text>
           {[
             { id: 'wallet', icon: 'wallet-outline', label: t('stats.myWallet', 'My Wallet'), sub: t('walletBalance', 'Balance: {{balance}}', { balance: user.walletBalance ?? t('valueUnavailable', 'Unavailable') }), action: () => navigation.navigate('WalletScreen') },
-            { id: 'reviews', icon: 'star-circle-outline', label: t('stats.myReviews', 'My Reviews'), sub: t('ratingsUnavailable', 'Review summary unavailable'), action: () => navigation.navigate('MyReviewsScreen') },
+            { id: 'reviews', icon: 'star-circle-outline', label: t('stats.myReviews', 'My Reviews'), sub: user.reviewsCount !== null ? t('reviewsCountLabel', '{{count}} reviews submitted', { count: user.reviewsCount }) : t('stats.myReviewsSub', 'View your submitted ratings'), action: () => navigation.navigate('MyReviewsScreen') },
             { id: 'saved', icon: 'bookmark-outline', label: t('stats.savedChecklists', 'Saved Checklists'), sub: t('stats.savedChecklistsSub', 'Your favorite companions'), action: () => navigation.navigate('SavedProfilesScreen') },
             { id: 'refer', icon: 'account-multiple-plus-outline', label: t('stats.referAFriend', 'Refer a Friend'), sub: t('stats.referAFriendSub', 'Invite trusted members'), action: () => navigation.navigate('ReferFriendScreen') },
           ].map((item, i, arr) => (
@@ -372,7 +372,7 @@ export const ProfileScreen = () => {
         <View style={styles.infoCard}>
           <Text style={styles.cardTitle}>{t('safetySettingsTitle', 'Safety Settings')}</Text>
           <Text style={styles.linkSub}>
-            {t('safety.integrationsUnavailable', 'Live location monitoring and trusted-contact notifications are not available in this app build. SOS records are saved for review only.')}
+            {t('safety.integrationsSummary', 'Emergency SOS triggers, incident reporting, and trusted contact management are active inside Safety Hub.')}
           </Text>
           
           <TouchableOpacity 
@@ -512,9 +512,9 @@ const styles = StyleSheet.create({
     position: 'absolute', transform: [{ rotate: '-45deg' }]
   },
 
-  scoreTextWrapper: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  scoreNumber: { fontSize: 32, fontWeight: 'bold', color: theme.colors.textPrimary },
-  scoreMax: { fontSize: 11, color: theme.colors.textSecondary, fontWeight: 'bold', letterSpacing: 1 },
+  scoreTextWrapper: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 4 },
+  scoreNumber: { fontSize: 34, fontWeight: 'bold', color: theme.colors.textPrimary },
+  scoreMax: { fontSize: 13, color: theme.colors.textSecondary, fontWeight: 'bold', letterSpacing: 1 },
 
   trustStats: { gap: 12, marginTop: 10 },
   trustStatRow: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: theme.colors.border },

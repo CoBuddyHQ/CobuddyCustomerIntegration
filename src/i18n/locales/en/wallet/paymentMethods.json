@@ -4,7 +4,7 @@
   "defaultBadge": "Default",
   "addCard": "Add New Card",
   "modalTitle": "Add UPI ID",
-  "trustText": "No payment details are stored by this app. Secure tokenization is not configured.",
+  "trustText": "Saved payment methods are synced securely with your CoBuddy Wallet.",
   "modalLabel": "Enter your UPI ID",
   "modalVerify": "Verify & Add",
   "secureTitle": "Secure & Encrypted",

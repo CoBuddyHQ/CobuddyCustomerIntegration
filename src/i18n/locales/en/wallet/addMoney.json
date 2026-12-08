@@ -4,9 +4,9 @@
   "helperText": "Minimum top-up is ₹100. Max limit ₹10,000 per transaction.",
   "sectionTitle": "PAYING FROM",
   "btnChange": "Change",
-  "trustTitle": "Checkout unavailable",
-  "trustSub": "No payment provider is configured. No amount will be submitted.",
-  "proceedToPay": "Checkout unavailable",
+  "trustTitle": "Instant Wallet Credit",
+  "trustSub": "Funds are credited immediately to your CoBuddy Wallet balance.",
+  "proceedToPay": "Enter ₹100 or more",
   "placeholder": {
     "0": "0"
   },

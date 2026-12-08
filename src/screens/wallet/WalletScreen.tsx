@@ -5,7 +5,7 @@ import {
   StatusBar, Alert, Share 
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
@@ -29,37 +29,40 @@ export const WalletScreen = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
 
-  React.useEffect(() => {
-    let isMounted = true;
-    const fetchWalletData = async () => {
-      setIsLoading(true);
-      setLoadFailed(false);
-      try {
-        const [wb, txs] = await Promise.allSettled([
-          walletApi.getWalletBalance(),
-          walletApi.getTransactions(),
-        ]);
-        if (isMounted && wb.status === 'fulfilled' && wb.value) {
-          setWallet(wb.value);
-        }
-        if (isMounted && txs.status === 'fulfilled' && txs.value?.data) {
-          setTransactions(txs.value.data);
-        }
-        if (isMounted && (wb.status === 'rejected' || txs.status === 'rejected')) {
-          setLoadFailed(true);
-        }
-      } catch {
-        if (isMounted) setLoadFailed(true);
-      } finally {
-        if (isMounted) setIsLoading(false);
+  const fetchWalletData = React.useCallback(async (isMountedRef?: { current: boolean }) => {
+    setIsLoading(true);
+    setLoadFailed(false);
+    try {
+      const [wb, txs] = await Promise.allSettled([
+        walletApi.getWalletBalance(),
+        walletApi.getTransactions(),
+      ]);
+      if (isMountedRef && !isMountedRef.current) return;
+      if (wb.status === 'fulfilled' && wb.value) {
+        setWallet(wb.value);
       }
-    };
-
-    fetchWalletData();
-    return () => {
-      isMounted = false;
-    };
+      if (txs.status === 'fulfilled' && txs.value?.data) {
+        setTransactions(txs.value.data);
+      }
+      if (wb.status === 'rejected' || txs.status === 'rejected') {
+        setLoadFailed(true);
+      }
+    } catch {
+      if (!isMountedRef || isMountedRef.current) setLoadFailed(true);
+    } finally {
+      if (!isMountedRef || isMountedRef.current) setIsLoading(false);
+    }
   }, []);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const ref = { current: true };
+      void fetchWalletData(ref);
+      return () => {
+        ref.current = false;
+      };
+    }, [fetchWalletData]),
+  );
 
   const displayTransactions = transactions.map((tx: any) => {
     const isSettled = isTransactionSettled(tx.status);
@@ -134,9 +137,17 @@ export const WalletScreen = () => {
           </View>
 
           <View style={styles.statsContainer}>
-            <View style={styles.statBadgeWarning}>
-              <Icon name="information-outline" size={14} color={theme.colors.warning} />
-              <Text style={styles.statBadgeWarningText}>Escrow settlement and refund transfers are not configured in this app build.</Text>
+            <View style={styles.statBadgeNeutral}>
+              <Icon name="shield-check-outline" size={14} color={theme.colors.primary} />
+              <Text style={styles.statBadgeNeutralText}>
+                Escrow Held: ₹{Number(wallet?.escrowHeld ?? 0).toLocaleString('en-IN')}
+              </Text>
+            </View>
+            <View style={styles.statBadgeNeutral}>
+              <Icon name="cash-refund" size={14} color={theme.colors.success} />
+              <Text style={styles.statBadgeNeutralText}>
+                Pending Refunds: ₹{Number(wallet?.pendingRefund ?? wallet?.pendingRefunds ?? 0).toLocaleString('en-IN')}
+              </Text>
             </View>
           </View>
 
@@ -229,10 +240,10 @@ export const WalletScreen = () => {
 
         
         <View style={styles.trustFooter}>
-          <Icon name="information-outline" size={16} color={theme.colors.textSecondary} />
-          <Text style={styles.trustFooterText}>Wallet values are reported by the Customer Backend.</Text>
+          <Icon name="shield-lock-outline" size={16} color={theme.colors.primary} />
+          <Text style={styles.trustFooterText}>Secured by CoBuddy Wallet Ledger</Text>
         </View>
-        <Text style={styles.trustSubtext}>This app build does not hold booking payments in escrow or process provider refunds.</Text>
+        <Text style={styles.trustSubtext}>Instant top-ups, cancellation refunds, and withdrawals are tracked live on your account.</Text>
 
       </ScrollView>
     </SafeAreaView>

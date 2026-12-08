@@ -75,7 +75,7 @@ export type RootStackParamList = {
   SessionReminderScreen: { bookingId?: string; companionName?: string; time?: string; venue?: string } | undefined;
   SessionCompleteScreen: { bookingId?: string; companionId?: string; companionName?: string; sessionId?: string; sessionStatus?: string } | undefined;
   PostSessionFeedbackScreen: { companionId?: string; companionName?: string; sessionId?: string } | undefined;
-  TipGratuityScreen: { companionId?: string; companionName?: string } | undefined;
+  TipGratuityScreen: { bookingId?: string; companionId?: string; companionName?: string; sessionId?: string } | undefined;
   CompanionReviewScreen: { bookingId?: string; companionId?: string; companionName?: string; sessionId?: string } | undefined;
   ActiveSessionsScreen: undefined;
   AppLockScreen: undefined;

@@ -189,6 +189,13 @@ customerApiClient.interceptors.response.use(
       }
     }
 
+    const errData = error.response?.data as any;
+    if (errData && Array.isArray(errData.message)) {
+      errData.message = errData.message.map((m: unknown) => String(m)).join('\n');
+    } else if (errData && errData.message != null && typeof errData.message !== 'string') {
+      errData.message = String(errData.message);
+    }
+
     if (ENV.enableLogging && typeof __DEV__ !== 'undefined' && __DEV__) {
       console.warn(`[Customer API] request failed with status ${error.response?.status ?? 'network'}`);
     }

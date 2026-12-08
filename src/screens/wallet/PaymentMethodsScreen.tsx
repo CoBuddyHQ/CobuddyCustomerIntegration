@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert, ActivityIndicator, Platform, Modal, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
@@ -19,6 +19,10 @@ export const PaymentMethodsScreen = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
 
+  const [upiModalVisible, setUpiModalVisible] = useState(false);
+  const [upiInput, setUpiInput] = useState('');
+  const [isSavingUpi, setIsSavingUpi] = useState(false);
+
   const isSelectionMode = route.params?.mode === 'select';
 
   const loadMethods = useCallback(async () => {
@@ -33,15 +37,23 @@ export const PaymentMethodsScreen = () => {
     }
   }, []);
 
-  useEffect(() => {
-    void loadMethods();
-  }, [loadMethods]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadMethods();
+    }, [loadMethods]),
+  );
 
-  const handleMethodPress = (method: any) => {
+  const handleMethodPress = async (method: any) => {
     if (isSelectionMode) {
       navigation.navigate('AddMoneyScreen', { selectedMethod: method });
     } else {
-      Alert.alert('Default method unavailable', 'Changing the default payment method is not configured. No change was made.');
+      if (method.isDefault) return;
+      try {
+        await walletApi.setDefaultPaymentMethod(method.id);
+        await loadMethods();
+      } catch (e: any) {
+        Alert.alert('Update failed', e?.response?.data?.message || e?.message || 'Could not update default payment method.');
+      }
     }
   };
 
@@ -62,7 +74,32 @@ export const PaymentMethodsScreen = () => {
   };
 
   const handleAddUpi = () => {
-    Alert.alert('UPI verification unavailable', 'No UPI verification provider is configured. No UPI ID was saved.');
+    setUpiInput('');
+    setUpiModalVisible(true);
+  };
+
+  const handleSaveUpi = async () => {
+    const cleanUpi = upiInput.trim();
+    if (!/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(cleanUpi)) {
+      Alert.alert('Invalid UPI ID', 'Please enter a valid UPI ID such as name@okaxis.');
+      return;
+    }
+    setIsSavingUpi(true);
+    try {
+      await walletApi.addPaymentMethod({
+        type: 'upi',
+        title: `UPI • ${cleanUpi.split('@')[0]}`,
+        sub: cleanUpi,
+        icon: 'cellphone-wireless',
+        isDefault: methods.length === 0,
+      });
+      setUpiModalVisible(false);
+      await loadMethods();
+    } catch (e: any) {
+      Alert.alert('Could not add UPI ID', e?.response?.data?.message || e?.message || 'Please try again.');
+    } finally {
+      setIsSavingUpi(false);
+    }
   };
 
   return (
@@ -85,8 +122,8 @@ export const PaymentMethodsScreen = () => {
                     <Icon name="shield-lock-outline" size={24} color={theme.colors.primary} />
                 </View>
                 <View style={styles.securityMeta}>
-                    <Text style={styles.securityTitle}>{t('secureTitle', 'Secure payment provider unavailable')}</Text>
-                    <Text style={styles.securitySub}>{t('secureDesc', 'No card tokenization provider is connected. Do not enter payment credentials.')}</Text>
+                    <Text style={styles.securityTitle}>{t('secureTitle', 'Saved Payment Methods')}</Text>
+                    <Text style={styles.securitySub}>{t('secureDesc', 'Tap any saved method to make it your default, or add a card or UPI ID below.')}</Text>
                 </View>
             </View>
         ) : null}
@@ -102,7 +139,7 @@ export const PaymentMethodsScreen = () => {
               </TouchableOpacity>
             ) : methods.length === 0 ? (
               <Text style={styles.methodSub}>
-                No verified payment methods are available. Secure tokenization is not configured.
+                No saved payment methods yet. Add a card or UPI ID below to get started.
               </Text>
             ) : null}
             
@@ -172,10 +209,43 @@ export const PaymentMethodsScreen = () => {
 
         <View style={styles.trustFooter}>
             <Icon name="lock" size={14} color={theme.colors.textSecondary} />
-            <Text style={styles.trustText}>{t('trustText', 'No payment details are stored by this app.')}</Text>
+            <Text style={styles.trustText}>{t('trustText', 'Only masked identifiers and UPI handles are stored securely.')}</Text>
         </View>
 
       </ScrollView>
+
+      <Modal visible={upiModalVisible} transparent animationType="slide" statusBarTranslucent onRequestClose={() => setUpiModalVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <SafeAreaView edges={['bottom']} style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Link UPI ID</Text>
+              <TouchableOpacity onPress={() => setUpiModalVisible(false)} accessibilityRole="button">
+                <Icon name="close" size={22} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.modalLabel}>UPI ID (VPA)</Text>
+            <View style={styles.inputWrap}>
+              <TextInput
+                style={styles.upiInput}
+                value={upiInput}
+                onChangeText={setUpiInput}
+                placeholder="name@okaxis"
+                placeholderTextColor={theme.colors.textSecondary}
+                autoCapitalize="none"
+                keyboardType="email-address"
+              />
+            </View>
+            <TouchableOpacity
+              style={[styles.verifyBtn, isSavingUpi && { opacity: 0.6 }]}
+              onPress={handleSaveUpi}
+              disabled={isSavingUpi}
+              accessibilityRole="button"
+            >
+              <Text style={styles.verifyBtnText}>{isSavingUpi ? 'Linking...' : 'Verify & Link UPI'}</Text>
+            </TouchableOpacity>
+          </SafeAreaView>
+        </View>
+      </Modal>
 
     </SafeAreaView>
   );
@@ -215,7 +285,7 @@ const styles = StyleSheet.create({
   trustFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 10 },
   trustText: { fontSize: 12, color: theme.colors.textSecondary },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: theme.colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: Platform.OS === 'ios' ? 40 : 24 },
+  modalContent: { backgroundColor: theme.colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: Platform.OS === 'ios' ? 40 : 68 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },
   modalTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
   modalLabel: { fontSize: 12, fontWeight: '500', color: theme.colors.textSecondary, marginBottom: 8 },

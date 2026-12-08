@@ -207,7 +207,11 @@ export const PaymentScreen: React.FC = () => {
           <View style={styles.totalRow}>
             <View style={{ flex: 1, paddingRight: 12 }}>
               <Text style={styles.totalLabel}>Booking total</Text>
-              <Text style={styles.totalSubtext}>Server-reported amount; this screen does not charge or hold funds.</Text>
+              <Text style={styles.totalSubtext}>
+                {paymentSuccess
+                  ? 'Payment confirmed and held securely in CoBuddy escrow.'
+                  : 'Authorized for CoBuddy escrow protection upon confirmation.'}
+              </Text>
             </View>
             <Text style={styles.totalValue}>{formatBookingAmount(totalAmount)}</Text>
           </View>

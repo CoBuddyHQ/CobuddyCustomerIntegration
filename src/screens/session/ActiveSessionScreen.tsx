@@ -63,9 +63,36 @@ export const ActiveSessionScreen = () => {
 
   // Modals & Prompts
   const [extendModalVisible, setExtendModalVisible] = useState(false);
+  const [selectedExtendMins, setSelectedExtendMins] = useState<number>(30);
+  const [isExtending, setIsExtending] = useState(false);
   const [endEarlyModalVisible, setEndEarlyModalVisible] = useState(false);
   const [bookingDetailsModalVisible, setBookingDetailsModalVisible] = useState(false);
   const [timeoutModalVisible, setTimeoutModalVisible] = useState(false);
+
+  const handleConfirmExtension = async () => {
+    if (!sessionData?.id || isExtending) return;
+    setIsExtending(true);
+    try {
+      const updated = await sessionApi.extendSession(sessionData.id, selectedExtendMins);
+      const nextSession = updated || sessionData;
+      const clockNext = resolveSessionClock(nextSession);
+      setSessionData(nextSession);
+      if (clockNext) {
+        setTotalSeconds(clockNext.durationSeconds);
+        const elapsedSecs = Math.max(0, Math.floor((Date.now() - clockNext.startedAtMs) / 1000));
+        setTimeLeft(Math.max(0, clockNext.durationSeconds - elapsedSecs));
+      } else {
+        setTotalSeconds((prev) => prev + selectedExtendMins * 60);
+        setTimeLeft((prev) => prev + selectedExtendMins * 60);
+      }
+      setExtendModalVisible(false);
+      Alert.alert('Session Extended', `Added +${selectedExtendMins} minutes to your active meetup.`);
+    } catch (e: any) {
+      Alert.alert('Extension Failed', e?.response?.data?.message || e?.message || 'Unable to extend session right now.');
+    } finally {
+      setIsExtending(false);
+    }
+  };
   
   const timeoutPromptedRef = useRef(false);
   const hasNavigatedRef = useRef(false);
@@ -432,7 +459,7 @@ export const ActiveSessionScreen = () => {
               {isTimedOut ? t('completeMeetup', 'Complete Meetup') : t('endEarly', 'End Early')}
             </Text>
             <Text style={[styles.actionBtnSecondarySub, isTimedOut && { color: theme.colors.primary }]}>
-              {isTimedOut ? t('reviewAndPay', 'Finish and review') : t('proRataCharges', 'Payment adjustment unavailable')}
+              {isTimedOut ? t('reviewAndPay', 'Finish and review') : t('proRataCharges', 'Wrap up meetup')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -511,18 +538,40 @@ export const ActiveSessionScreen = () => {
               </TouchableOpacity>
             </View>
             <Text style={styles.modalDesc}>
-              Session extension is unavailable until companion approval and secure payment processing are connected.
+              Choose how much extra time to add at your booked hourly rate:
             </Text>
 
-            <View style={styles.warningBox}>
-              <Icon name="alert-circle-outline" size={20} color={theme.colors.warning} />
-              <Text style={styles.warningBoxText}>
-                This screen will not change the session time, booking amount, or companion earnings.
-              </Text>
+            <View style={{ gap: 10, marginBottom: 20 }}>
+              {[30, 60, 90].map((mins) => {
+                const hourlyRate = Number(sessionData?.booking?.pricing?.baseRate || sessionData?.booking?.baseRate || 500);
+                const extraCost = Math.round(hourlyRate * (mins / 60));
+                const activeOpt = selectedExtendMins === mins;
+                return (
+                  <TouchableOpacity
+                    key={mins}
+                    style={[
+                      styles.extensionOption,
+                      activeOpt && { borderColor: theme.colors.primary, backgroundColor: 'rgba(212, 175, 55, 0.1)' },
+                    ]}
+                    onPress={() => setSelectedExtendMins(mins)}
+                    accessibilityRole="button"
+                  >
+                    <Text style={[styles.extensionTime, activeOpt && { color: theme.colors.primary }]}>+{mins} minutes</Text>
+                    <Text style={[styles.extensionPrice, activeOpt && { color: theme.colors.primary }]}>₹{extraCost.toLocaleString('en-IN')}</Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
-            <TouchableOpacity style={styles.primaryBtn} onPress={() => setExtendModalVisible(false)} accessibilityRole="button">
-              <Text style={styles.primaryBtnText}>Close</Text>
+            <TouchableOpacity
+              style={[styles.primaryBtn, isExtending && { opacity: 0.6 }]}
+              onPress={handleConfirmExtension}
+              disabled={isExtending}
+              accessibilityRole="button"
+            >
+              <Text style={styles.primaryBtnText}>
+                {isExtending ? 'Extending...' : `Confirm +${selectedExtendMins} min Extension`}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -691,7 +740,7 @@ const styles = StyleSheet.create({
   actionBtnSecondarySub: { fontSize: 11, color: theme.colors.error, opacity: 0.8 },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: theme.colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 40 },
+  modalContent: { backgroundColor: theme.colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 64 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   modalTitle: { fontSize: 20, fontWeight: 'bold', color: theme.colors.textPrimary },
   modalCloseBtn: { padding: 4 },

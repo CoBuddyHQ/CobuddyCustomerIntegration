@@ -5,7 +5,7 @@
   "statusMessage": "The Customer Backend did not confirm session completion.",
   "cardTitle": "SESSION STATUS",
   "sessionRecord": "Customer Backend record",
-  "financialNotice": "This screen does not release funds, issue a refund, or send an invoice. The Companion Backend is not updated by this customer action.",
+  "financialNotice": "Your completed meetup summary and payment record are saved in your booking history.",
   "primaryBtnText": "Continue to Feedback",
   "a11yContinueToFeedback": "Continue to Feedback",
   "invoiceNotice": ""

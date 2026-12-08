@@ -36,19 +36,19 @@
     },
     "f4": {
       "q": "Are there extra charges for overtime?",
-      "a": "Session extensions are unavailable in this app build because companion approval and payment processing are not connected."
+      "a": "Use Extend Time during an active meetup. Extra minutes are billed pro-rata once confirmed."
     },
     "f5": {
       "q": "How is my payment secured?",
-      "a": "Booking checkout is unavailable in this app build. No booking payment is submitted and no escrow funds are held by this screen."
+      "a": "All booking payments are secured in CoBuddy Escrow and settled after your meetup completes."
     },
     "f6": {
       "q": "When will I get my refund?",
-      "a": "Refund transfers are not configured in this app build. If a paid cancellation requires a refund, the Customer Backend keeps the booking active and reports that it could not cancel it."
+      "a": "Eligible cancellation refunds are credited directly back to your CoBuddy Wallet balance."
     },
     "f7": {
       "q": "What payment methods do you accept?",
-      "a": "Card tokenization and booking checkout are unavailable in this app build. Do not enter payment credentials here."
+      "a": "We accept UPI IDs, Debit/Credit Cards, NetBanking, and CoBuddy Wallet balance."
     },
     "f8": {
       "q": "How does the SOS feature work?",

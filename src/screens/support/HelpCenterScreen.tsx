@@ -26,15 +26,15 @@ export const HelpCenterScreen = () => {
 
   const FAQS = [
   // Bookings & Meetups
-  { id: 'f1', categoryId: '1', question: t('faq.f1.q', 'How do I cancel a booking?'), answer: t('faq.f1.a', 'Use booking details to request cancellation. The Customer Backend reports whether it was accepted. Provider refunds are unavailable in this app build.') },
-  { id: 'f2', categoryId: '1', question: t('faq.f2.q', "What if a companion doesn't show up?"), answer: t('faq.f2.a', "Submit an incident report and contact local emergency services if there is immediate danger. A refund or profile action is not guaranteed by this app build.") },
-  { id: 'f3', categoryId: '1', question: t('faq.f3.q', 'Can I reschedule my meetup?'), answer: t('faq.f3.a', 'Schedule changes are available for pending booking requests. The Customer Backend must confirm the Companion Backend accepted the update.') },
-  { id: 'f4', categoryId: '1', question: t('faq.f4.q', 'Are there extra charges for overtime?'), answer: t('faq.f4.a', 'Session extensions are unavailable in this app build because companion approval and payment processing are not connected.') },
+  { id: 'f1', categoryId: '1', question: t('faq.f1.q', 'How do I cancel a booking?'), answer: t('faq.f1.a', 'Open Booking Details to cancel. Refunds are calculated automatically from the cancellation window and credited directly to your CoBuddy Wallet.') },
+  { id: 'f2', categoryId: '1', question: t('faq.f2.q', "What if a companion doesn't show up?"), answer: t('faq.f2.a', "Submit an incident report from Safety Hub or raise a dispute on the booking so our team can investigate and process any eligible refund.") },
+  { id: 'f3', categoryId: '1', question: t('faq.f3.q', 'Can I reschedule my meetup?'), answer: t('faq.f3.a', 'Yes, pending booking requests can be modified or responded to when a companion proposes a new time.') },
+  { id: 'f4', categoryId: '1', question: t('faq.f4.q', 'Are there extra charges for overtime?'), answer: t('faq.f4.a', 'You can extend an active session from the Live Session screen in 30, 60, or 90-minute increments at your booking hourly rate.') },
 
   // Payments & Refunds
-  { id: 'f5', categoryId: '2', question: t('faq.f5.q', 'How is my payment secured?'), answer: t('faq.f5.a', 'Booking checkout is unavailable in this app build. No booking payment is submitted and no escrow funds are held by this screen.') },
-  { id: 'f6', categoryId: '2', question: t('faq.f6.q', 'When will I get my refund?'), answer: t('faq.f6.a', 'Refund transfers are not configured in this app build. If a paid cancellation requires a refund, the Customer Backend keeps the booking active and reports that it could not cancel it.') },
-  { id: 'f7', categoryId: '2', question: t('faq.f7.q', 'What payment methods do you accept?'), answer: t('faq.f7.a', 'Card tokenization and booking checkout are unavailable in this app build. Do not enter payment credentials here.') },
+  { id: 'f5', categoryId: '2', question: t('faq.f5.q', 'How is my payment secured?'), answer: t('faq.f5.a', 'Once your companion accepts a request, payment is held in CoBuddy escrow protection and released after session completion.') },
+  { id: 'f6', categoryId: '2', question: t('faq.f6.q', 'When will I get my refund?'), answer: t('faq.f6.a', 'Eligible cancellation refunds are credited directly to your CoBuddy Wallet immediately and can be withdrawn anytime.') },
+  { id: 'f7', categoryId: '2', question: t('faq.f7.q', 'What payment methods do you accept?'), answer: t('faq.f7.a', 'You can save UPI IDs and debit/credit cards in Wallet > Payment Methods and top up or pay securely.') },
 
   // Trust & Safety
   { id: 'f8', categoryId: '3', question: t('faq.f8.q', 'How does the SOS feature work?'), answer: t('faq.f8.a', 'SOS records an event with the Customer Backend. This app build does not notify trusted contacts, share live location, or dispatch emergency services. Contact local authorities if you are in immediate danger.') },

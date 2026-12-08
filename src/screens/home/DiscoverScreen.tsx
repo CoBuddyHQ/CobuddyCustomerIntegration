@@ -1036,6 +1036,7 @@ const styles = StyleSheet.create({
   modalFooter: {
     flexDirection: 'row',
     padding: 24,
+    paddingBottom: 64,
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
     backgroundColor: theme.colors.surface,

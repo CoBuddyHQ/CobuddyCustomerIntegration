@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
   /* Modal Styles */
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   modalDismissArea: { flex: 1 },
-  bottomSheet: { backgroundColor: theme.colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '60%', paddingBottom: 40 },
+  bottomSheet: { backgroundColor: theme.colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '65%', paddingBottom: 64 },
   sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   sheetTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
   closeBtn: { padding: 4, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 12 },

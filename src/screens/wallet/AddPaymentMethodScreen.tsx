@@ -1,14 +1,51 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
+import React, { useState } from 'react';
+import {
+  View, Text, StyleSheet, TouchableOpacity, StatusBar,
+  TextInput, ScrollView, Alert, ActivityIndicator, KeyboardAvoidingView, Platform,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
+import { walletApi } from '../../services/api';
 
 export const AddPaymentMethodScreen = () => {
   const { t } = useTranslation('wallet.addPaymentMethod');
   const { smartGoBack } = useSmartNavigation();
+  const [label, setLabel] = useState('');
+  const [cardLast4, setCardLast4] = useState('');
+  const [network, setNetwork] = useState<'Visa' | 'Mastercard' | 'RuPay'>('Visa');
+  const [isDefault, setIsDefault] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleSave = async () => {
+    const cleanDigits = cardLast4.replace(/\D/g, '');
+    if (cleanDigits.length < 4) {
+      Alert.alert('Invalid Details', 'Enter at least the last 4 digits of your card.');
+      return;
+    }
+    const last4 = cleanDigits.slice(-4);
+    const title = label.trim() || `${network} Card`;
+    setIsSaving(true);
+    try {
+      await walletApi.addPaymentMethod({
+        type: 'card',
+        title,
+        sub: `${network} •••• ${last4}`,
+        maskedNumber: last4,
+        icon: 'credit-card-outline',
+        isDefault,
+      });
+      Alert.alert('Saved', 'Payment method added successfully.', [
+        { text: 'OK', onPress: () => smartGoBack() },
+      ]);
+    } catch (e: any) {
+      Alert.alert('Failed', e?.response?.data?.message || e?.message || 'Could not save payment method.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -25,13 +62,78 @@ export const AddPaymentMethodScreen = () => {
         <Text style={styles.headerTitle}>{t('headerTitle', 'Add New Card')}</Text>
         <View style={styles.backButton} />
       </View>
-      <View style={styles.content}>
-        <Icon name="credit-card-off-outline" size={56} color={theme.colors.textSecondary} />
-        <Text style={styles.title}>Card tokenization unavailable</Text>
-        <Text style={styles.message}>
-          A PCI-compliant payment provider is not connected in this app build. Do not enter card details.
-          No card was collected or saved.
-        </Text>
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.infoBanner}>
+            <Icon name="shield-check-outline" size={20} color={theme.colors.primary} />
+            <Text style={styles.infoText}>
+              For your security, only your card label and last 4 digits are saved for wallet checkout.
+            </Text>
+          </View>
+
+          <Text style={styles.label}>CARD NETWORK</Text>
+          <View style={styles.chipRow}>
+            {(['Visa', 'Mastercard', 'RuPay'] as const).map((net) => (
+              <TouchableOpacity
+                key={net}
+                style={[styles.chip, network === net && styles.chipActive]}
+                onPress={() => setNetwork(net)}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.chipText, network === net && styles.chipTextActive]}>{net}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <Text style={styles.label}>LAST 4 DIGITS</Text>
+          <TextInput
+            style={styles.input}
+            value={cardLast4}
+            onChangeText={(txt) => setCardLast4(txt.replace(/\D/g, '').slice(0, 4))}
+            placeholder="4242"
+            placeholderTextColor={theme.colors.textSecondary}
+            keyboardType="number-pad"
+            maxLength={4}
+          />
+
+          <Text style={styles.label}>NICKNAME (OPTIONAL)</Text>
+          <TextInput
+            style={styles.input}
+            value={label}
+            onChangeText={setLabel}
+            placeholder="Personal HDFC Card"
+            placeholderTextColor={theme.colors.textSecondary}
+          />
+
+          <TouchableOpacity
+            style={styles.toggleRow}
+            onPress={() => setIsDefault(!isDefault)}
+            accessibilityRole="button"
+          >
+            <Icon
+              name={isDefault ? 'checkbox-marked' : 'checkbox-blank-outline'}
+              size={22}
+              color={isDefault ? theme.colors.primary : theme.colors.textSecondary}
+            />
+            <Text style={styles.toggleLabel}>Set as default payment method</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      <View style={styles.footer}>
+        <TouchableOpacity
+          style={[styles.saveBtn, (isSaving || cardLast4.length < 4) && styles.saveBtnDisabled]}
+          disabled={isSaving || cardLast4.length < 4}
+          onPress={handleSave}
+          accessibilityRole="button"
+        >
+          {isSaving ? (
+            <ActivityIndicator color={theme.colors.background} />
+          ) : (
+            <Text style={styles.saveBtnText}>Save Payment Method</Text>
+          )}
+        </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
@@ -50,13 +152,51 @@ const styles = StyleSheet.create({
   },
   backButton: { width: 40, paddingVertical: 8 },
   headerTitle: { color: theme.colors.textPrimary, fontSize: 18, fontWeight: '700' },
-  content: {
-    flex: 1,
-    padding: 24,
+  content: { padding: 20, gap: 14 },
+  infoBanner: {
+    flexDirection: 'row',
+    gap: 10,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: 'rgba(212, 175, 55, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 175, 55, 0.2)',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 20,
   },
-  title: { color: theme.colors.textPrimary, fontSize: 22, fontWeight: '700', textAlign: 'center' },
-  message: { color: theme.colors.textSecondary, fontSize: 15, lineHeight: 22, textAlign: 'center' },
+  infoText: { flex: 1, color: theme.colors.textSecondary, fontSize: 13, lineHeight: 18 },
+  label: { color: theme.colors.textSecondary, fontSize: 11, fontWeight: '700', marginTop: 8, letterSpacing: 0.8 },
+  chipRow: { flexDirection: 'row', gap: 10 },
+  chip: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+  },
+  chipActive: { borderColor: theme.colors.primary, backgroundColor: 'rgba(212, 175, 55, 0.12)' },
+  chipText: { color: theme.colors.textSecondary, fontWeight: '600' },
+  chipTextActive: { color: theme.colors.primary },
+  input: {
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    color: theme.colors.textPrimary,
+    fontSize: 16,
+  },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
+  toggleLabel: { color: theme.colors.textPrimary, fontSize: 14 },
+  footer: { padding: 16, borderTopWidth: 1, borderTopColor: theme.colors.border },
+  saveBtn: {
+    backgroundColor: theme.colors.primary,
+    paddingVertical: 16,
+    borderRadius: 14,
+    alignItems: 'center',
+  },
+  saveBtnDisabled: { opacity: 0.5 },
+  saveBtnText: { color: theme.colors.background, fontSize: 16, fontWeight: '700' },
 });

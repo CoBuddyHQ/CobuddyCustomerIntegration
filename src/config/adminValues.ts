@@ -306,6 +306,16 @@ export const adminValues = {
     minVersionAndroid: '1.0.0',
     maxDailyBookingsPerUser: 5,
   },
+  features: {
+    simulatedPayments: true,
+    checkoutEnabled: true,
+    walletTopupEnabled: true,
+    withdrawalsEnabled: true,
+    refundsEnabled: true,
+    tipsEnabled: true,
+    sessionExtensionEnabled: true,
+    paymentMethodsEnabled: true,
+  },
   activityCategories: [
     { id: 'INT-1', label: 'Italian Cuisine', type: 'CUISINE', multiplier: 1.0, icon: 'pizza', title: 'Italian Cuisine' },
     { id: 'INT-2', label: 'Museums', type: 'ACTIVITY', multiplier: 1.2, icon: 'bank', title: 'Museums' },
@@ -667,6 +677,14 @@ export function updateAdminValues(bundle: any) {
 
   if (src.cancellationRefundTiers?.tier1 && src.cancellationRefundTiers?.tier2 && src.cancellationRefundTiers?.tier3) {
     adminValues.cancellationRefundTiers = src.cancellationRefundTiers;
+  }
+
+  const featureFlags = src.features || bundle.features || sysCfg.features;
+  if (featureFlags && typeof featureFlags === 'object') {
+    adminValues.features = {
+      ...adminValues.features,
+      ...featureFlags,
+    };
   }
 
   adminValues.version += 1;

@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
@@ -41,9 +41,11 @@ export const WithdrawalMethodsScreen = () => {
     }
   }, []);
 
-  useEffect(() => {
-    void loadMethods();
-  }, [loadMethods]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadMethods();
+    }, [loadMethods]),
+  );
 
   const removeMethod = (method: WithdrawalMethod) => {
     Alert.alert(
@@ -87,7 +89,7 @@ export const WithdrawalMethodsScreen = () => {
         <View style={styles.infoCard}>
           <Icon name="bank-transfer-out" size={22} color={theme.colors.primary} />
           <Text style={styles.infoText}>
-            Payout processing and bank verification are not configured. Only server-verified methods are shown.
+            Select a verified bank account or UPI handle below for instant wallet withdrawals.
           </Text>
         </View>
         <View style={styles.card}>

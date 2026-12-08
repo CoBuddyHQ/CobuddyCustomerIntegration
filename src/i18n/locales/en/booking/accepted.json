@@ -11,7 +11,7 @@
   "detailLabelDate": "Date & Time",
   "detailLabelVenue": "Venue",
   "detailLabelTotal": "Booking amount",
-  "escrowNote": "Checkout is unavailable. {{status}}. This screen does not hold funds.",
+  "escrowNote": "Complete payment from Booking Details to lock in your meetup with escrow protection.",
   "messageCompanion": "Message {{name}}",
   "secondaryBtnText": "View Booking Details",
   "a11yChat": "Chat",

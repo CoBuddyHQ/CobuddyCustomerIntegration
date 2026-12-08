@@ -130,8 +130,8 @@ export const TransactionDetailScreen = () => {
             <View style={styles.verifiedBanner}>
                 <Icon name="information-outline" size={16} color={theme.colors.textSecondary} />
                 <View style={styles.verifiedMeta}>
-                    <Text style={styles.verifiedTitle}>{t('verifiedTitle', 'Customer Backend record')}</Text>
-                    <Text style={styles.verifiedSub}>{t('verifiedSub', 'The status shown is reported by the Customer Backend. This screen does not hold or release funds.')}</Text>
+                    <Text style={styles.verifiedTitle}>{t('verifiedTitle', 'Verified Transaction')}</Text>
+                    <Text style={styles.verifiedSub}>{t('verifiedSub', 'Recorded and verified in your CoBuddy Wallet transaction ledger.')}</Text>
                 </View>
             </View>
         </View>

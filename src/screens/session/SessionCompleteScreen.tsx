@@ -102,6 +102,15 @@ export const SessionCompleteScreen = () => {
           </TouchableOpacity>
 
           <TouchableOpacity 
+            style={[styles.secondaryBtn, { borderColor: theme.colors.primary }]} 
+            onPress={() => navigation.navigate('TipGratuityScreen', { bookingId, companionId, companionName, sessionId })}
+            accessibilityRole="button"
+            accessibilityLabel="Add Appreciation Tip"
+          >
+            <Text style={[styles.secondaryBtnText, { color: theme.colors.primary }]}>Add Appreciation Tip (Optional)</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
             style={styles.secondaryBtn} 
             onPress={handleBackToDashboard}
             accessibilityRole="button"

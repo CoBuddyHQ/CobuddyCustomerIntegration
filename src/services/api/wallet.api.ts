@@ -50,6 +50,7 @@ export interface PaymentMethod {
   title: string;
   sub: string;
   icon: string;
+  maskedNumber?: string;
   isVerified?: boolean;
   isDefault?: boolean;
 }
@@ -125,6 +126,12 @@ export const addPaymentMethod = async (data: Partial<PaymentMethod>): Promise<Pa
 // ─── Delete payment method ────────────────────────────────────────────────────
 export const deletePaymentMethod = async (id: string): Promise<{ message: string }> => {
   const res = await apiClient.delete<{ message: string }>(`/wallet/payment-methods/${id}`);
+  return res.data;
+};
+
+// ─── Set default payment method ───────────────────────────────────────────────
+export const setDefaultPaymentMethod = async (id: string): Promise<PaymentMethod> => {
+  const res = await apiClient.patch<PaymentMethod>(`/wallet/payment-methods/${id}/default`);
   return res.data;
 };
 

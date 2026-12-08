@@ -33,7 +33,9 @@ export interface CustomerProfile {
   spokenLanguages?: string[];
   referralCode?: string | null;
   trustScore?: number;
+  reviewsCount?: number;
   totalSessions?: number;
+  profileCompleteness?: number;
   createdAt?: string;
   settings?: Record<string, unknown>;
 }

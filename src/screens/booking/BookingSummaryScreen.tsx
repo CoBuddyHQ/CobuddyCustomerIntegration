@@ -300,7 +300,7 @@ export const BookingSummaryScreen = () => {
           )}
         </View>
         <Text style={styles.totalDisclaimer}>
-          The Customer Backend recalculates the final price when the request is submitted. Checkout is currently unavailable.
+          Final amount is confirmed by the Customer Backend when you send the request. Payment is collected only after your companion accepts.
         </Text>
 
         <TouchableOpacity 

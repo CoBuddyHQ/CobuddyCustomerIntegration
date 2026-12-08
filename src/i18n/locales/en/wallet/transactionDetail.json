@@ -1,8 +1,8 @@
 {
   "headerTitle": "Transaction Details",
   "refLabel": "TRANSACTION ID",
-  "verifiedTitle": "Customer Backend record",
-  "verifiedSub": "The status shown is reported by the Customer Backend. This screen does not hold or release funds.",
+  "verifiedTitle": "Verified Transaction",
+  "verifiedSub": "Recorded and verified in your CoBuddy Wallet transaction ledger.",
   "infoTitle": "TRANSACTION INFO",
   "sessionTitle": "SESSION DETAILS",
   "infoCompanion": "Companion",

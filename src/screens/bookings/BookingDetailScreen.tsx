@@ -358,6 +358,12 @@ export const BookingDetailScreen = () => {
      })} accessibilityRole="button" accessibilityLabel={t('a11yLeaveAReview', 'Leave a Review')}>
             <Text style={styles.primaryBtnText}>{t('leaveReview', 'Leave a Review')}</Text>
           </TouchableOpacity>
+          <TouchableOpacity style={[styles.secondaryBtn, { width: '100%', borderColor: theme.colors.primary }]} onPress={() => navigation.navigate('LiveSessionStack', {
+       screen: 'TipGratuityScreen',
+       params: { bookingId: data.id, companionId: data.companionId, companionName: data.companionName },
+     })} accessibilityRole="button" accessibilityLabel={t('a11ySendTip', 'Send a Tip')}>
+            <Text style={[styles.secondaryBtnText, { color: theme.colors.primary }]}>{t('sendTip', 'Send Appreciation Tip')}</Text>
+          </TouchableOpacity>
           <TouchableOpacity style={styles.ghostBtn} onPress={() => navigation.navigate('DisputeRefundScreen', { bookingId: data.id })} accessibilityRole="button" accessibilityLabel={t('a11yRaiseADispute', 'Raise a Dispute')}>
             <Text style={[styles.ghostBtnText, { color: theme.colors.warning }]}>{t('raiseDispute', 'Raise a Dispute')}</Text>
           </TouchableOpacity>
