@@ -54,15 +54,21 @@ export const BookingsListScreen = () => {
     const st = (b.status as string)?.toLowerCase();
 
     let displayStatus = 'Awaiting Reply';
-    if (st === 'accepted' || st === 'confirmed' || st === 'in_progress') {
+    if (st === 'accepted' || st === 'confirmed') {
       displayStatus = 'Accepted';
+    } else if (st === 'payment_pending') {
+      displayStatus = 'Payment Pending';
+    } else if (st === 'in_progress' || st === 'active' || st === 'started') {
+      displayStatus = 'In Progress';
     } else if (st === 'counter_proposed' || st === 'countered') {
       displayStatus = 'Counter-Proposed';
     } else if (st === 'declined') {
       displayStatus = 'Declined';
     } else if (st === 'completed') {
       displayStatus = 'Completed';
-    } else if (st === 'cancelled') {
+    } else if (st === 'disputed') {
+      displayStatus = 'Disputed';
+    } else if (st === 'cancelled' || st === 'canceled') {
       displayStatus = 'Cancelled';
     }
 
@@ -102,14 +108,22 @@ export const BookingsListScreen = () => {
     let bgColor = theme.colors.surface;
     let icon = 'clock-outline';
 
-    if (status === 'Accepted') {
+    if (status === 'Accepted' || status === 'In Progress') {
       color = theme.colors.success;
       bgColor = 'rgba(16, 185, 129, 0.15)';
-      icon = 'check-decagram-outline';
+      icon = status === 'In Progress' ? 'play-circle-outline' : 'check-decagram-outline';
+    } else if (status === 'Payment Pending') {
+      color = theme.colors.primary;
+      bgColor = 'rgba(212, 175, 55, 0.15)';
+      icon = 'credit-card-clock-outline';
     } else if (status === 'Counter-Proposed') {
       color = theme.colors.warning;
       bgColor = 'rgba(245, 158, 11, 0.15)';
       icon = 'swap-horizontal';
+    } else if (status === 'Disputed') {
+      color = theme.colors.warning;
+      bgColor = 'rgba(245, 158, 11, 0.15)';
+      icon = 'shield-alert-outline';
     } else if (status === 'Awaiting Reply') {
       color = theme.colors.primary;
       bgColor = 'rgba(212, 175, 55, 0.15)';

@@ -93,11 +93,13 @@ export const ActiveSessionsScreen = () => {
                   text: t('logOutBtn', 'Log Out'), 
                   style: 'destructive',
                   onPress: async () => {
+                      const previous = sessions;
                       setSessions(prev => prev.filter(s => s.id !== id));
                       try {
                         await accountApi.revokeSession(id);
                       } catch {
-                        // Ignored
+                        setSessions(previous);
+                        Alert.alert(t('errorTitle', 'Unable to Log Out Device'), t('revokeOneFailed', 'Could not revoke this session. Please try again.'));
                       }
                   }
               }
@@ -112,8 +114,15 @@ export const ActiveSessionsScreen = () => {
               { 
                   text: t('logOutAllBtn', 'Log Out All'), 
                   style: 'destructive',
-                  onPress: () => {
+                  onPress: async () => {
+                      const previous = sessions;
                       setSessions(prev => prev.filter(s => s.isCurrentDevice));
+                      try {
+                        await accountApi.revokeOtherSessions();
+                      } catch {
+                        setSessions(previous);
+                        Alert.alert(t('errorTitle', 'Unable to Log Out Devices'), t('revokeAllFailed', 'Could not revoke other sessions. Please try again.'));
+                      }
                   }
               }
           ]

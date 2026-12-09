@@ -66,7 +66,7 @@ export const HelpCenterScreen = () => {
   const activeFaqList = apiFaqs.length > 0
     ? apiFaqs.map(f => ({
         id: f.id,
-        categoryId: f.category || '1',
+        categoryId: (f as any).categoryId || f.category || '1',
         question: f.question,
         answer: f.answer,
       }))

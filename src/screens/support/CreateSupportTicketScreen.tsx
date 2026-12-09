@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, StatusBar, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
@@ -49,7 +50,16 @@ export const CreateSupportTicketScreen = () => {
   );
 
   const { smartGoBack } = useSmartNavigation();
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const route = useRoute<any>();
+  const initialCategoryParam = String(route.params?.category || '').trim().toLowerCase();
+  const matchedCategoryId = initialCategoryParam
+    ? (admin.ticketCategoryOptions.find(
+        (item) =>
+          item.code.toLowerCase() === initialCategoryParam ||
+          item.label.toLowerCase().includes(initialCategoryParam),
+      )?.code ?? null)
+    : null;
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(matchedCategoryId);
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -206,7 +216,7 @@ const styles = StyleSheet.create({
 
   attachmentBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.surface, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: theme.colors.border, borderStyle: 'dashed', gap: 12 },
   attachmentBtnActive: { borderColor: theme.colors.primary, backgroundColor: 'rgba(212, 175, 55, 0.05)', borderStyle: 'solid' },
-  attachmentText: { fontSize: 14, fontWeight: '500', color: theme.colors.textSecondary },
+  attachmentText: { flex: 1, fontSize: 14, fontWeight: '500', color: theme.colors.textSecondary, lineHeight: 20 },
   submitError: { color: theme.colors.error, fontSize: 13, textAlign: 'center', marginBottom: 12 },
 
   footer: { padding: 20, paddingBottom: 32, borderTopWidth: 1, borderTopColor: theme.colors.border, backgroundColor: theme.colors.background },

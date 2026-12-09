@@ -91,7 +91,7 @@ export const NotificationPreferencesScreen = () => {
           </View>
         ) : (
           <Text style={styles.helperText}>
-            Preferences are saved on the Customer Backend. Separate reminders, email receipts, wallet alerts, and review requests are not configurable yet.
+            Preferences are saved on the Customer Backend. Session reminders follow booking notifications; email receipts and review requests are not configurable separately.
           </Text>
         )}
         
@@ -142,7 +142,7 @@ export const NotificationPreferencesScreen = () => {
                     <Text style={styles.title}>{t('walletAlerts', 'Wallet Alerts')}</Text>
                     <Text style={styles.sub}>{t('walletAlertsSub', 'Money added, refunds processed')}</Text>
                 </View>
-                <CustomSwitch value={false} disabled label={t('a11yToggleWalletPush', 'Wallet alerts are not configurable yet')} />
+                <CustomSwitch value={prefs?.walletAlerts ?? false} disabled={!prefs || saving} onValueChange={(value) => void togglePref('walletAlerts', value)} label={t('a11yToggleWalletPush', 'Toggle wallet notifications')} />
             </View>
             <View style={styles.row}>
                 <View style={styles.meta}>
@@ -171,7 +171,7 @@ export const NotificationPreferencesScreen = () => {
                     <Text style={styles.title}>{t('sosAlerts', 'SOS & Security Alerts')}</Text>
                     <Text style={styles.sub}>{t('sosAlertsSub', 'Critical account and safety notices')}</Text>
                 </View>
-                <CustomSwitch value={prefs?.safety ?? false} disabled={!prefs || saving} onValueChange={(value) => void togglePref('safety', value)} label={t('a11ySOSAlertsStatus', 'Toggle safety notifications')} />
+                <CustomSwitch value={prefs?.safety ?? true} disabled label={t('a11ySOSAlertsStatus', 'Security alerts cannot be disabled')} />
             </View>
         </View>
         <View style={styles.footerNote}>
@@ -209,5 +209,5 @@ const styles = StyleSheet.create({
   switchThumb: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 2, elevation: 2 },
 
   footerNote: { flexDirection: 'row', alignItems: 'center', marginTop: 12, marginLeft: 8, opacity: 0.8 },
-  helperText: { fontSize: 12, color: theme.colors.textSecondary, marginLeft: 6 }
+  helperText: { flex: 1, fontSize: 12, color: theme.colors.textSecondary, marginLeft: 6, lineHeight: 18 }
 });

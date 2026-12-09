@@ -3,7 +3,7 @@ import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, 
   StatusBar, KeyboardAvoidingView, Platform, Modal, Alert, Image
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -22,6 +22,7 @@ export const CompanionChatScreen = () => {
   const { t } = useTranslation('chat.companion');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
+  const insets = useSafeAreaInsets();
   const route = useRoute<RouteProp<RootStackParamList, 'CompanionChatScreen'>>();
   const rawName = route.params?.companionName;
   const [companionName, setCompanionName] = useState<string>(
@@ -352,7 +353,7 @@ export const CompanionChatScreen = () => {
           activeOpacity={1} 
           onPress={() => setOptionsMenuVisible(false)} accessibilityRole="button" accessibilityLabel={t('a11yCloseOptionsMenu', 'Close options menu')}
         >
-          <View style={styles.optionsSheet}>
+          <View style={[styles.optionsSheet, { paddingBottom: Math.max(insets.bottom, 24) }]}>
             <View style={styles.sheetHandle} />
             <Text style={styles.sheetTitle}>{t('sheetTitle', 'Chat Options')}</Text>
             

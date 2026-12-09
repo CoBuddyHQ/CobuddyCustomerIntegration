@@ -45,9 +45,10 @@ export const CancelBookingScreen = () => {
           setBooking({
             ...res,
             companionName: res.companionName || 'Companion',
+            rawDateIso: res.date || null,
             date: res.date ? new Date(res.date).toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }) : 'Scheduled Date',
             time: res.time || '18:00',
-            price: res.pricing?.totalAmount || res.totalAmount || 1000,
+            price: res.pricing?.totalAmount ?? res.totalAmount ?? 0,
           });
         }
       })
@@ -61,7 +62,7 @@ export const CancelBookingScreen = () => {
   }, [bookingId]);
 
   // Calculate dynamic refund
-  const parsedDate = booking?.date ? new Date(booking.date) : new Date(Number.NaN);
+  const parsedDate = booking?.rawDateIso ? new Date(booking.rawDateIso) : new Date(Number.NaN);
   const hoursUntilSession = Number.isFinite(parsedDate.getTime())
     ? (parsedDate.getTime() - Date.now()) / (1000 * 60 * 60)
     : Number.NaN;
@@ -125,9 +126,10 @@ export const CancelBookingScreen = () => {
           },
         ]
       );
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Unable to cancel this booking. Please try again.';
-      Alert.alert(t('cancelErrorTitle', 'Cancellation unavailable'), message);
+    } catch (error: any) {
+      const apiMsg = error?.response?.data?.message;
+      const message = Array.isArray(apiMsg) ? apiMsg.join('. ') : (apiMsg || (error instanceof Error ? error.message : 'Unable to cancel this booking. Please try again.'));
+      Alert.alert(t('cancelErrorTitle', 'Cancellation unavailable'), String(message));
     } finally {
       setIsCancelling(false);
     }

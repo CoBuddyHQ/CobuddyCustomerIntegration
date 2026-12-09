@@ -89,8 +89,10 @@ export const BookingDetailScreen = () => {
   ).toLowerCase().trim();
   const isInProgress = ['in_progress', 'active', 'ongoing', 'started'].includes(rawStatus) ||
                        ['active', 'in_progress', 'started', 'extending'].includes(sessionStatus);
-  const isAccepted = (['accepted', 'confirmed'].includes(rawStatus) || !rawStatus) && !isInProgress;
+  const isPaymentPending = rawStatus === 'payment_pending';
+  const isAccepted = (['accepted', 'confirmed', 'payment_pending'].includes(rawStatus) || !rawStatus) && !isInProgress;
   const isCompleted = ['completed', 'finished', 'history'].includes(rawStatus);
+  const isDisputed = rawStatus === 'disputed';
   const isDeclined = ['declined', 'rejected'].includes(rawStatus);
   const isCancelled = ['cancelled', 'canceled'].includes(rawStatus);
   const isCounter = ['counter_proposed', 'countered'].includes(rawStatus);
@@ -149,7 +151,9 @@ export const BookingDetailScreen = () => {
 
 
   const displayStatus = isInProgress ? 'In Progress'
+    : isPaymentPending ? 'Payment Pending'
     : isAccepted ? 'Accepted'
+    : isDisputed ? 'Disputed'
     : isCompleted ? 'Completed'
     : isCounter ? 'Counter-Proposed'
     : isDeclined ? 'Declined'

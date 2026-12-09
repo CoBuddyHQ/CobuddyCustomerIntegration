@@ -1,12 +1,15 @@
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useAuthStore } from '../../store/slices/authStore';
+import { accountApi } from '../../services/api';
+import i18n from '../../i18n';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -33,12 +36,32 @@ interface DevTestItem {
 export const SettingsHubScreen = () => { 
   const { t } = useTranslation('settings.hub');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const [appLangCode, setAppLangCode] = useState(i18n.language || 'en');
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      AsyncStorage.getItem('@cobuddy_app_language')
+        .then((stored) => {
+          if (active && stored) setAppLangCode(stored);
+        })
+        .catch(() => {});
+      accountApi.getLanguages()
+        .then((res) => {
+          if (active && res?.appLanguage) setAppLangCode(res.appLanguage);
+        })
+        .catch(() => {});
+      return () => { active = false; };
+    }, []),
+  );
+
+  const langLabel = appLangCode.toLowerCase().startsWith('hi') ? 'Hindi (IN)' : 'English (US)';
 
   const SETTING_SECTIONS: MenuSection[] = [
     {
       title: t('sections.account', 'ACCOUNT'),
       items: [
-        { id: 'acc', icon: 'account-cog-outline', title: t('items.acc.title', 'Account Settings'), sub: t('items.acc.sub', 'Phone, Email, Linked Accounts'), route: 'AccountSettingsScreen' },
+        { id: 'acc', icon: 'account-cog-outline', title: t('items.acc.title', 'Account Settings'), sub: t('items.acc.sub', 'Phone, Receipt Email & Data Export'), route: 'AccountSettingsScreen' },
         { id: 'perms', icon: 'shield-account-outline', title: t('items.perms.title', 'App Permissions'), sub: t('items.perms.sub', 'Camera, Location, Microphone'), route: 'AppPermissionsScreen' },
         { id: 'sessions', icon: 'devices', title: t('items.sessions.title', 'Active Sessions'), sub: t('items.sessions.sub', 'Manage logged-in devices'), route: 'ActiveSessionsScreen' },
       ]
@@ -46,17 +69,17 @@ export const SettingsHubScreen = () => {
     {
       title: t('sections.privacy___safety', 'PRIVACY & SAFETY'),
       items: [
-        { id: 'applock', icon: 'fingerprint', title: t('items.applock.title', 'App Lock'), sub: t('items.applock.sub', 'FaceID & Biometrics'), route: 'AppLockScreen' },
+        { id: 'applock', icon: 'fingerprint', title: t('items.applock.title', 'App Lock'), sub: t('items.applock.sub', 'App lock & screen privacy'), route: 'AppLockScreen' },
         { id: 'blocked', icon: 'cancel', title: t('items.blocked.title', 'Blocked Users'), sub: t('items.blocked.sub', 'Manage your blocked list'), route: 'BlockedUsersScreen' },
-        { id: 'safety', icon: 'shield-check-outline', title: t('items.safety.title', 'Safety Settings'), sub: t('items.safety.sub', 'SOS & Trusted Contacts'), route: 'SafetySettingsScreen' },
+        { id: 'safety', icon: 'shield-check-outline', title: t('items.safety.title', 'Safety Settings'), sub: t('items.safety.sub', 'Incognito, Location & Trusted Contacts'), route: 'SafetySettingsScreen' },
       ]
     },
     {
       title: t('sections.data___notifications', 'DATA & NOTIFICATIONS'),
       items: [
-        { id: 'notif', icon: 'bell-outline', title: t('items.notif.title', 'Notifications'), sub: t('items.notif.sub', 'Push & Email preferences'), route: 'NotificationPreferencesScreen' },
-        { id: 'data', icon: 'database-outline', title: t('items.data.title', 'Data & Cache'), sub: t('items.data.sub', 'Clear cache & consent manager'), route: 'DataCacheScreen' },
-        { id: 'lang', icon: 'translate', title: t('items.lang.title', 'App Language'), sub: t('items.lang.sub', 'English (US)'), route: 'LanguageSelectionScreen' },
+        { id: 'notif', icon: 'bell-outline', title: t('items.notif.title', 'Notifications'), sub: t('items.notif.sub', 'Push & Alert preferences'), route: 'NotificationPreferencesScreen' },
+        { id: 'data', icon: 'database-outline', title: t('items.data.title', 'Data & Cache'), sub: t('items.data.sub', 'Manage cache & media preferences'), route: 'DataCacheScreen' },
+        { id: 'lang', icon: 'translate', title: t('items.lang.title', 'App Language'), sub: langLabel, route: 'LanguageSelectionScreen' },
       ]
     },
     {

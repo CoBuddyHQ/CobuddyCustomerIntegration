@@ -1,13 +1,18 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useAdminValues } from '../../config/adminValues';
+import { accountApi } from '../../services/api';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
+import { extractErrorMessage } from '../../utils/errorHandler';
 import i18n from '../../i18n';
+
+const APP_LANGUAGE_KEY = '@cobuddy_app_language';
 
 export const LanguageSelectionScreen = () => { 
   const { t } = useTranslation('settings.languageSelection');
@@ -16,22 +21,45 @@ export const LanguageSelectionScreen = () => {
   const [selectedLang, setSelectedLang] = useState(i18n.language || 'en');
 
   React.useEffect(() => {
+    let active = true;
     syncRemoteConfigAndMasterData(true).catch(() => {});
+    Promise.all([
+      AsyncStorage.getItem(APP_LANGUAGE_KEY).catch(() => null),
+      accountApi.getLanguages().catch(() => null),
+    ]).then(([stored, remote]) => {
+      if (!active) return;
+      const resolved = remote?.appLanguage || stored || i18n.language || 'en';
+      setSelectedLang(resolved);
+    });
+    return () => { active = false; };
   }, []);
 
   const LANGUAGES = React.useMemo(
     () =>
-      admin.appLanguages.map((al) => ({
-        id: al.code,
-        name: al.name,
-        sub: al.code.toUpperCase(),
-      })),
+      admin.appLanguages.length > 0
+        ? admin.appLanguages.map((al) => ({
+            id: al.code,
+            name: al.name,
+            sub: al.code.toUpperCase(),
+          }))
+        : [
+            { id: 'en', name: 'English', sub: 'EN' },
+            { id: 'hi', name: 'Hindi', sub: 'HI' },
+          ],
     [admin.appLanguages],
   );
 
-  const handleSelectLanguage = (langId: string) => {
+  const handleSelectLanguage = async (langId: string) => {
+    const prevLang = selectedLang;
     setSelectedLang(langId);
-    i18n.changeLanguage(langId);
+    try {
+      await i18n.changeLanguage(langId);
+      await AsyncStorage.setItem(APP_LANGUAGE_KEY, langId);
+      await accountApi.updateLanguages({ appLanguage: langId });
+    } catch (err) {
+      setSelectedLang(prevLang);
+      Alert.alert(t('errorTitle', 'Language Update Failed'), extractErrorMessage(err));
+    }
   };
 
   return (

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -16,6 +16,7 @@ export const SpokenLanguagesScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'SpokenLanguagesScreen'>>();
+  const insets = useSafeAreaInsets();
   const admin = useAdminValues();
 
   React.useEffect(() => {
@@ -102,7 +103,7 @@ export const SpokenLanguagesScreen = () => {
       </ScrollView>
 
       {/* Sticky Save CTA */}
-      <View style={styles.bottomBar}>
+      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 20) }]}>
         <TouchableOpacity style={styles.saveBtn} onPress={handleSave} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('a11ySavePreferences', 'Save Preferences')}>
             <Text style={styles.saveBtnText}>{t('saveBtn', 'Save Preferences ({{count}}/5)', { count: selected.size })}</Text>
         </TouchableOpacity>

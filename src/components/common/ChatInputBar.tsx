@@ -4,7 +4,7 @@ import {
   View, Text, StyleSheet, TouchableOpacity, 
   TextInput, Modal, Platform, Alert, ActivityIndicator
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
@@ -18,6 +18,7 @@ interface ChatInputBarProps {
 
 export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
   const { t } = useTranslation('common');
+  const insets = useSafeAreaInsets();
   const [inputText, setInputText] = useState('');
   const [isAttachmentMenuVisible, setAttachmentMenuVisible] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -176,7 +177,7 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
           accessibilityRole="button"
           accessibilityLabel={t('a11yCloseAttachmentMenu', 'Close attachment menu')}
         >
-          <View style={styles.attachmentSheet}>
+          <View style={[styles.attachmentSheet, { paddingBottom: Math.max(insets.bottom, 24) }]}>
             <View style={styles.sheetHandle} />
             <Text style={styles.sheetTitle}>{t('chatInput.shareContent', 'Share Content')}</Text>
             

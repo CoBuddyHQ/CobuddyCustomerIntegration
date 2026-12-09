@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert, Animated, Linking } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert, Animated, Linking, PermissionsAndroid, Platform, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -67,20 +67,73 @@ export const AppPermissionsScreen = () => {
   const { t } = useTranslation('settings.appPermissions');
   const { smartGoBack } = useSmartNavigation();
   
-  // Mock States
   const [permissions, setPermissions] = useState({
-      location: true,
+      location: false,
       camera: false,
       microphone: false,
-      photos: true,
-      notifications: true,
+      photos: false,
+      notifications: Platform.OS === 'android' && Number(Platform.Version) < 33,
       contacts: false,
       calendar: false,
   });
 
-  const handleToggle = (key: keyof typeof permissions, newValue: boolean) => {
+  const getAndroidPermission = useCallback((key: keyof typeof permissions): any => {
+      const P = PermissionsAndroid.PERMISSIONS as Record<string, any>;
+      switch (key) {
+          case 'location':
+              return P.ACCESS_FINE_LOCATION;
+          case 'camera':
+              return P.CAMERA;
+          case 'microphone':
+              return P.RECORD_AUDIO;
+          case 'photos':
+              return Number(Platform.Version) >= 33 ? P.READ_MEDIA_IMAGES : P.READ_EXTERNAL_STORAGE;
+          case 'notifications':
+              return Number(Platform.Version) >= 33 ? P.POST_NOTIFICATIONS : null;
+          case 'calendar':
+              return P.READ_CALENDAR;
+          case 'contacts':
+              return P.READ_CONTACTS;
+          default:
+              return null;
+      }
+  }, []);
+
+  const refreshPermissions = useCallback(async () => {
+      if (Platform.OS !== 'android') return;
+      const keys: (keyof typeof permissions)[] = ['location', 'camera', 'microphone', 'photos', 'notifications', 'contacts', 'calendar'];
+      const entries = await Promise.all(
+          keys.map(async (key) => {
+              const perm = getAndroidPermission(key);
+              if (!perm) {
+                  return [key, key === 'notifications' && Number(Platform.Version) < 33] as const;
+              }
+              try {
+                  const granted = await PermissionsAndroid.check(perm);
+                  return [key, granted] as const;
+              } catch {
+                  return [key, false] as const;
+              }
+          }),
+      );
+      setPermissions((prev) => ({
+          ...prev,
+          ...Object.fromEntries(entries),
+      }));
+  }, [getAndroidPermission]);
+
+  useEffect(() => {
+      void refreshPermissions();
+      const sub = AppState.addEventListener('change', (state) => {
+          if (state === 'active') {
+              void refreshPermissions();
+          }
+      });
+      return () => sub.remove();
+  }, [refreshPermissions]);
+
+  const handleToggle = async (key: keyof typeof permissions, newValue: boolean) => {
       if (!newValue) {
-          // In native apps, you usually can't revoke permissions programmatically.
           Alert.alert(t('alertTitleRevokePermissio', 'Revoke Permission'), t('alertMsgTodisablethispermiss', 'To disable this permission, please go to your device Settings.'),
               [
                   { text: t('cancelBtn', 'Cancel'), style: 'cancel' },
@@ -89,9 +142,42 @@ export const AppPermissionsScreen = () => {
           );
           return;
       }
-      
-      // Simulate granting permission
-      setPermissions(prev => ({ ...prev, [key]: newValue }));
+
+      if (Platform.OS !== 'android') {
+          Linking.openSettings().catch(() => {});
+          return;
+      }
+
+      const perm = getAndroidPermission(key);
+      if (!perm) {
+          Alert.alert(
+              t('openSettingsBtn', 'Open Settings'),
+              t('alertMsgManageInSettings', 'Manage this permission directly in your device Settings.'),
+              [
+                  { text: t('cancelBtn', 'Cancel'), style: 'cancel' },
+                  { text: t('openSettingsBtn', 'Open Settings'), onPress: () => Linking.openSettings().catch(() => {}) },
+              ],
+          );
+          return;
+      }
+
+      try {
+          const result = await PermissionsAndroid.request(perm);
+          const granted = result === PermissionsAndroid.RESULTS.GRANTED;
+          setPermissions(prev => ({ ...prev, [key]: granted }));
+          if (!granted) {
+              Alert.alert(
+                  t('permissionRequiredTitle', 'Permission Needed'),
+                  t('permissionRequiredMsg', 'Please enable this permission in Android Settings to continue.'),
+                  [
+                      { text: t('cancelBtn', 'Cancel'), style: 'cancel' },
+                      { text: t('openSettingsBtn', 'Open Settings'), onPress: () => Linking.openSettings().catch(() => {}) },
+                  ],
+              );
+          }
+      } catch {
+          void refreshPermissions();
+      }
   };
 
   return (

@@ -1,11 +1,13 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Switch, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
+import { accountApi } from '../../services/api';
+import { extractErrorMessage } from '../../utils/errorHandler';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -17,6 +19,42 @@ export const SafetySettingsScreen = () => {
   const { t } = useTranslation('safety.settings');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
+  const [isIncognito, setIsIncognito] = useState(false);
+  const [locationSharingEnabled, setLocationSharingEnabled] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    accountApi.getAccountSettings()
+      .then((s) => {
+        if (!active) return;
+        setIsIncognito(Boolean((s as any)?.isIncognito));
+        setLocationSharingEnabled((s as any)?.locationSharingEnabled !== false);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const toggleSetting = async (field: 'isIncognito' | 'locationSharingEnabled', nextVal: boolean) => {
+    const prevIncognito = isIncognito;
+    const prevLocation = locationSharingEnabled;
+    if (field === 'isIncognito') setIsIncognito(nextVal);
+    if (field === 'locationSharingEnabled') setLocationSharingEnabled(nextVal);
+    setSavingKey(field);
+    try {
+      await accountApi.updateAccountSettings({ [field]: nextVal });
+    } catch (err) {
+      setIsIncognito(prevIncognito);
+      setLocationSharingEnabled(prevLocation);
+      Alert.alert(t('errorTitle', 'Update failed'), extractErrorMessage(err));
+    } finally {
+      setSavingKey(null);
+    }
+  };
   
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -45,13 +83,48 @@ export const SafetySettingsScreen = () => {
         <View style={styles.card}>
             <View style={styles.settingRow}>
                 <View style={styles.iconBox}>
-                    <Icon name="incognito" size={20} color={theme.colors.textSecondary} />
+                    <Icon name="incognito" size={20} color={isIncognito ? theme.colors.primary : theme.colors.textSecondary} />
                 </View>
                 <View style={styles.settingTextContent}>
-                    <Text style={styles.settingTitle}>{t('incognitoMode', 'Profile Visibility Controls')}</Text>
-                    <Text style={styles.settingDesc}>{t('incognitoModeSub', 'Profile visibility controls are not configured in this app build.')}</Text>
+                    <Text style={styles.settingTitle}>{t('incognitoMode', 'Incognito Visibility')}</Text>
+                    <Text style={styles.settingDesc}>{t('incognitoModeSub', 'Hide your browsing activity and profile visibility outside active bookings.')}</Text>
                 </View>
-                <CapabilityStatus label={t('unavailable', 'Unavailable')} />
+                {isLoading ? (
+                  <ActivityIndicator size="small" color={theme.colors.primary} />
+                ) : (
+                  <Switch
+                    value={isIncognito}
+                    onValueChange={(v) => void toggleSetting('isIncognito', v)}
+                    disabled={savingKey === 'isIncognito'}
+                    trackColor={{ false: 'rgba(255,255,255,0.12)', true: theme.colors.primary }}
+                    thumbColor="#fff"
+                    accessibilityLabel={t('incognitoMode', 'Incognito Visibility')}
+                  />
+                )}
+            </View>
+
+            <View style={styles.divider} />
+
+            <View style={styles.settingRow}>
+                <View style={styles.iconBox}>
+                    <Icon name="map-marker-radius-outline" size={20} color={locationSharingEnabled ? theme.colors.primary : theme.colors.textSecondary} />
+                </View>
+                <View style={styles.settingTextContent}>
+                    <Text style={styles.settingTitle}>{t('locationSharing', 'Session Location Check-in')}</Text>
+                    <Text style={styles.settingDesc}>{t('locationSharingSub', 'Allow GPS check-in and meetup location sharing during active bookings.')}</Text>
+                </View>
+                {isLoading ? (
+                  <ActivityIndicator size="small" color={theme.colors.primary} />
+                ) : (
+                  <Switch
+                    value={locationSharingEnabled}
+                    onValueChange={(v) => void toggleSetting('locationSharingEnabled', v)}
+                    disabled={savingKey === 'locationSharingEnabled'}
+                    trackColor={{ false: 'rgba(255,255,255,0.12)', true: theme.colors.primary }}
+                    thumbColor="#fff"
+                    accessibilityLabel={t('locationSharing', 'Session Location Check-in')}
+                  />
+                )}
             </View>
         </View>
 

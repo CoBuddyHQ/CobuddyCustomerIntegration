@@ -43,7 +43,15 @@ export const TransactionHistoryScreen = () => {
             const label = item.description || (isAddMoney ? t('txTypes.moneyAdded', 'Money Added') : item.booking?.companionName ? `Session with ${item.booking.companionName}` : 'Wallet Transaction');
             const dateStr = item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : (item.date || 'Recent');
             const amountStr = typeof item.amount === 'number' ? `${positive ? '+' : '-'} ₹${Math.abs(item.amount)}` : (item.amount || '₹0');
-            const status = item.status || 'Successful';
+            const rawStatus = String(item.status || 'completed').toLowerCase().trim();
+            const status =
+              rawStatus === 'refunded'
+                ? 'Refunded'
+                : rawStatus === 'pending' || rawStatus === 'processing'
+                  ? 'Pending'
+                  : rawStatus === 'failed' || rawStatus === 'cancelled'
+                    ? 'Failed'
+                    : 'Successful';
 
             return {
               id: item.id,
@@ -66,17 +74,7 @@ export const TransactionHistoryScreen = () => {
           if (isMounted) setIsLoading(false);
         });
 
-      const handleExport = async () => {
-    const rows = filtered.length > 0
-      ? filtered.map(item => `• ${item.date} | ${item.label} | ${item.amount} (${item.status})`).join('\n')
-      : 'No transactions in this filter.';
-    await Share.share({
-      title: 'CoBuddy Transaction History',
-      message: `CoBuddy Transaction History (${activeFilter})\n\n${rows}`,
-    }).catch(() => {});
-  };
-
-  return () => { isMounted = false; };
+      return () => { isMounted = false; };
     }, [t])
   );
 
@@ -155,11 +153,11 @@ export const TransactionHistoryScreen = () => {
                 </Text>
                 <View style={styles.statusRow}>
                   <Icon 
-                    name={tx.status === 'Successful' || tx.status === 'Refunded' ? 'check-circle' : 'clock-outline'} 
+                    name={tx.status === 'Successful' || tx.status === 'Refunded' ? 'check-circle' : tx.status === 'Failed' ? 'alert-circle' : 'clock-outline'} 
                     size={12} 
-                    color={tx.status === 'Pending' ? theme.colors.warning : theme.colors.success} 
+                    color={tx.status === 'Failed' ? theme.colors.error : tx.status === 'Pending' ? theme.colors.warning : theme.colors.success} 
                   />
-                  <Text style={[styles.statusText, {color: tx.status === 'Pending' ? theme.colors.warning : theme.colors.success}]}>
+                  <Text style={[styles.statusText, {color: tx.status === 'Failed' ? theme.colors.error : tx.status === 'Pending' ? theme.colors.warning : theme.colors.success}]}>
                     {tx.status}
                   </Text>
                 </View>

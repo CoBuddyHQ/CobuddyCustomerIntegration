@@ -7,6 +7,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { bookingApi, Booking as BookingApiType } from '../../services/api';
+import { extractErrorMessage } from '../../utils/errorHandler';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAdminValues } from '../../config/adminValues';
@@ -48,7 +49,7 @@ export const DisputeRefundScreen = () => {
     try {
       const response = await bookingApi.disputeBooking(bookingId, {
         reason: selectedCategory || 'other',
-        description,
+        description: description.trim(),
       });
       if (!response?.message) throw new Error('The Customer Backend did not confirm the report.');
       Alert.alert(
@@ -56,14 +57,14 @@ export const DisputeRefundScreen = () => {
         response.message,
         [{ text: 'OK', onPress: () => navigation.navigate('MainTabNavigator', { screen: 'BookingsTab' }) }],
       );
-    } catch {
-      setSubmitError(t('submitError', 'The Customer Backend did not confirm the report. It has not been marked as submitted. Try again later.'));
+    } catch (error) {
+      setSubmitError(extractErrorMessage(error) || t('submitError', 'The Customer Backend did not confirm the report. It has not been marked as submitted. Try again later.'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const isFormValid = selectedCategory && description.length > 10;
+  const isFormValid = selectedCategory && description.trim().length > 10;
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
@@ -89,7 +90,12 @@ export const DisputeRefundScreen = () => {
           </View>
           <View style={styles.summaryRow}>
             <Icon name="calendar-check" size={16} color={theme.colors.textSecondary} />
-          <Text style={styles.summaryText}>{t('labelSessionDate', 'Session Date:')} {booking?.date || t('fallback.date2', 'Unavailable')}</Text>
+          <Text style={styles.summaryText}>
+            {t('labelSessionDate', 'Session Date:')}{' '}
+            {booking?.date && Number.isFinite(new Date(booking.date).getTime())
+              ? new Date(booking.date).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })
+              : t('fallback.date2', 'Unavailable')}
+          </Text>
           </View>
         </View>
 

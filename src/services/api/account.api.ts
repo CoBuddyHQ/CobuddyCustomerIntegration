@@ -15,6 +15,7 @@ export interface AccountSettings {
   appLockEnabled?: boolean;
   biometricEnabled?: boolean;
   locationSharingEnabled?: boolean;
+  isIncognito?: boolean;
 }
 
 export interface ActiveSession {
@@ -39,6 +40,7 @@ export interface NotificationPreferences {
   promotions: boolean;
   safety: boolean;
   system: boolean;
+  walletAlerts?: boolean;
 }
 
 // ─── Get account settings ─────────────────────────────────────────────────────
@@ -62,6 +64,23 @@ export const getActiveSessions = async (): Promise<ActiveSession[]> => {
 // ─── Revoke a login session ───────────────────────────────────────────────────
 export const revokeSession = async (sessionId: string): Promise<{ message: string }> => {
   const res = await apiClient.delete<{ message: string }>(`/account/sessions/${sessionId}`);
+  return res.data;
+};
+
+// ─── Revoke all other login sessions ──────────────────────────────────────────
+export const revokeOtherSessions = async (): Promise<{ message: string }> => {
+  const res = await apiClient.delete<{ message: string }>('/account/sessions/others');
+  return res.data;
+};
+
+// ─── Request account data export ──────────────────────────────────────────────
+export const requestDataExport = async (): Promise<{
+  success: boolean;
+  exportedAt: string;
+  message?: string;
+  archive?: Record<string, unknown>;
+}> => {
+  const res = await apiClient.post('/account/data-export');
   return res.data;
 };
 

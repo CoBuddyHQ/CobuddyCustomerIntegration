@@ -73,6 +73,10 @@ const HomeTabStack = () => (
       */}
       <Stack.Screen name="CompanionProfileScreen" component={CompanionProfileScreen} />
       <Stack.Screen name="BookingDetailScreen" component={BookingDetailScreen} />
+      <Stack.Screen name="PaymentScreen" component={PaymentScreen} />
+      <Stack.Screen name="CancelBookingScreen" component={CancelBookingScreen} />
+      <Stack.Screen name="ModifyBookingScreen" component={ModifyBookingScreen} />
+      <Stack.Screen name="DisputeRefundScreen" component={DisputeRefundScreen} />
   </Stack.Navigator>
 );
 

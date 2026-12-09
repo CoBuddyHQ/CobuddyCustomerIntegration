@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Animated, Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -31,23 +32,113 @@ const CustomSwitch = ({ value, onValueChange, disabled = false, label }: { value
     );
 };
 
+const AUTO_DOWNLOAD_KEY = '@cobuddy_media_autodownload';
+const UPLOAD_QUALITY_KEY = '@cobuddy_media_quality';
+
+function formatBytes(bytes: number): string {
+  if (bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export const DataCacheScreen = () => { 
   const { t } = useTranslation('settings.dataCache');
   const { smartGoBack } = useSmartNavigation();
   
-  const [cacheSize, setCacheSize] = useState('45.2 MB');
-  const [mediaSize, setMediaSize] = useState('124.8 MB');
+  const [cacheSize, setCacheSize] = useState('Calculating...');
+  const [mediaSize, setMediaSize] = useState('0 B');
+  const [totalSize, setTotalSize] = useState('0 B');
   const [autoDownload, setAutoDownload] = useState(true);
   const [uploadQuality, setUploadQuality] = useState('Standard');
   const [showQualitySheet, setShowQualitySheet] = useState(false);
 
+  const measureStorage = useCallback(async () => {
+    try {
+      const keys = await AsyncStorage.getAllKeys();
+      if (keys.length === 0) {
+        setCacheSize('0 B');
+        setMediaSize('0 B');
+        setTotalSize('0 B');
+        return;
+      }
+      const vals = await Promise.all(keys.map((key) => AsyncStorage.getItem(key).then((value) => [key, value] as const)));
+      let cacheBytes = 0;
+      let mediaBytes = 0;
+      for (const [key, value] of vals) {
+        const size = (key?.length || 0) + (value?.length || 0);
+        if (key.includes('media') || key.includes('avatar') || key.includes('photo')) {
+          mediaBytes += size;
+        } else {
+          cacheBytes += size;
+        }
+      }
+      setCacheSize(formatBytes(cacheBytes));
+      setMediaSize(formatBytes(mediaBytes));
+      setTotalSize(formatBytes(cacheBytes + mediaBytes));
+    } catch {
+      setCacheSize('0 B');
+      setMediaSize('0 B');
+      setTotalSize('0 B');
+    }
+  }, []);
+
+  useEffect(() => {
+    void measureStorage();
+    Promise.all([
+      AsyncStorage.getItem(AUTO_DOWNLOAD_KEY),
+      AsyncStorage.getItem(UPLOAD_QUALITY_KEY),
+    ])
+      .then(([dlVal, qualVal]) => {
+        if (dlVal !== null && dlVal !== undefined) {
+          setAutoDownload(dlVal === 'true');
+        }
+        if (qualVal) {
+          setUploadQuality(qualVal);
+        }
+      })
+      .catch(() => {});
+  }, [measureStorage]);
+
+  const handleToggleAutoDownload = (nextVal: boolean) => {
+    setAutoDownload(nextVal);
+    AsyncStorage.setItem(AUTO_DOWNLOAD_KEY, String(nextVal)).catch(() => {});
+  };
+
+  const handleSelectQuality = (quality: string) => {
+    setUploadQuality(quality);
+    setShowQualitySheet(false);
+    AsyncStorage.setItem(UPLOAD_QUALITY_KEY, quality).catch(() => {});
+  };
+
   const handleClearCache = () => {
       Alert.alert(
           t('alertTitleClearCache', "Clear Cache"),
-          t('alertMsgClearCache', "This will clear temporary files and speed up the app. You won't be logged out."),
+          t('alertMsgClearCache', "This will clear temporary app cache while keeping you logged in."),
           [
               { text: t('cancelBtn', 'Cancel'), style: "cancel" },
-              { text: t('clearBtn', 'Clear'), style: "destructive", onPress: () => setCacheSize('0 B') }
+              {
+                text: t('clearBtn', 'Clear'),
+                style: "destructive",
+                onPress: async () => {
+                  try {
+                    const keys = await AsyncStorage.getAllKeys();
+                    const removable = keys.filter(
+                      (k) =>
+                        k.includes('cache') ||
+                        k.includes('discovery') ||
+                        k.includes('remote_config') ||
+                        k.includes('admin_values'),
+                    );
+                    if (removable.length > 0) {
+                      await Promise.all(removable.map((k) => AsyncStorage.removeItem(k)));
+                    }
+                    await measureStorage();
+                  } catch {
+                    setCacheSize('0 B');
+                  }
+                },
+              }
           ]
       );
   };
@@ -55,10 +146,27 @@ export const DataCacheScreen = () => {
   const handleClearMedia = () => {
     Alert.alert(
         t('alertTitleClearMedia', "Clear Media"),
-        t('alertMsgClearMedia', "This will delete downloaded companion photos and chat media from your device to save space. They will redownload when you view them again."),
+        t('alertMsgClearMedia', "This clears cached image metadata so companion photos reload fresh."),
         [
             { text: t('cancelBtn', 'Cancel'), style: "cancel" },
-            { text: t('clearMediaBtn', 'Clear Media'), style: "destructive", onPress: () => setMediaSize('0 B') }
+            {
+              text: t('clearMediaBtn', 'Clear Media'),
+              style: "destructive",
+              onPress: async () => {
+                try {
+                  const keys = await AsyncStorage.getAllKeys();
+                  const removable = keys.filter(
+                    (k) => k.includes('media') || k.includes('avatar') || k.includes('photo'),
+                  );
+                  if (removable.length > 0) {
+                    await Promise.all(removable.map((k) => AsyncStorage.removeItem(k)));
+                  }
+                  await measureStorage();
+                } catch {
+                  setMediaSize('0 B');
+                }
+              },
+            }
         ]
     );
   };
@@ -103,10 +211,10 @@ export const DataCacheScreen = () => {
                     </View>
                 </View>
                 <View style={styles.legendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: 'rgba(255,255,255,0.1)' }]} />
+                    <View style={[styles.legendDot, { backgroundColor: 'rgba(255,255,255,0.2)' }]} />
                     <View>
-                        <Text style={styles.legendLabel}>{t('freeLegend', 'Free')}</Text>
-                        <Text style={styles.legendValue}>{t('mockFreeSpace', '2.4 GB')}</Text>
+                        <Text style={styles.legendLabel}>{t('totalLegend', 'Stored')}</Text>
+                        <Text style={styles.legendValue}>{totalSize}</Text>
                     </View>
                 </View>
             </View>
@@ -146,7 +254,7 @@ export const DataCacheScreen = () => {
                     <Text style={styles.title}>{t('autoDownload', 'Auto-Download Media')}</Text>
                     <Text style={styles.sub}>{t('autoDownloadSub', 'Automatically download photos on Wi-Fi')}</Text>
                 </View>
-                <CustomSwitch value={autoDownload} onValueChange={setAutoDownload} label={t('a11yAutoDownloadToggle', 'Toggle auto-download media on Wi-Fi')} />
+                <CustomSwitch value={autoDownload} onValueChange={handleToggleAutoDownload} label={t('a11yAutoDownloadToggle', 'Toggle auto-download media on Wi-Fi')} />
             </View>
 
             <TouchableOpacity style={styles.row} activeOpacity={0.7} onPress={() => setShowQualitySheet(true)} accessibilityRole="button" accessibilityLabel={t('a11yPhotoUploadQuality', 'Change photo upload quality')}>
@@ -175,10 +283,7 @@ export const DataCacheScreen = () => {
                     key={quality}
                     style={[styles.sheetRow, index > 0 && styles.sheetRowBorder]} 
                     activeOpacity={0.7} 
-                    onPress={() => {
-                        setUploadQuality(quality);
-                        setShowQualitySheet(false);
-                    }} accessibilityRole="button" accessibilityLabel={t('a11yQuality', 'quality')}
+                    onPress={() => handleSelectQuality(quality)} accessibilityRole="button" accessibilityLabel={t('a11yQuality', 'quality')}
                 >
                     <Text style={[styles.sheetRowText, uploadQuality === quality && { color: theme.colors.primary, fontWeight: 'bold' }]}>
                         {t(`quality.${quality.replace(/\s+/g, '')}`, quality)}

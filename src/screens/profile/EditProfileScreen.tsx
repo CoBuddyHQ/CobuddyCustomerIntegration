@@ -8,7 +8,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useAdminValues } from '../../config/adminValues';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
-import { profileApi } from '../../services/api';
+import { accountApi, profileApi } from '../../services/api';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { extractErrorMessage } from '../../utils/errorHandler';
 import { useAuthStore } from '../../store/slices/authStore';
@@ -123,6 +123,9 @@ export const EditProfileScreen = () => {
         if (form.interests && form.interests.length > 0) {
           const interestLabels = form.interests.map(i => i.label || i.id);
           await profileApi.updateInterests(interestLabels);
+        }
+        if (form.langIds && form.langIds.length > 0) {
+          await accountApi.updateLanguages({ spokenLanguages: form.langIds });
         }
         Alert.alert(t('successTitle', 'Success'), t('successProfileUpdate', 'Profile updated successfully!'), [{ text: t('ok', 'OK'), onPress: () => smartGoBack() }]);
       } catch (error: unknown) {
@@ -328,7 +331,7 @@ const styles = StyleSheet.create({
   helperText: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 6, marginLeft: 4 },
 
   clickableRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.colors.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 16, paddingVertical: 16 },
-  clickableRowText: { fontSize: 15, color: theme.colors.textPrimary, fontWeight: '500' },
+  clickableRowText: { flex: 1, marginRight: 8, fontSize: 15, color: theme.colors.textPrimary, fontWeight: '500' },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { width: '48%', backgroundColor: theme.colors.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },

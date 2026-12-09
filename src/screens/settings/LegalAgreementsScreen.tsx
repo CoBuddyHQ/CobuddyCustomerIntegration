@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Modal } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
@@ -55,6 +55,7 @@ export const LegalAgreementsScreen = () => {
 
   const [activeDoc, setActiveDoc] = useState<typeof LEGAL_DOCS[0] | null>(null);
   const { smartGoBack } = useSmartNavigation();
+  const insets = useSafeAreaInsets();
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -100,7 +101,7 @@ export const LegalAgreementsScreen = () => {
 
       <Modal visible={!!activeDoc} transparent animationType="slide" onRequestClose={() => setActiveDoc(null)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' }}>
-          <View style={{ backgroundColor: theme.colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, maxHeight: '70%' }}>
+          <View style={{ backgroundColor: theme.colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: Math.max(insets.bottom, 24), maxHeight: '70%' }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <Text style={{ fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary, flex: 1 }}>{activeDoc?.title}</Text>
               <TouchableOpacity onPress={() => setActiveDoc(null)} accessibilityRole="button" accessibilityLabel="Close">

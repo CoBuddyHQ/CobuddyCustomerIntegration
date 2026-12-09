@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, TextInput, KeyboardAvoidingView, Platform, Alert, Modal } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, TextInput, KeyboardAvoidingView, Platform, Alert, Modal, Share } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
@@ -9,9 +10,11 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuthStore } from '../../store/slices/authStore';
-import { profileApi } from '../../services/api';
+import { accountApi, profileApi } from '../../services/api';
 import { validateEmail } from '../../utils/validation';
 import { extractErrorMessage } from '../../utils/errorHandler';
+
+const RECEIPT_EMAIL_KEY = '@cobuddy_customer_receipt_email';
 
 export const AccountSettingsScreen = () => { 
   const { t } = useTranslation('settings.accountSettings');
@@ -21,16 +24,27 @@ export const AccountSettingsScreen = () => {
 
   const isKycVerified = kycStatus === 'verified';
   const [email, setEmail] = useState(user?.email || '');
-  const [appleConnected, setAppleConnected] = useState(false);
   const [showGenderModal, setShowGenderModal] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(RECEIPT_EMAIL_KEY)
+      .then((saved) => {
+        if (saved && !user?.email) {
+          setEmail(saved);
+        }
+      })
+      .catch(() => {});
+  }, [user?.email]);
 
   const displayName = user?.name || 'Member';
   const displayDob = user?.dob || 'Not set';
   const displayGender = user?.gender || 'Not specified';
-  const rawPhone = user?.phone || '';
-  const displayPhone = rawPhone.length >= 10 
-    ? `+91 ${rawPhone.slice(0, 2)}****${rawPhone.slice(-4)}`
-    : `+91 ${rawPhone}`;
+  const rawPhone = String(user?.phone || '').replace(/\D/g, '');
+  const nationalPhone = rawPhone.length > 10 && rawPhone.startsWith('91') ? rawPhone.slice(2) : rawPhone;
+  const displayPhone = nationalPhone.length >= 10
+    ? `+91 ${nationalPhone.slice(0, 2)}****${nationalPhone.slice(-4)}`
+    : nationalPhone ? `+91 ${nationalPhone}` : 'Not linked';
 
   const handleNamePress = () => {
     if (isKycVerified) {
@@ -45,7 +59,7 @@ export const AccountSettingsScreen = () => {
           },
           { 
             text: t('contactSupport', 'Contact Support'), 
-            onPress: () => navigation.navigate('SafetySupportStack', { screen: 'CreateSupportTicketScreen', params: { category: 'Identity Update' } }) 
+            onPress: () => navigation.navigate('SafetySupportStack', { screen: 'CreateSupportTicketScreen', params: { category: 'account' } }) 
           }
         ]
       );
@@ -63,7 +77,7 @@ export const AccountSettingsScreen = () => {
           { text: t('cancel', 'Cancel'), style: 'cancel' },
           { 
             text: t('contactSupport', 'Contact Support'), 
-            onPress: () => navigation.navigate('SafetySupportStack', { screen: 'CreateSupportTicketScreen', params: { category: 'Identity Update' } }) 
+            onPress: () => navigation.navigate('SafetySupportStack', { screen: 'CreateSupportTicketScreen', params: { category: 'account' } }) 
           }
         ]
       );
@@ -102,27 +116,53 @@ export const AccountSettingsScreen = () => {
       Alert.alert(t('alertTitleInvalidEmail', 'Invalid Email'), t('alertMsgPleaseEnterValidEmail', 'Please enter a valid email address.'));
       return;
     }
+    const cleanEmail = email.trim();
     const previousEmail = user?.email || '';
     try {
-      await profileApi.updateProfile({ email: email.trim() });
-      updateUser({ email: email.trim() });
-      Alert.alert(t('alertTitleEmailUpdated', 'Email Updated'), t('alertMsgYouremailaddresshasb', 'Your email address has been successfully updated.'));
+      await AsyncStorage.setItem(RECEIPT_EMAIL_KEY, cleanEmail);
+      updateUser({ email: cleanEmail });
+      Alert.alert(t('alertTitleEmailUpdated', 'Email Saved'), t('alertMsgYouremailaddresshasb', 'Your receipt email address has been saved on this device.'));
     } catch (err) {
       setEmail(previousEmail);
       Alert.alert(t('alertTitleUpdateFailed', 'Update Failed'), extractErrorMessage(err));
     }
   };
 
-  const handleDataRequest = () => {
-    Alert.alert(t('alertTitleRequestSent', 'Request Sent'), t('alertMsgAlinktodownloadyourd', 'A link to download your data will be emailed to you within 48 hours.'));
+  const handleDataRequest = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const res = await accountApi.requestDataExport();
+      const summary = res?.archive
+        ? JSON.stringify(res.archive, null, 2)
+        : `Exported at: ${res?.exportedAt || new Date().toISOString()}`;
+      Alert.alert(
+        t('alertTitleExportReady', 'Account Data Export Ready'),
+        t('alertMsgExportReady', 'Your account data summary was compiled on {{date}}.', {
+          date: res?.exportedAt ? new Date(res.exportedAt).toLocaleString() : 'now',
+        }),
+        [
+          { text: t('ok', 'Close'), style: 'cancel' },
+          {
+            text: t('shareExport', 'Share Copy'),
+            onPress: () => {
+              Share.share({
+                title: 'CoBuddy Account Data Export',
+                message: `CoBuddy Account Data Export\n\n${summary}`,
+              }).catch(() => {});
+            },
+          },
+        ],
+      );
+    } catch (err) {
+      Alert.alert(t('alertTitleUpdateFailed', 'Export Failed'), extractErrorMessage(err));
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const handlePhoneUpdate = () => {
     navigation.navigate('ChangeMobileNumberScreen' as never);
-  };
-
-  const toggleAppleConnect = () => {
-    setAppleConnected(prev => !prev);
   };
 
   return (
@@ -216,33 +256,7 @@ export const AccountSettingsScreen = () => {
                     <Text style={styles.saveBtnText}>{t('save', 'Save')}</Text>
                   </TouchableOpacity>
                 </View>
-                <Text style={styles.helperText}>{t('emailHelper', 'Used for booking receipts and support.')}</Text>
-              </View>
-
-              <View style={styles.divider} />
-
-              <View style={styles.inputBlock}>
-                <Text style={styles.inputLabel}>{t('linkedAccounts', 'Linked Accounts')}</Text>
-                
-                <View style={styles.linkedRow}>
-                  <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
-                    <Icon name="google" size={24} color="#DB4437" />
-                    <Text style={styles.linkedText}>{t('google', 'Google')}</Text>
-                  </View>
-                  <Text style={[styles.linkStatus, {color: theme.colors.success}]}>{t('connected', t('actions.connected', 'Connected'))}</Text>
-                </View>
-
-                <View style={[styles.linkedRow, {borderBottomWidth: 0, paddingBottom: 0, marginTop: 16}]}>
-                  <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
-                    <Icon name="apple" size={24} color={theme.colors.textPrimary} />
-                    <Text style={styles.linkedText}>{t('apple', 'Apple')}</Text>
-                  </View>
-                  <TouchableOpacity onPress={toggleAppleConnect} accessibilityRole="button" accessibilityLabel={appleConnected ? t('actions.connected', 'Connected') : t('actions.connect', 'Connect')}>
-                    <Text style={[styles.linkStatus, {color: appleConnected ? theme.colors.success : theme.colors.primary}]}>
-                      {appleConnected ? t('actions.connected', 'Connected') : t('actions.connect', 'Connect')}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+                <Text style={styles.helperText}>{t('emailHelper', 'Stored on this device for booking receipts and support correspondence.')}</Text>
               </View>
             </View>
           </View>
