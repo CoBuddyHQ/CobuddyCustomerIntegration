@@ -71,7 +71,6 @@ export const submitKycDocument = async (data: {
   }
 
   const res = await apiClient.post<{ message: string }>('/kyc/document', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
     timeout: 60_000,
   });
   return res.data;
@@ -96,7 +95,6 @@ export const submitKycSelfie = async (localUri: string): Promise<{ message: stri
   } as unknown as Blob);
 
   const res = await apiClient.post<{ message: string }>('/kyc/selfie', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
     timeout: 60_000,
   });
   return res.data;
@@ -121,7 +119,6 @@ export const submitKycLiveness = async (localUri: string): Promise<{ message: st
   } as unknown as Blob);
 
   const res = await apiClient.post<{ message: string }>('/kyc/liveness', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
     timeout: 60_000,
   });
   return res.data;
