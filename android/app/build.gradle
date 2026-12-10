@@ -78,6 +78,17 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.cobuddycustomer"
+
+    // Short CMake staging dir on Windows prevents >260 char ninja object-path failures.
+    def isWindows = org.gradle.internal.os.OperatingSystem.current().isWindows()
+    def defaultCxxDir = isWindows ? "C:/cxx_c" : "${project.buildDir}/cxx"
+    def cmakeStagingDir = System.getenv("ANDROID_CXX_DIR") ?: defaultCxxDir
+
+    externalNativeBuild {
+        cmake {
+            buildStagingDirectory cmakeStagingDir
+        }
+    }
     defaultConfig {
         applicationId "com.cobuddycustomer"
         minSdkVersion rootProject.ext.minSdkVersion
