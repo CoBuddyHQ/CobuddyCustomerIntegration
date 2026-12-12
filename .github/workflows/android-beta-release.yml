@@ -74,6 +74,28 @@ jobs:
           echo "COBUDDY_VERSION_NAME=$version" >> "$GITHUB_ENV"
           echo "COBUDDY_VERSION_CODE=$code" >> "$GITHUB_ENV"
           printf "export const CURRENT_RELEASE_VERSION = '%s';\n" "$version" > src/config/releaseBuild.ts
+      - name: Write production Azure .env for APK bundle
+        env:
+          AZURE_CUSTOMER_API_URL: ${{ vars.COBUDDY_AZURE_CUSTOMER_API_URL || 'https://cobuddy-customer-api-avinash-gshhhhfbdrf2dab4.indiasouthcentral-01.azurewebsites.net/api/v1' }}
+          AZURE_CAMPAIGN_API_URL: ${{ vars.COBUDDY_AZURE_CAMPAIGN_API_URL || 'https://cobuddy-companion-api-avinash-huhdawdkgjhedsgy.indiasouthcentral-01.azurewebsites.net/api/v1' }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.COBUDDY_GOOGLE_MAPS_API_KEY }}
+          RAZORPAY_KEY_ID: ${{ vars.COBUDDY_RAZORPAY_KEY_ID || 'rzp_test_TLCpKIamWxQBYy' }}
+        shell: bash
+        run: |
+          {
+            printf 'USE_AZURE_CUSTOMER_API=true\n'
+            printf 'USE_AZURE_CAMPAIGN_API=true\n'
+            printf 'AZURE_CUSTOMER_API_URL=%s\n' "$AZURE_CUSTOMER_API_URL"
+            printf 'LOCAL_CUSTOMER_API_URL=http://10.0.2.2:4002/api/v1\n'
+            printf 'AZURE_CAMPAIGN_API_URL=%s\n' "$AZURE_CAMPAIGN_API_URL"
+            printf 'LOCAL_CAMPAIGN_API_URL=http://10.0.2.2:4001/api/v1\n'
+            printf 'APP_ENV=production\n'
+            printf 'ENABLE_LOGGING=false\n'
+            printf 'DEFAULT_LANGUAGE=en\n'
+            printf 'REQUEST_TIMEOUT_MS=15000\n'
+            printf 'GOOGLE_MAPS_API_KEY=%s\n' "$GOOGLE_MAPS_API_KEY"
+            printf 'RAZORPAY_KEY_ID=%s\n' "$RAZORPAY_KEY_ID"
+          } > .env
       - name: Build signed Android APK
         working-directory: android
         env:
