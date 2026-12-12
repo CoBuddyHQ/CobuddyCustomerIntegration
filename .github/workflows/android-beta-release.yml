@@ -1,0 +1,103 @@
+name: CoBuddy Customer Android Beta Release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-beta-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - name: Run unit tests with isolated local API target
+        env:
+          APP_ENV: test
+          USE_AZURE_CUSTOMER_API: 'false'
+          LOCAL_CUSTOMER_API_URL: http://127.0.0.1:4002/api/v1
+        run: npm test -- --passWithNoTests
+
+  beta:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.COBUDDY_AUTO_BETA == 'true')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Verify signing secrets and restore keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.COBUDDY_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.COBUDDY_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.COBUDDY_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.COBUDDY_RELEASE_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          for key in KEYSTORE_BASE64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!key}" ]]; then
+              echo "::error::Missing Android signing secret: $key"
+              exit 1
+            fi
+          done
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
+      - name: Stamp Android version and JavaScript update version
+        shell: bash
+        run: |
+          version="1.0.${GITHUB_RUN_NUMBER}"
+          code=$((100000 + GITHUB_RUN_NUMBER))
+          echo "COBUDDY_VERSION_NAME=$version" >> "$GITHUB_ENV"
+          echo "COBUDDY_VERSION_CODE=$code" >> "$GITHUB_ENV"
+          printf "export const CURRENT_RELEASE_VERSION = '%s';\n" "$version" > src/config/releaseBuild.ts
+      - name: Build signed Android APK
+        working-directory: android
+        env:
+          ORG_GRADLE_PROJECT_COBUDDY_RELEASE_STORE_FILE: release.keystore
+          ORG_GRADLE_PROJECT_COBUDDY_RELEASE_STORE_PASSWORD: ${{ secrets.COBUDDY_RELEASE_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_COBUDDY_RELEASE_KEY_ALIAS: ${{ secrets.COBUDDY_RELEASE_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_COBUDDY_RELEASE_KEY_PASSWORD: ${{ secrets.COBUDDY_RELEASE_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon
+      - name: Publish pre-release with APK and SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag="v${COBUDDY_VERSION_NAME}"
+          asset="CoBuddy-Customer-v${COBUDDY_VERSION_NAME}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$asset"
+          sha256sum "$asset" > "$asset.sha256"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::notice::Release $tag already exists; refusing to overwrite it."
+            exit 0
+          fi
+          gh release create "$tag" "$asset" "$asset.sha256" \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "CoBuddy Customer $tag (Android beta)" \
+            --notes "Automated signed Android beta build from commit $GITHUB_SHA. Test only; Android requires user confirmation to install."
