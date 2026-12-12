@@ -358,6 +358,33 @@ function extractLabel(val: any, fallback = ''): string {
   return fallback;
 }
 
+const DEFAULT_KYC_DOC_LABELS: Record<string, string> = {
+  AADHAAR: 'Aadhaar Card',
+  PAN: 'PAN Card',
+  PASSPORT: 'Passport',
+  DRIVING_LICENSE: 'Driving License',
+  DL: 'Driving License',
+  VOTER_ID: 'Voter ID',
+};
+
+export function formatKycDocLabel(code: string, rawName?: string): string {
+  const up = code.trim().toUpperCase();
+  const trimmed = (rawName || '').trim();
+  if (trimmed && trimmed.toUpperCase() !== up && !/^[A-Z0-9_]+$/.test(trimmed)) {
+    return trimmed;
+  }
+  if (DEFAULT_KYC_DOC_LABELS[up]) {
+    return DEFAULT_KYC_DOC_LABELS[up];
+  }
+  const source = trimmed || up;
+  return source
+    .toLowerCase()
+    .split('_')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
 function toOptionList(items: any[]): MasterOptionItem[] {
   return items
     .map((item: any) => {
@@ -501,7 +528,7 @@ export function updateAdminValues(bundle: any) {
         return {
           id: up,
           code: up,
-          name: k,
+          name: formatKycDocLabel(up, k),
           requiresBackDoc: ['AADHAAR', 'DRIVING_LICENSE', 'DL', 'VOTER_ID'].includes(up),
         };
       }
@@ -509,7 +536,7 @@ export function updateAdminValues(bundle: any) {
       return {
         id: k.id || code,
         code,
-        name: extractLabel(k.name, extractLabel(k.label, code)),
+        name: formatKycDocLabel(code, extractLabel(k.name, extractLabel(k.label, code))),
         requiresBackDoc:
           k.requiresBackDoc !== undefined
             ? Boolean(k.requiresBackDoc)

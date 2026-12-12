@@ -43,10 +43,11 @@ export const EditProfileScreen = () => {
   }, [form.avatarUrl]);
 
   useEffect(() => {
+    let isMounted = true;
     setIsLoadingProfile(true);
     syncRemoteConfigAndMasterData(true).catch(() => {});
     profileApi.getProfile().then(p => {
-      if (p) {
+      if (isMounted && p) {
         setForm(prev => ({
           ...prev,
           name: p.name || '',
@@ -60,8 +61,15 @@ export const EditProfileScreen = () => {
           ),
         }));
       }
-    }).catch(() => {}).finally(() => setIsLoadingProfile(false));
-  }, [user?.avatar, interestsData]);
+    }).catch(() => {}).finally(() => {
+      if (isMounted) setIsLoadingProfile(false);
+    });
+    return () => {
+      isMounted = false;
+    };
+    // Run once on mount; re-running on interestsData updates causes repeated reload/reset loops
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Handle incoming params from sub-screens (Location, Interests, Languages)
   useEffect(() => {
@@ -138,7 +146,11 @@ export const EditProfileScreen = () => {
   if (isLoadingProfile) {
     return (
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        <ActivityIndicator color={theme.colors.primary} />
+        <ActivityIndicator
+          size="large"
+          color={theme.colors.primary}
+          style={{ flex: 1, alignSelf: 'center' }}
+        />
       </SafeAreaView>
     );
   }

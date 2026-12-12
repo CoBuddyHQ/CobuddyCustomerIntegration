@@ -571,7 +571,9 @@ export const DiscoverScreen = () => {
 
         <View style={styles.infoBar}>
           <Text style={styles.infoBarText}>
-            {t('showing', 'Showing ')}{filteredCompanions.length} {t('companions', 'companions')}
+            {loading
+              ? t('loadingCompanions', 'Finding companions...')
+              : `${t('showing', 'Showing ')}${filteredCompanions.length} ${t('companions', 'companions')}`}
           </Text>
         </View>
       </View>

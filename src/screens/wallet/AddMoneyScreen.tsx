@@ -30,18 +30,28 @@ export const AddMoneyScreen = () => {
   const [selectedMethod, setSelectedMethod] = useState<any>(DEFAULT_PAYMENT);
 
   const [currentBalance, setCurrentBalance] = useState<number | null>(null);
+  const [isLoadingBalance, setIsLoadingBalance] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
 
   useEffect(() => {
+    let isMounted = true;
+    setIsLoadingBalance(true);
     walletApi.getWalletBalance().then(wb => {
-      if (wb?.balance !== undefined) setCurrentBalance(wb.balance);
-    }).catch(() => setCurrentBalance(null));
+      if (isMounted && wb?.balance !== undefined) setCurrentBalance(wb.balance);
+    }).catch(() => {
+      if (isMounted) setCurrentBalance(null);
+    }).finally(() => {
+      if (isMounted) setIsLoadingBalance(false);
+    });
     walletApi.getPaymentMethods().then(list => {
-      if (!route.params?.selectedMethod && Array.isArray(list) && list.length > 0) {
+      if (isMounted && !route.params?.selectedMethod && Array.isArray(list) && list.length > 0) {
         const def = list.find((m) => m.isDefault) || list[0];
         setSelectedMethod(def);
       }
     }).catch(() => {});
+    return () => {
+      isMounted = false;
+    };
   }, [route.params?.selectedMethod]);
 
   useEffect(() => {
@@ -97,7 +107,11 @@ export const AddMoneyScreen = () => {
             <View style={styles.balanceInfoBox}>
                 <Text style={styles.balanceInfoLabel}>{t('balanceLabel', 'CURRENT BALANCE')}</Text>
                 <Text style={styles.balanceInfoValue}>
-                  {currentBalance === null ? 'Unavailable' : `₹${currentBalance.toLocaleString()}`}
+                  {isLoadingBalance
+                    ? 'Loading...'
+                    : currentBalance === null
+                      ? 'Unavailable'
+                      : `₹${currentBalance.toLocaleString()}`}
                 </Text>
             </View>
 

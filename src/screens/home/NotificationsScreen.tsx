@@ -31,6 +31,21 @@ interface NotificationItem {
 
 const CATEGORIES: string[] = ['All', 'request', 'session', 'safety', 'payout', 'support', 'policy', 'training', 'system', 'wallet', 'promotion', 'reminder'];
 
+const CATEGORY_LABELS: Record<string, string> = {
+  All: 'All',
+  request: 'Requests',
+  session: 'Sessions',
+  safety: 'Safety',
+  payout: 'Payouts',
+  support: 'Support',
+  policy: 'Policy',
+  training: 'Training',
+  system: 'System',
+  wallet: 'Wallet',
+  promotion: 'Promotions',
+  reminder: 'Reminders',
+};
+
 const formatRelativeTime = (dateString?: string): string => {
   if (!dateString) return 'Now';
   const diff = Date.now() - new Date(dateString).getTime();
@@ -225,7 +240,7 @@ export const NotificationsScreen = () => {
                   styles.categoryChipText,
                   isActive && styles.categoryChipTextActive
                 ]}>
-                  {t(`category.${category.toLowerCase()}`, category)}
+                  {t(`category.${category.toLowerCase()}`, CATEGORY_LABELS[category] || (category.charAt(0).toUpperCase() + category.slice(1)))}
                 </Text>
               </TouchableOpacity>
             );

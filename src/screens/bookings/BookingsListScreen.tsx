@@ -211,7 +211,11 @@ export const BookingsListScreen = () => {
                 <Icon name="calendar-star" size={48} color={theme.colors.primary} />
               </View>
             </View>
-            <Text style={styles.emptyTitle}>{t('emptyTitle', 'No {{tab}} bookings', { tab: activeTab })}</Text>
+            <Text style={styles.emptyTitle}>
+              {activeTab === 'history'
+                ? 'No past bookings'
+                : t('emptyTitle', 'No {{tab}} bookings', { tab: activeTab })}
+            </Text>
             <Text style={styles.emptyDesc}>{t('emptyDesc', 'You don\'t have any experiences scheduled in this section right now.')}</Text>
             <TouchableOpacity style={styles.primaryBtn} activeOpacity={0.8} onPress={() => navigation.navigate('DiscoverTab')} accessibilityRole="button" accessibilityLabel={t('a11yDiscoverCompanions', 'Discover Companions')}>
               <Text style={styles.primaryBtnText}>{t('primaryBtnText', 'Discover Companions')}</Text>
@@ -310,7 +314,7 @@ const styles = StyleSheet.create({
   tabText: { fontSize: 13, color: theme.colors.textSecondary, fontWeight: '600' },
   tabTextActive: { color: theme.colors.primary, fontWeight: 'bold' },
 
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 40, gap: 20 },
+  scrollContent: { paddingHorizontal: 20, paddingBottom: 80, gap: 20 },
   
   card: { 
     backgroundColor: theme.colors.surface, 
@@ -352,11 +356,11 @@ const styles = StyleSheet.create({
   priceContainer: { backgroundColor: theme.colors.primary, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   priceValue: { fontSize: 14, color: theme.colors.background, fontWeight: 'bold' },
 
-  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  emptyIconGlow: { width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(212, 175, 55, 0.05)', justifyContent: 'center', alignItems: 'center', marginBottom: 24 },
-  emptyIconCircle: { width: 80, height: 80, borderRadius: 40, backgroundColor: theme.colors.surface, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.primary },
-  emptyTitle: { fontSize: 22, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 12 },
-  emptyDesc: { fontSize: 15, color: theme.colors.textSecondary, textAlign: 'center', marginBottom: 32, paddingHorizontal: 30, lineHeight: 22 },
+  emptyState: { alignItems: 'center', justifyContent: 'center', paddingTop: 28, paddingBottom: 32 },
+  emptyIconGlow: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(212, 175, 55, 0.05)', justifyContent: 'center', alignItems: 'center', marginBottom: 16 },
+  emptyIconCircle: { width: 68, height: 68, borderRadius: 34, backgroundColor: theme.colors.surface, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.primary },
+  emptyTitle: { fontSize: 20, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 10 },
+  emptyDesc: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', marginBottom: 22, paddingHorizontal: 24, lineHeight: 20 },
   primaryBtn: { backgroundColor: theme.colors.primary, paddingHorizontal: 32, paddingVertical: 16, borderRadius: 30, shadowColor: theme.colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
   primaryBtnText: { color: theme.colors.background, fontSize: 16, fontWeight: 'bold' },
 });

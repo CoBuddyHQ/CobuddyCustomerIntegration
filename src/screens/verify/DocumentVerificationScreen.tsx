@@ -23,7 +23,7 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { FlowTracker } from '../../services/flowTracker';
 import * as kycApi from '../../services/api/kyc.api';
 import { pickMedia } from '../../utils/mediaPicker';
-import { useAdminValues } from '../../config/adminValues';
+import { formatKycDocLabel, useAdminValues } from '../../config/adminValues';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 
 type DocType = string;
@@ -48,7 +48,7 @@ export const DocumentVerificationScreen = () => {
       admin.kycDocTypeOptions.map((d) => ({
         id: d.code,
         icon: resolveDocIcon(d.code),
-        label: d.name || d.code,
+        label: formatKycDocLabel(d.code, d.name),
         requiresBackDoc: d.requiresBackDoc,
       })),
     [admin.kycDocTypeOptions],
@@ -306,7 +306,7 @@ export const DocumentVerificationScreen = () => {
                   onPress={() => handleSelectFile('back')}
                   activeOpacity={0.8}
                   accessibilityRole="button"
-                  accessibilityLabel={t('a11yGoBack', 'Go back')}>
+                  accessibilityLabel={t('doc.uploadBack', 'Upload Back Side')}>
                   <Icon
                     name={backUri ? 'check-circle' : 'image'}
                     size={28}

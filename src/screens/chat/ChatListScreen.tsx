@@ -149,10 +149,10 @@ export const ChatListScreen = () => {
         </View>
 
         {displayChats.length === 0 ? (
-          <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 48, paddingHorizontal: 24 }}>
-            <Icon name="chat-outline" size={48} color={Colors.textSecondary} style={{ marginBottom: 12, opacity: 0.5 }} />
+          <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 24, paddingHorizontal: 24 }}>
+            <Icon name="chat-outline" size={44} color={Colors.textSecondary} style={{ marginBottom: 10, opacity: 0.65 }} />
             <Text style={{ color: Colors.textPrimary, fontSize: 16, fontWeight: '600', marginBottom: 4 }}>No messages yet</Text>
-            <Text style={{ color: Colors.textSecondary, fontSize: 13, textAlign: 'center' }}>
+            <Text style={{ color: Colors.textSecondary, fontSize: 13, textAlign: 'center', lineHeight: 19 }}>
               Your conversations with confirmed companions will appear here.
             </Text>
           </View>
@@ -309,7 +309,7 @@ const styles = StyleSheet.create({
   },
 
   scroll: {flex: 1},
-  scrollContent: {paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32},
+  scrollContent: {paddingHorizontal: 16, paddingTop: 16, paddingBottom: 80},
 
   // ── Live support card (safe shadow/clip split) ──
   liveCardShadow: {
