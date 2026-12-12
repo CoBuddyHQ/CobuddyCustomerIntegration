@@ -5,6 +5,7 @@
  * @format
  */
 
+import { GitHubUpdatePrompt } from './src/components/system/GitHubUpdatePrompt';
 import React from 'react';
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
@@ -63,6 +64,7 @@ function App() {
         >
           <RootNavigator />
         </NavigationContainer>
+        <GitHubUpdatePrompt />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

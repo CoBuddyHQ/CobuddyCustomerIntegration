@@ -93,8 +93,18 @@ android {
         applicationId "com.cobuddycustomer"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode (System.getenv("COBUDDY_VERSION_CODE")?.toInteger() ?: 1)
+        versionName (System.getenv("COBUDDY_VERSION_NAME") ?: "1.0.0")
+    }
+    // Release signing must be explicitly configured. Never publish debug-signed builds.
+    def requiredSigning = ['COBUDDY_RELEASE_STORE_FILE', 'COBUDDY_RELEASE_STORE_PASSWORD',
+                           'COBUDDY_RELEASE_KEY_ALIAS', 'COBUDDY_RELEASE_KEY_PASSWORD']
+    def hasReleaseSigning = requiredSigning.every { key ->
+        project.hasProperty(key) && project.property(key).toString().trim()
+    }
+    def releaseRequested = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
+    if (releaseRequested && !hasReleaseSigning) {
+        throw new GradleException("Missing CoBuddy release signing properties. See docs/ANDROID_AUTO_UPDATE.md")
     }
     signingConfigs {
         debug {
@@ -103,15 +113,21 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(project.property('COBUDDY_RELEASE_STORE_FILE'))
+                storePassword project.property('COBUDDY_RELEASE_STORE_PASSWORD')
+                keyAlias project.property('COBUDDY_RELEASE_KEY_ALIAS')
+                keyPassword project.property('COBUDDY_RELEASE_KEY_PASSWORD')
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig hasReleaseSigning ? signingConfigs.release : null
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
