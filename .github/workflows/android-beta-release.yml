@@ -25,7 +25,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc --noEmit
-      - run: npm test -- --runInBand --passWithNoTests
+      - name: Run unit tests with isolated local API target
+        env:
+          APP_ENV: test
+          USE_AZURE_CUSTOMER_API: 'false'
+          LOCAL_CUSTOMER_API_URL: http://127.0.0.1:4002/api/v1
+        run: npm test -- --passWithNoTests
 
   beta:
     needs: validate
