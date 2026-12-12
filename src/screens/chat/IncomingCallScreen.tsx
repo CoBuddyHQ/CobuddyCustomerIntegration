@@ -7,6 +7,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
+import { customerCallManager } from '../../services/call/customerCallManager';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 
@@ -16,6 +17,10 @@ export const IncomingCallScreen = () => {
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'IncomingCallScreen'>>();
   const callerName = route.params?.callerName || 'Companion';
+  const callId = route.params?.callId;
+  const bookingId = route.params?.bookingId;
+  const conversationId = route.params?.conversationId;
+  const handledRef = useRef(false);
 
   // Pulse animation for the caller avatar
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -29,11 +34,31 @@ export const IncomingCallScreen = () => {
     ).start();
   }, [pulseAnim]);
 
-  const handleAccept = () => {
-    navigation.replace('VoiceCallScreen', { companionName: callerName });
+  useEffect(() => {
+    const unsub = customerCallManager.subscribe((callState) => {
+      if (callState.status === 'ended' && !handledRef.current) {
+        handledRef.current = true;
+        smartGoBack();
+      }
+    });
+    return unsub;
+  }, [smartGoBack]);
+
+  const handleAccept = async () => {
+    handledRef.current = true;
+    await customerCallManager.acceptIncomingCall();
+    navigation.replace('VoiceCallScreen', {
+      companionName: callerName,
+      bookingId,
+      conversationId,
+      callId,
+      isIncoming: true,
+    });
   };
 
   const handleDecline = () => {
+    handledRef.current = true;
+    void customerCallManager.declineIncomingCall();
     smartGoBack();
   };
 

@@ -58,10 +58,10 @@ export function resolveNotificationDestination(
     };
   }
 
-  if (bookingId) {
+  if (bookingId || sessionId) {
     return {
       kind: 'booking',
-      bookingId,
+      bookingId: (bookingId || sessionId)!,
       status: typeof params.status === 'string' ? params.status : undefined,
     };
   }

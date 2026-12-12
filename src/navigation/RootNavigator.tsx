@@ -14,8 +14,12 @@ import { KYCStack } from './KYCStack';
 import { LiveSessionStack } from './LiveSessionStack';
 import { SafetySupportStack } from './SafetySupportStack';
 import { PaymentScreen } from '../screens/booking/PaymentScreen';
+import { IncomingCallScreen } from '../screens/chat/IncomingCallScreen';
+import { VoiceCallScreen } from '../screens/chat/VoiceCallScreen';
 
 import { useAuthStore } from '../store/slices/authStore';
+import { chatSocketService } from '../services/socket/chatSocket.service';
+import { customerCallManager } from '../services/call/customerCallManager';
 
 const Stack = createStackNavigator();
 
@@ -33,6 +37,17 @@ export const RootNavigator = () => {
     rehydrate();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    if (isAuthenticated) {
+      void chatSocketService.connectGlobal((signal) => {
+        void customerCallManager.handleInboundSignal(signal);
+      });
+    } else {
+      chatSocketService.disconnectAll();
+    }
+  }, [isHydrated, isAuthenticated]);
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -57,6 +72,8 @@ export const RootNavigator = () => {
       <Stack.Screen name="LiveSessionStack" component={LiveSessionStack} options={{ presentation: 'modal' }} />
       <Stack.Screen name="SafetySupportStack" component={SafetySupportStack} options={{ presentation: 'modal' }} />
       <Stack.Screen name="PaymentScreen" component={PaymentScreen} options={{ presentation: 'modal' }} />
+      <Stack.Screen name="IncomingCallScreen" component={IncomingCallScreen} options={{ presentation: 'modal', gestureEnabled: false }} />
+      <Stack.Screen name="VoiceCallScreen" component={VoiceCallScreen} options={{ presentation: 'modal', gestureEnabled: false }} />
     </Stack.Navigator>
   );
 };

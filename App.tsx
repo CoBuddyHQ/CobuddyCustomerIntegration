@@ -17,6 +17,7 @@ import { useHardwareBackLock } from './src/hooks/useSmartNavigation';
 import { initAppStateSync, queryClient } from './src/services/serverState';
 import { syncRemoteConfigAndMasterData } from './src/services/api/discovery.api';
 import { FlowTracker } from './src/services/flowTracker';
+import { customerCallManager } from './src/services/call/customerCallManager';
 
 export const customerNavRef = createNavigationContainerRef<any>();
 
@@ -38,6 +39,10 @@ function App() {
 
   React.useEffect(() => {
     console.log('[CustomerApp] App mounted');
+    customerCallManager.registerNavigationHandler((screen, params) => {
+      if (!customerNavRef.isReady()) return;
+      (customerNavRef.navigate as any)(screen, params);
+    });
     queryClient.initPersistence().catch(() => {});
     syncRemoteConfigAndMasterData(true).catch(() => {});
     const cleanup = initAppStateSync(async () => {

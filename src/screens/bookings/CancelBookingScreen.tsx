@@ -98,8 +98,11 @@ export const CancelBookingScreen = () => {
 
   const handleBack = () => smartGoBack();
   
+  const terminalStatuses = new Set(['completed', 'cancelled', 'declined', 'expired', 'refunded', 'disputed']);
+  const isAlreadyTerminal = Boolean(booking?.status && terminalStatuses.has(String(booking.status).toLowerCase()));
+
   const handleConfirmCancel = async () => {
-    if (!bookingId) return;
+    if (!bookingId || isAlreadyTerminal) return;
     setIsCancelling(true);
     try {
       await bookingApi.cancelBooking(bookingId, {
@@ -175,6 +178,10 @@ export const CancelBookingScreen = () => {
           <Text accessibilityRole="alert" style={styles.warningDesc}>
             Booking details are unavailable. Refresh before cancelling.
           </Text>
+        ) : isAlreadyTerminal ? (
+          <Text accessibilityRole="alert" style={styles.warningDesc}>
+            This booking is already {String(booking.status).replace('_', ' ')} and can no longer be cancelled.
+          </Text>
         ) : null}
 
         {/* Warning Card */}
@@ -232,14 +239,14 @@ export const CancelBookingScreen = () => {
       <View style={styles.bottomBar}>
         <View style={styles.bottomBarHandle} />
         <TouchableOpacity 
-          style={[styles.cancelBtn, (!booking || !selectedReason || isCancelling) && styles.cancelBtnDisabled]}
+          style={[styles.cancelBtn, (!booking || !selectedReason || isCancelling || isAlreadyTerminal) && styles.cancelBtnDisabled]}
           onPress={handleConfirmCancel}
-          disabled={!booking || !selectedReason || isCancelling || providerRefundUnavailable}
+          disabled={!booking || !selectedReason || isCancelling || providerRefundUnavailable || isAlreadyTerminal}
           activeOpacity={0.8}
           accessibilityRole="button"
           accessibilityLabel={t('a11yConfirmCancellation', 'Confirm Cancellation')}
         >
-          <Text style={styles.cancelBtnText}>{isCancelling ? 'Cancelling...' : providerRefundUnavailable ? 'Cancellation unavailable' : t('btn.confirmCancellation', 'Confirm Cancellation')}</Text>
+          <Text style={styles.cancelBtnText}>{isAlreadyTerminal ? 'Already Finalised' : isCancelling ? 'Cancelling...' : providerRefundUnavailable ? 'Cancellation unavailable' : t('btn.confirmCancellation', 'Confirm Cancellation')}</Text>
         </TouchableOpacity>
         <TouchableOpacity 
           style={styles.keepBtn} 

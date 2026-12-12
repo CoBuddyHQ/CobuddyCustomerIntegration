@@ -19,6 +19,7 @@ export interface Conversation {
 
 export interface ChatMessage {
   id: string;
+  clientMessageId?: string;
   conversationId: string;
   senderId: string;
   senderType: 'customer' | 'companion' | 'concierge' | 'staff';
@@ -85,10 +86,11 @@ export const sendMessage = async (
   text: string,
   attachmentUrl?: string,
   attachmentType?: string,
+  clientMessageId?: string,
 ): Promise<ChatMessage> => {
   const res = await apiClient.post<ChatMessage>(
     `/chat/conversations/${conversationId}/messages`,
-    { text, attachmentUrl, attachmentType },
+    { text, attachmentUrl, attachmentType, clientMessageId },
   );
   return res.data;
 };
@@ -96,5 +98,17 @@ export const sendMessage = async (
 // ─── Mark conversation as read ────────────────────────────────────────────────
 export const markConversationAsRead = async (conversationId: string): Promise<{ message: string }> => {
   const res = await apiClient.patch<{ message: string }>(`/chat/conversations/${conversationId}/read`);
+  return res.data;
+};
+
+// ─── Relay real-time call signal ─────────────────────────────────────────────
+export const sendCallSignal = async (
+  targetId: string,
+  dto: { callId: string; event: string; bookingId?: string; data?: any },
+): Promise<{ relayed?: boolean; callId?: string; event?: string }> => {
+  const res = await apiClient.post<{ relayed?: boolean; callId?: string; event?: string }>(
+    `/chat/conversations/${targetId}/call/signal`,
+    dto,
+  );
   return res.data;
 };

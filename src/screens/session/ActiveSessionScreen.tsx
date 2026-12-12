@@ -54,7 +54,11 @@ export const ActiveSessionScreen = () => {
   };
 
   const handleCall = () => {
-    navigation.navigate('VoiceCallScreen', { companionName: companionName });
+    navigation.navigate('VoiceCallScreen', {
+      companionName,
+      companionId,
+      bookingId: route.params?.bookingId || sessionData?.bookingId,
+    });
   };
 
   // Timer State (in seconds)

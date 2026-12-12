@@ -40,8 +40,8 @@ export const ArrivalCheckInScreen = () => {
       }
       if (sessionResult.status === 'fulfilled') {
         const session = sessionResult.value;
-        if (isSessionForBooking(session, bookingId) && session.passCode) {
-          setPassCode(session.passCode);
+        if (isSessionForBooking(session, bookingId)) {
+          setPassCode(session.passCode || '');
           setCustomerSessionId(session.id);
           setSessionStatus(session.status);
           setHasArrived(['checked_in', 'active', 'extending'].includes(session.status));

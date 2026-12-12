@@ -49,8 +49,8 @@ export type RootStackParamList = {
   ChatListScreen: undefined;
   CompanionChatScreen: { companionName?: string; bookingId?: string; companionId?: string; conversationId?: string; isOnline?: boolean; } | undefined;
   ConciergeChatScreen: undefined;
-  IncomingCallScreen: { callerName?: string } | undefined;
-  VoiceCallScreen: { companionName?: string } | undefined;
+  IncomingCallScreen: { callId?: string; callerName?: string; bookingId?: string; conversationId?: string } | undefined;
+  VoiceCallScreen: { companionName?: string; companionId?: string; bookingId?: string; conversationId?: string; callId?: string; isIncoming?: boolean } | undefined;
   HomeScreen: undefined;
   CompanionProfileScreen: { companionId?: string } | undefined;
   DiscoverScreen: { category?: string } | undefined;

@@ -104,8 +104,17 @@ export const ConciergeChatScreen = () => {
             if (!isMounted || !incoming) return;
             const formatted = mapMessage(incoming);
             setMessages((prev) => {
-              if (prev.some((msg) => msg.id === formatted.id)) return prev;
-              return [...prev.filter((m) => !m.id.startsWith('temp-') || m.text !== formatted.text), formatted];
+              const idx = prev.findIndex(
+                (msg) =>
+                  msg.id === formatted.id ||
+                  ((incoming as any).clientMessageId && msg.id === (incoming as any).clientMessageId),
+              );
+              if (idx >= 0) {
+                const next = [...prev];
+                next[idx] = formatted;
+                return next;
+              }
+              return [...prev, formatted];
             });
             setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
           });
@@ -131,8 +140,8 @@ export const ConciergeChatScreen = () => {
     };
   }, [loadMessages, mapMessage]);
 
-  const handleSend = async (text: string) => {
-    if (!text.trim()) return;
+  const handleSend = async (text: string, attachmentUrl?: string, attachmentType?: string) => {
+    if (!text.trim() && !attachmentUrl) return;
 
     let activeConvId = conversationId;
     if (!activeConvId) {
@@ -147,10 +156,11 @@ export const ConciergeChatScreen = () => {
       }
     }
 
-    const tempId = 'temp-' + Date.now();
+    const clientMessageId = 'temp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+    const cleanText = text.trim() || '[Attachment]';
     const optimisticMsg: DisplayMessage = {
-      id: tempId,
-      text: text.trim(),
+      id: clientMessageId,
+      text: cleanText,
       sender: 'user',
       senderName: 'You',
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -161,11 +171,15 @@ export const ConciergeChatScreen = () => {
 
     if (activeConvId) {
       try {
-        const saved = await chatApi.sendMessage(activeConvId, text.trim());
+        const saved = await chatApi.sendMessage(activeConvId, cleanText, attachmentUrl, attachmentType, clientMessageId);
         if (saved?.id) {
-          setMessages((prev) =>
-            prev.map((m) => (m.id === tempId ? mapMessage(saved) : m))
-          );
+          const formatted = mapMessage(saved);
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === formatted.id && m.id !== clientMessageId)) {
+              return prev.filter((m) => m.id !== clientMessageId);
+            }
+            return prev.map((m) => (m.id === clientMessageId ? formatted : m));
+          });
         }
       } catch (err) {
         console.warn('Failed to send concierge message:', err);

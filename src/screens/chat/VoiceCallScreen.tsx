@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,7 @@ import { useRoute, RouteProp } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
+import { customerCallManager, type CustomerActiveCallState } from '../../services/call/customerCallManager';
 import { RootStackParamList } from '../../types/navigation';
 
 export const VoiceCallScreen = () => { 
@@ -13,17 +14,46 @@ export const VoiceCallScreen = () => {
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'VoiceCallScreen'>>();
   const companionName = route.params?.companionName || 'Companion';
+  const companionId = route.params?.companionId;
+  const bookingId = route.params?.bookingId;
+  const conversationId = route.params?.conversationId;
+  const isIncoming = Boolean(route.params?.isIncoming);
 
+  const [callState, setCallState] = useState<CustomerActiveCallState>(() => customerCallManager.getState());
   const [callDuration, setCallDuration] = useState(0);
-  const [isMuted, setIsMuted] = useState(false);
-  const [isSpeaker, setIsSpeaker] = useState(false);
+  const closedRef = useRef(false);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCallDuration(prev => prev + 1);
-    }, 1000);
-    return () => clearInterval(timer);
+    const unsub = customerCallManager.subscribe((next) => {
+      setCallState(next);
+      if (next.status === 'ended' && !closedRef.current) {
+        closedRef.current = true;
+        setTimeout(() => smartGoBack(), 650);
+      }
+    });
+    if (!isIncoming) {
+      void customerCallManager.startOutgoingCall({
+        companionName,
+        companionId,
+        bookingId,
+        conversationId,
+      });
+    }
+    return unsub;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (callState.status !== 'connected' || !callState.startedAtMs) {
+      return;
+    }
+    const tick = () => {
+      setCallDuration(Math.max(0, Math.floor((Date.now() - (callState.startedAtMs || Date.now())) / 1000)));
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [callState.status, callState.startedAtMs]);
 
   const formatDuration = (seconds: number) => {
     const m = Math.floor(seconds / 60);
@@ -32,8 +62,23 @@ export const VoiceCallScreen = () => {
   };
 
   const handleEndCall = () => {
+    closedRef.current = true;
+    void customerCallManager.endCall('Call ended');
     smartGoBack();
   };
+
+  const isMuted = callState.isMuted;
+  const isSpeaker = callState.isSpeaker;
+  const statusLabel =
+    callState.status === 'connected'
+      ? formatDuration(callDuration)
+      : callState.status === 'ringing_out'
+      ? 'Calling companion...'
+      : callState.status === 'connecting'
+      ? 'Connecting audio...'
+      : callState.status === 'ended'
+      ? callState.endReason || 'Call ended'
+      : 'Connecting...';
 
   return (
     <SafeAreaView style={styles.root}>
@@ -42,10 +87,12 @@ export const VoiceCallScreen = () => {
       <View style={styles.topSection}>
         <View style={styles.secureBadge}>
           <Icon name="shield-lock" size={12} color={theme.colors.success} />
-          <Text style={styles.secureText}>{t('secureText', 'End-to-End Encrypted')}</Text>
+          <Text style={styles.secureText}>
+            {callState.hasAudioStream ? 'WebRTC Secured Voice' : t('secureText', 'End-to-End Encrypted')}
+          </Text>
         </View>
         <Text style={styles.callerName}>{companionName}</Text>
-        <Text style={styles.durationText}>{formatDuration(callDuration)}</Text>
+        <Text style={styles.durationText}>{statusLabel}</Text>
       </View>
 
       <View style={styles.middleSection}>
@@ -59,7 +106,7 @@ export const VoiceCallScreen = () => {
           
           <TouchableOpacity 
             style={[styles.controlBtn, isMuted && styles.controlBtnActive]} 
-            onPress={() => setIsMuted(!isMuted)} accessibilityRole="button" accessibilityLabel={t('a11yMute', 'Mute')}
+            onPress={() => customerCallManager.toggleMute()} accessibilityRole="button" accessibilityLabel={t('a11yMute', 'Mute')}
           >
             <Icon name={isMuted ? "microphone-off" : "microphone"} size={28} color={isMuted ? theme.colors.background : theme.colors.textPrimary} />
             <Text style={[styles.controlLabel, isMuted && { color: theme.colors.background }]}>{t('controlMute', 'Mute')}</Text>
@@ -72,7 +119,7 @@ export const VoiceCallScreen = () => {
 
           <TouchableOpacity 
             style={[styles.controlBtn, isSpeaker && styles.controlBtnActive]} 
-            onPress={() => setIsSpeaker(!isSpeaker)} accessibilityRole="button" accessibilityLabel={t('a11ySpeaker', 'Speaker')}
+            onPress={() => customerCallManager.toggleSpeaker()} accessibilityRole="button" accessibilityLabel={t('a11ySpeaker', 'Speaker')}
           >
             <Icon name={isSpeaker ? "volume-high" : "volume-medium"} size={28} color={isSpeaker ? theme.colors.background : theme.colors.textPrimary} />
             <Text style={[styles.controlLabel, isSpeaker && { color: theme.colors.background }]}>{t('controlSpeaker', 'Speaker')}</Text>

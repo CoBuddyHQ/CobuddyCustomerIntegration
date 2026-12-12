@@ -34,15 +34,66 @@ export const CompanionChatScreen = () => {
   const initialIsOnline = route.params?.isOnline || false;
   
   const [conversationId, setConversationId] = useState<string>(paramConversationId);
+  const activeConvIdRef = useRef<string>(paramConversationId);
   const [isOnline, setIsOnline] = useState<boolean>(initialIsOnline);
   const [isOptionsMenuVisible, setOptionsMenuVisible] = useState(false);
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
 
   const [messages, setMessages] = useState<any[]>([]);
 
+  const mapRemoteMsg = React.useCallback((m: any) => {
+    let rawUrl = m.attachmentUrl ? String(m.attachmentUrl).trim() : '';
+    let text = m.text || '';
+    if (!rawUrl && typeof text === 'string') {
+      const legacyMatch = text.match(/^\[Photo Attachment\]\s*(https?:\/\/\S+|\/\S+)$/i);
+      if (legacyMatch) {
+        rawUrl = legacyMatch[1];
+        text = '';
+      }
+    }
+    return {
+      id: m.id || m.clientMessageId || String(Date.now()),
+      clientMessageId: m.clientMessageId,
+      type: 'text',
+      text,
+      attachmentUrl: rawUrl || undefined,
+      attachmentType: m.attachmentType,
+      sender: m.senderType === 'companion' ? 'them' : m.senderType === 'staff' ? 'staff' : 'me',
+      pending: Boolean(m.pending),
+      time: m.time || (m.createdAt
+        ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : 'Now'),
+    };
+  }, []);
+
+  const mergeMessages = React.useCallback((prev: any[], incoming: any[]) => {
+    const next = [...prev];
+    for (const rawItem of incoming) {
+      const item = rawItem.type === 'system' ? rawItem : rawItem;
+      const idx = next.findIndex(
+        (m) =>
+          (item.id && m.id === item.id) ||
+          (item.clientMessageId && (m.clientMessageId === item.clientMessageId || m.id === item.clientMessageId)),
+      );
+      if (idx >= 0) {
+        next[idx] = {
+          ...next[idx],
+          ...item,
+          attachmentUrl: item.attachmentUrl || next[idx].attachmentUrl,
+          pending: false,
+        };
+      } else {
+        next.push(item);
+      }
+    }
+    return next;
+  }, []);
+
   // Sync state if route params change on navigation
   React.useEffect(() => {
-    if (paramConversationId && paramConversationId !== conversationId) {
+    if (paramConversationId && paramConversationId !== activeConvIdRef.current) {
+      activeConvIdRef.current = paramConversationId;
       setConversationId(paramConversationId);
     }
     if (rawName && rawName !== 'Unavailable') {
@@ -56,7 +107,7 @@ export const CompanionChatScreen = () => {
     let pollInterval: any = null;
 
     async function initChat() {
-      let activeConvId = paramConversationId || conversationId;
+      let activeConvId = paramConversationId || activeConvIdRef.current;
       let activeCompId = companionId;
       let activeBookId = bookingId;
 
@@ -79,6 +130,7 @@ export const CompanionChatScreen = () => {
           const conv = await chatApi.getOrCreateCompanionConversation(activeCompId, activeBookId);
           if (conv?.id) {
             activeConvId = conv.id;
+            activeConvIdRef.current = conv.id;
             if (isMounted) {
               setConversationId(conv.id);
               const cName = (conv as any).displayName || conv.companionName;
@@ -94,22 +146,21 @@ export const CompanionChatScreen = () => {
       }
 
       if (activeConvId) {
+        activeConvIdRef.current = activeConvId;
         try {
           const apiMsgs = await chatApi.getMessages(activeConvId);
           if (isMounted && apiMsgs?.data) {
-            setMessages(
-              apiMsgs.data.map(m => ({
-                id: m.id,
-                type: 'text',
-                text: m.text || '',
-                attachmentUrl: m.attachmentUrl,
-                attachmentType: (m as any).attachmentType,
-                sender: m.senderType === 'companion' ? 'them' : m.senderType === 'staff' ? 'staff' : 'me',
-                time: m.createdAt
-                  ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                  : 'Now',
-              })),
-            );
+            const mapped = apiMsgs.data.map(mapRemoteMsg);
+            setMessages(prev => {
+              const pending = prev.filter(
+                (p) =>
+                  p.pending &&
+                  !mapped.some(
+                    (s) => s.id === p.id || (p.clientMessageId && s.clientMessageId === p.clientMessageId),
+                  ),
+              );
+              return mergeMessages([], [...mapped, ...pending]);
+            });
             setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 200);
           }
         } catch (e) {
@@ -119,23 +170,8 @@ export const CompanionChatScreen = () => {
         // Connect real-time socket
         chatSocketService.connect(activeConvId, (incoming) => {
           if (isMounted && incoming) {
-            setMessages(prev => {
-              if (prev.some(m => m.id === incoming.id)) return prev;
-              return [
-                ...prev,
-                {
-                  id: incoming.id || String(Date.now()),
-                  type: 'text',
-                  text: incoming.text || '',
-                  attachmentUrl: incoming.attachmentUrl,
-                  attachmentType: (incoming as any).attachmentType,
-                  sender: incoming.senderType === 'companion' ? 'them' : incoming.senderType === 'staff' ? 'staff' : 'me',
-                  time: incoming.createdAt
-                    ? new Date(incoming.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                    : 'Now',
-                },
-              ];
-            });
+            const mapped = mapRemoteMsg(incoming);
+            setMessages(prev => mergeMessages(prev, [mapped]));
             setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
           }
         });
@@ -146,19 +182,17 @@ export const CompanionChatScreen = () => {
           try {
             const apiMsgs = await chatApi.getMessages(activeConvId);
             if (isMounted && apiMsgs?.data) {
-              setMessages(
-                apiMsgs.data.map(m => ({
-                  id: m.id,
-                  type: 'text',
-                  text: m.text || '',
-                  attachmentUrl: m.attachmentUrl,
-                  attachmentType: (m as any).attachmentType,
-                  sender: m.senderType === 'companion' ? 'them' : m.senderType === 'staff' ? 'staff' : 'me',
-                  time: m.createdAt
-                    ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                    : 'Now',
-                })),
-              );
+              const mapped = apiMsgs.data.map(mapRemoteMsg);
+              setMessages(prev => {
+                const pending = prev.filter(
+                  (p) =>
+                    p.pending &&
+                    !mapped.some(
+                      (s) => s.id === p.id || (p.clientMessageId && s.clientMessageId === p.clientMessageId),
+                    ),
+                );
+                return mergeMessages([], [...mapped, ...pending]);
+              });
             }
           } catch {}
         }, 3000);
@@ -172,12 +206,12 @@ export const CompanionChatScreen = () => {
       if (pollInterval) clearInterval(pollInterval);
       chatSocketService.disconnect();
     };
-  }, [conversationId, companionId, bookingId, paramConversationId]);
+  }, [companionId, bookingId, paramConversationId, mapRemoteMsg, mergeMessages]);
 
   const handleSend = async (text: string, attachmentUrl?: string, attachmentType?: string) => {
     if (!text.trim() && !attachmentUrl) return;
 
-    let activeConvId = conversationId;
+    let activeConvId = activeConvIdRef.current || conversationId;
     if (!activeConvId) {
       try {
         let activeCompId = companionId;
@@ -191,6 +225,7 @@ export const CompanionChatScreen = () => {
         }
         const conv = await chatApi.getOrCreateCompanionConversation(activeCompId, activeBookId);
         activeConvId = conv.id;
+        activeConvIdRef.current = conv.id;
         setConversationId(conv.id);
         const cName = (conv as any).displayName || conv.companionName;
         if (cName) setCompanionName(cName);
@@ -200,35 +235,55 @@ export const CompanionChatScreen = () => {
       }
     }
 
-    const tempId = 'temp_' + Date.now();
-    const cleanText = text.trim() || '[Attachment]';
+    const clientMessageId = `cust_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const cleanText = text.trim() || (attachmentUrl ? '[Attachment]' : '');
     const newMsg = {
-      id: tempId,
+      id: clientMessageId,
+      clientMessageId,
       type: 'text',
       text: cleanText,
       attachmentUrl,
       attachmentType,
       sender: 'me',
+      pending: true,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
-    setMessages(prev => [...prev, newMsg]);
+    setMessages(prev => mergeMessages(prev, [newMsg]));
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
 
     try {
-      const saved = await chatApi.sendMessage(activeConvId, cleanText, attachmentUrl, attachmentType);
+      const saved = await chatApi.sendMessage(
+        activeConvId,
+        cleanText,
+        attachmentUrl,
+        attachmentType,
+        clientMessageId,
+      );
       if (saved?.id) {
-        setMessages(prev => prev.map(m => (m.id === tempId ? { ...m, id: saved.id, attachmentUrl: saved.attachmentUrl || attachmentUrl } : m)));
+        const mappedSaved = mapRemoteMsg({
+          ...saved,
+          clientMessageId: (saved as any).clientMessageId || clientMessageId,
+          attachmentUrl: saved.attachmentUrl || attachmentUrl,
+          attachmentType: saved.attachmentType || attachmentType,
+          pending: false,
+        });
+        setMessages(prev => mergeMessages(prev, [mappedSaved]));
       }
     } catch (e: any) {
       console.warn('Message send failed:', e);
-      setMessages(prev => prev.filter(m => m.id !== tempId));
+      setMessages(prev => prev.filter(m => m.id !== clientMessageId && m.clientMessageId !== clientMessageId));
       Alert.alert('Message not sent', extractErrorMessage(e));
     }
   };
 
   const handleCall = () => {
-    navigation.navigate('VoiceCallScreen', { companionName: companionName });
+    navigation.navigate('VoiceCallScreen', {
+      companionName,
+      companionId,
+      bookingId,
+      conversationId: activeConvIdRef.current || conversationId,
+    });
   };
 
   return (
@@ -328,9 +383,13 @@ export const CompanionChatScreen = () => {
             <View key={`${msg.id || 'msg'}-${index}`} style={[styles.messageRow, isMe ? styles.messageRowMe : styles.messageRowThem]}>
               <View style={[styles.bubble, isMe ? styles.bubbleMe : styles.bubbleThem]}>
                 {resolvedAttachment && msg.attachmentType !== 'video' ? (
-                  <Image source={{ uri: resolvedAttachment }} style={styles.attachmentImage} resizeMode="cover" />
+                  <TouchableOpacity activeOpacity={0.9} onPress={() => setPreviewImageUrl(resolvedAttachment)}>
+                    <Image source={{ uri: resolvedAttachment }} style={styles.attachmentImage} resizeMode="cover" />
+                  </TouchableOpacity>
                 ) : null}
-                <Text style={[styles.bubbleText, isMe && { color: theme.colors.background }]}>{msg.text}</Text>
+                {msg.text && !(resolvedAttachment && msg.text === '[Attachment]') ? (
+                  <Text style={[styles.bubbleText, isMe && { color: theme.colors.background }]}>{msg.text}</Text>
+                ) : null}
                 <Text style={[styles.msgTime, isMe && { color: 'rgba(0,0,0,0.5)' }]}>{msg.time}</Text>
               </View>
             </View>
@@ -409,6 +468,26 @@ export const CompanionChatScreen = () => {
         </TouchableOpacity>
       </Modal>
 
+      <Modal
+        visible={Boolean(previewImageUrl)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewImageUrl(null)}
+      >
+        <View style={styles.previewOverlay}>
+          <TouchableOpacity
+            style={styles.previewCloseBtn}
+            onPress={() => setPreviewImageUrl(null)}
+            accessibilityRole="button"
+            accessibilityLabel="Close image preview"
+          >
+            <Icon name="close" size={24} color="#fff" />
+          </TouchableOpacity>
+          {previewImageUrl ? (
+            <Image source={{ uri: previewImageUrl }} style={styles.previewImage} resizeMode="contain" />
+          ) : null}
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 };
@@ -496,5 +575,28 @@ const styles = StyleSheet.create({
   optionText: {
     fontSize: 16,
     color: theme.colors.textPrimary,
+  },
+  previewOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.92)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  previewCloseBtn: {
+    position: 'absolute',
+    top: 48,
+    right: 20,
+    zIndex: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewImage: {
+    width: '100%',
+    height: '80%',
   },
 });
