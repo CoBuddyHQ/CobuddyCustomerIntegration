@@ -141,7 +141,7 @@ export const ChatListScreen = () => {
           </View>
         </View>
 
-        <View style={{height: 24}} />
+        <View style={{height: 12}} />
 
         {/* ── Active Conversations List ── */}
         <View style={styles.convoHeader}>
@@ -149,7 +149,7 @@ export const ChatListScreen = () => {
         </View>
 
         {displayChats.length === 0 ? (
-          <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 24, paddingHorizontal: 24 }}>
+          <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingHorizontal: 24 }}>
             <Icon name="chat-outline" size={44} color={Colors.textSecondary} style={{ marginBottom: 10, opacity: 0.65 }} />
             <Text style={{ color: Colors.textPrimary, fontSize: 16, fontWeight: '600', marginBottom: 4 }}>No messages yet</Text>
             <Text style={{ color: Colors.textSecondary, fontSize: 13, textAlign: 'center', lineHeight: 19 }}>

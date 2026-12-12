@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { 
   View, Text, StyleSheet, ScrollView, TouchableOpacity, 
-  StatusBar, Alert, Share 
+  StatusBar, Alert, Share, Image 
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { profileApi, CustomerProfile, walletApi } from '../../services/api';
@@ -27,22 +27,24 @@ export const ProfileScreen = () => {
   const [completionPercentage, setCompletionPercentage] = useState<number | null>(null);
   const [walletBal, setWalletBal] = useState<string | null>(null);
 
-  React.useEffect(() => {
-    let isMounted = true;
-    profileApi.getProfile().then(p => {
-      if (isMounted && p) setProfile(p);
-    }).catch(() => {});
+  useFocusEffect(
+    React.useCallback(() => {
+      let isMounted = true;
+      profileApi.getProfile().then(p => {
+        if (isMounted && p) setProfile(p);
+      }).catch(() => {});
 
-    profileApi.getProfileCompletion().then(c => {
-      if (isMounted && typeof c?.percentage === 'number') setCompletionPercentage(c.percentage);
-    }).catch(() => {});
+      profileApi.getProfileCompletion().then(c => {
+        if (isMounted && typeof c?.percentage === 'number') setCompletionPercentage(c.percentage);
+      }).catch(() => {});
 
-    walletApi.getWalletBalance().then(wb => {
-      if (isMounted && wb?.balance !== undefined) setWalletBal(`₹${wb.balance.toLocaleString()}`);
-    }).catch(() => {});
+      walletApi.getWalletBalance().then(wb => {
+        if (isMounted && wb?.balance !== undefined) setWalletBal(`₹${wb.balance.toLocaleString()}`);
+      }).catch(() => {});
 
-    return () => { isMounted = false; };
-  }, []);
+      return () => { isMounted = false; };
+    }, [])
+  );
 
   const user = {
     name: profile?.name || authUser?.name || t('member', 'Member'),
@@ -131,9 +133,19 @@ export const ProfileScreen = () => {
         <View style={styles.heroShadow}>
           <View style={styles.heroCard}>
             
-            {/* Dark Portrait Background */}
+            {/* Portrait Background */}
             <View style={styles.heroImgBg}>
-              <Icon name="account" size={80} color="rgba(255,255,255,0.05)" />
+              {(profile?.avatar || (profile as any)?.photoUrl) ? (
+                <Image
+                  source={{ uri: profile?.avatar || (profile as any)?.photoUrl }}
+                  style={{ width: '100%', height: '100%' }}
+                  resizeMode="cover"
+                />
+              ) : (
+                <View style={styles.heroAvatarPlaceholder}>
+                  <Icon name="account" size={44} color={theme.colors.primary} />
+                </View>
+              )}
             </View>
             
             <View style={styles.heroGradient} />
@@ -469,8 +481,9 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
   },
-  heroImgBg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0B0D1A' },
-  heroGradient: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(11,13,26,0.6)' },
+  heroImgBg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 28, backgroundColor: '#121528' },
+  heroAvatarPlaceholder: { width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(212,175,55,0.14)', borderWidth: 1.5, borderColor: 'rgba(212,175,55,0.45)', alignItems: 'center', justifyContent: 'center' },
+  heroGradient: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(11,13,26,0.38)' },
   heroActions: { position: 'absolute', top: 16, right: 16, flexDirection: 'row', gap: 10, zIndex: 2 },
   heroBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.8)', alignItems: 'center', justifyContent: 'center' },
   heroBottom: { position: 'absolute', bottom: 20, left: 20, right: 20, gap: 8, zIndex: 2 },

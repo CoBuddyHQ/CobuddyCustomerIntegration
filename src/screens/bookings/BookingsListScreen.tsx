@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
   tabText: { fontSize: 13, color: theme.colors.textSecondary, fontWeight: '600' },
   tabTextActive: { color: theme.colors.primary, fontWeight: 'bold' },
 
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 80, gap: 20 },
+  scrollContent: { paddingHorizontal: 20, paddingBottom: 40, gap: 20 },
   
   card: { 
     backgroundColor: theme.colors.surface, 
