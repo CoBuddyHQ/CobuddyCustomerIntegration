@@ -3,10 +3,12 @@ name: CoBuddy Customer Android Beta Release
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-beta-${{ github.ref }}
@@ -27,7 +29,9 @@ jobs:
 
   beta:
     needs: validate
-    if: github.event_name == 'workflow_dispatch' || vars.COBUDDY_AUTO_BETA == 'true'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.COBUDDY_AUTO_BETA == 'true')
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
