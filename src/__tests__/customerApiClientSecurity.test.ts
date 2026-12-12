@@ -72,4 +72,17 @@ describe('customerApiClient security behavior', () => {
     await expect(firstRequest).rejects.toBe(firstError);
     await expect(queuedRequest).rejects.toBe(refreshFailure);
   });
+
+  it('does not attempt token refresh on 401 responses from auth credential endpoints', async () => {
+    await TokenStorage.setTokens('access-token-for-test', 'refresh-token-for-test');
+    const refreshSpy = jest.spyOn(axios, 'post').mockResolvedValue({ data: {} } as any);
+    const rejectionHandler = (customerApiClient.interceptors.response as any).handlers[0].rejected;
+    const otpError = {
+      response: { status: 401, data: { message: 'Invalid OTP' } },
+      config: { url: '/auth/verify-otp', headers: {} },
+    };
+
+    await expect(rejectionHandler(otpError)).rejects.toBe(otpError);
+    expect(refreshSpy).not.toHaveBeenCalled();
+  });
 });

@@ -196,6 +196,11 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
         return { isNewCustomer: payload.isNewCustomer };
       } catch (e: any) {
+        const status = e?.response?.status;
+        if (!e?.response || (typeof status === 'number' && status >= 500)) {
+          set({ error: extractErrorMessage(e) });
+          throw e;
+        }
         const data = e?.response?.data;
         let msg = 'Invalid OTP. Please try again.';
         if (data?.message) {

@@ -111,6 +111,16 @@ customerApiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+const isAuthCredentialEndpoint = (url?: string): boolean => {
+  if (!url) return false;
+  return (
+    url.includes('/auth/send-otp') ||
+    url.includes('/auth/verify-otp') ||
+    url.includes('/auth/resend-otp') ||
+    url.includes('/auth/refresh')
+  );
+};
+
 let _isRefreshing = false;
 type RefreshWaiter = {
   resolve: (token: string) => void;
@@ -146,7 +156,7 @@ customerApiClient.interceptors.response.use(
   async (error: AxiosError) => {
     const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthCredentialEndpoint(originalRequest.url)) {
       if (_isRefreshing) {
         return new Promise((resolve, reject) => {
           _refreshQueue.push({

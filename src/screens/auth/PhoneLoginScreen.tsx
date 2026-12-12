@@ -53,8 +53,15 @@ export const PhoneLoginScreen = () => {
   const isValid = validatePhone(fullPhone);
 
   const handleChangePhone = (text: string) => {
-    const digits = text.replace(/\D/g, '');
-    setPhone(digits);
+    let digits = text.replace(/\D/g, '');
+    const ccDigits = countryCode.code.replace(/\D/g, '');
+    if (digits.length > countryCode.maxLength && ccDigits && digits.startsWith(ccDigits)) {
+      digits = digits.slice(ccDigits.length);
+    }
+    if (digits.length > countryCode.maxLength && digits.startsWith('0')) {
+      digits = digits.slice(1);
+    }
+    setPhone(digits.slice(0, countryCode.maxLength));
     if (localError) { setLocalError(''); }
     if (error) { clearError(); }
   };
@@ -130,7 +137,7 @@ export const PhoneLoginScreen = () => {
               placeholder={t('phone.placeholder')}
               placeholderTextColor={theme.colors.textSecondary}
               keyboardType="phone-pad"
-              maxLength={countryCode.maxLength}
+              maxLength={16}
               returnKeyType="done"
               onSubmitEditing={handleSendOTP}
               autoFocus={true}
