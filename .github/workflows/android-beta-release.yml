@@ -34,7 +34,7 @@ jobs:
 
   beta:
     needs: validate
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.COBUDDY_AUTO_BETA == 'true')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (vars.COBUDDY_AUTO_BETA == 'true' || contains(github.event.head_commit.message, '[build apk]')))
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -48,7 +48,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
       - name: Verify signing secrets and restore keystore
