@@ -4,14 +4,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
+import { adminValues, useAdminValues } from '../../config/adminValues';
+import { APP_VERSION } from '../../utils/appVersion';
 
 export const ForceUpdateScreen = () => {
   const { t } = useTranslation('system.forceUpdate');
+  useAdminValues();
+
+  const minVersion = adminValues.appConfig.minVersionAndroid || APP_VERSION;
+  const storeUrl =
+    adminValues.appConfig.storeUrlAndroid ||
+    'https://play.google.com/store/apps/details?id=com.cobuddycustomer';
 
   const handleUpdate = () => {
-    // Platform specific store URL
-    const url = 'https://play.google.com/store/apps/details?id=com.cobuddy.customer';
-    Linking.openURL(url);
+    Linking.openURL(storeUrl).catch(() => {});
   };
 
   return (
@@ -24,6 +30,9 @@ export const ForceUpdateScreen = () => {
         </View>
         
         <Text style={styles.title}>{t('title', 'Update Required')}</Text>
+        <Text style={{ color: theme.colors.textSecondary, fontSize: 13, marginBottom: 8, textAlign: 'center' }}>
+          {`Current v${APP_VERSION} · Minimum required v${minVersion}`}
+        </Text>
         <Text style={styles.message}>{t('aCrucialUpdateIsAvailable', 'A crucial update is available for CoBuddy. Please update the app to the latest version to continue using our services and enjoy new features.')}</Text>
       </View>
 

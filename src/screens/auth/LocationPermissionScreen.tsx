@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,8 @@ import {
   ScrollView,
   PermissionsAndroid,
   Platform,
+  Linking,
+  AppState,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -26,9 +28,27 @@ export const LocationPermissionScreen = () => {
   const { t } = useTranslation(['onboarding']);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const awaitingSettingsReturn = useRef(false);
+
   React.useEffect(() => {
     FlowTracker.saveActiveScreen('LocationPermissionScreen');
-  }, []);
+    const sub = AppState?.addEventListener?.('change', async (state) => {
+      if (state === 'active' && awaitingSettingsReturn.current && Platform.OS === 'android') {
+        awaitingSettingsReturn.current = false;
+        const fine = PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION;
+        const coarse = PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION;
+        const [hasFine, hasCoarse] = await Promise.all([
+          PermissionsAndroid.check(fine).catch(() => false),
+          PermissionsAndroid.check(coarse).catch(() => false),
+        ]);
+        if (hasFine || hasCoarse) {
+          await profileApi.updateLocation({ permissionGranted: true }).catch(() => {});
+          navigation.navigate('NotificationPermissionScreen');
+        }
+      }
+    });
+    return () => sub?.remove?.();
+  }, [navigation]);
 
   const handleAllowLocation = async () => {
     if (isSubmitting) return;
@@ -37,14 +57,48 @@ export const LocationPermissionScreen = () => {
       if (Platform.OS === 'android') {
         const fine = PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION;
         const coarse = PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION;
+        const [alreadyFine, alreadyCoarse] = await Promise.all([
+          PermissionsAndroid.check(fine).catch(() => false),
+          PermissionsAndroid.check(coarse).catch(() => false),
+        ]);
+        if (alreadyFine || alreadyCoarse) {
+          await profileApi.updateLocation({ permissionGranted: true }).catch(() => {});
+          navigation.navigate('NotificationPermissionScreen');
+          return;
+        }
         const granted = await PermissionsAndroid.requestMultiple([fine, coarse]);
         const isGranted =
           granted[fine] === PermissionsAndroid.RESULTS.GRANTED ||
           granted[coarse] === PermissionsAndroid.RESULTS.GRANTED;
+        const isBlocked =
+          granted[fine] === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN ||
+          granted[coarse] === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN;
 
         if (isGranted) {
           await profileApi.updateLocation({ permissionGranted: true }).catch(() => {});
           navigation.navigate('NotificationPermissionScreen');
+        } else if (isBlocked) {
+          Alert.alert(
+            t('location.permissionBlockedTitle', 'Location Permission Disabled'),
+            t(
+              'location.permissionBlockedBody',
+              'Location permission is disabled in Android Settings. Enable it in Settings to discover nearby companions, or continue without location.',
+            ),
+            [
+              {
+                text: t('common.openSettings', 'Open Settings'),
+                onPress: () => {
+                  awaitingSettingsReturn.current = true;
+                  Linking.openSettings().catch(() => {});
+                },
+              },
+              {
+                text: t('common.skip', 'Continue Without Location'),
+                onPress: handleSkipLocation,
+                style: 'cancel',
+              },
+            ],
+          );
         } else {
           Alert.alert(
             t('location.permissionDeniedTitle', 'Location Access'),

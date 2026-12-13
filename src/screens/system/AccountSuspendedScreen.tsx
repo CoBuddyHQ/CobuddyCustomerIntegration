@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -7,37 +7,86 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useAccountStatusStore } from '../../store/slices/accountStatusStore';
+import { useAuthStore } from '../../store/slices/authStore';
 
 export const AccountSuspendedScreen = () => {
   const { t } = useTranslation('system.suspended');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const reason = useAccountStatusStore((s) => s.reason);
+  const appealEligible = useAccountStatusStore((s) => s.appealEligible);
+  const latestAppeal = useAccountStatusStore((s) => s.latestAppeal);
+  const policyViolation = useAccountStatusStore((s) => s.policyViolation);
+  const refreshStatus = useAccountStatusStore((s) => s.refreshStatus);
+  const clearAccountStatus = useAccountStatusStore((s) => s.clearAccountStatus);
+  const logout = useAuthStore((s) => s.logout);
+
+  useEffect(() => {
+    void refreshStatus();
+  }, [refreshStatus]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
-      
+
       <View style={styles.content}>
         <View style={styles.iconContainer}>
           <Icon name="shield-alert-outline" size={72} color={theme.colors.error} />
         </View>
-        
+
         <Text style={styles.title}>{t('title', 'Account Suspended')}</Text>
-        <Text style={styles.message}>{t('yourAccountHasBeenSuspended', 'Your account has been suspended due to violations of our Community Guidelines. You cannot accept bookings or messages at this time.')}</Text>
+        <Text style={styles.message}>
+          {reason || t('yourAccountHasBeenSuspended', 'Your account has been suspended due to violations of our Community Guidelines. You cannot accept bookings or messages at this time.')}
+        </Text>
+        {latestAppeal ? (
+          <View style={{ marginTop: 16, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, backgroundColor: 'rgba(212, 175, 55, 0.12)', borderWidth: 1, borderColor: 'rgba(212, 175, 55, 0.35)' }}>
+            <Text style={{ color: theme.colors.primary, fontWeight: '700', textAlign: 'center', fontSize: 13 }}>
+              {`Appeal ${latestAppeal.referenceCode || ''} · Status: ${latestAppeal.status}`}
+            </Text>
+            {latestAppeal.reviewNote ? (
+              <Text style={{ color: theme.colors.textSecondary, textAlign: 'center', fontSize: 12, marginTop: 4 }}>
+                {latestAppeal.reviewNote}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.footer}>
-        <TouchableOpacity 
-          style={styles.primaryButton}
-          onPress={() => navigation.navigate('PolicyViolationNoticeScreen')} accessibilityRole="button" accessibilityLabel={t('a11yViewViolationDetails', 'View Violation Details')}
-        >
-          <Text style={styles.primaryButtonText}>{t('viewDetails', 'View Violation Details')}</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity 
+        {policyViolation ? (
+          <TouchableOpacity
+            style={styles.primaryButton}
+            onPress={() => navigation.navigate('PolicyViolationNoticeScreen')}
+            accessibilityRole="button"
+            accessibilityLabel={t('a11yViewViolationDetails', 'View Violation Details')}
+          >
+            <Text style={styles.primaryButtonText}>{t('viewDetails', 'View Violation Details')}</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {appealEligible ? (
+          <TouchableOpacity
+            style={policyViolation ? styles.secondaryButton : styles.primaryButton}
+            onPress={() => navigation.navigate('AccountReactivationRequestScreen')}
+            accessibilityRole="button"
+            accessibilityLabel={t('a11ySubmitAppeal', 'Submit Appeal')}
+          >
+            <Text style={policyViolation ? styles.secondaryButtonText : styles.primaryButtonText}>
+              {latestAppeal ? 'View Appeal Status' : t('appealBtn', 'Submit Reactivation / Appeal')}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+
+        <TouchableOpacity
           style={styles.secondaryButton}
-          onPress={() => navigation.navigate('SafetySupportStack', { screen: 'SupportCenterScreen' })} accessibilityRole="button" accessibilityLabel={t('a11ySubmitAppeal', 'Submit Appeal')}
+          onPress={async () => {
+            await clearAccountStatus();
+            await logout().catch(() => {});
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Sign Out"
         >
-          <Text style={styles.secondaryButtonText}>{t('appealBtn', 'Submit Appeal')}</Text>
+          <Text style={styles.secondaryButtonText}>Sign Out / Switch Account</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>

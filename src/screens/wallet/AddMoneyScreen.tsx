@@ -1,14 +1,17 @@
 import { useTranslation } from 'react-i18next';
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, TextInput, Platform, KeyboardAvoidingView, Alert } from 'react-native';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { AppState, Linking, View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, TextInput, Platform, KeyboardAvoidingView, Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useAdminValues } from '../../config/adminValues';
 import { paymentApi, walletApi } from '../../services/api';
+import { resolveCheckoutUrl } from '../../services/api/payment.api';
+import { useAuthStore } from '../../store/slices/authStore';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -32,6 +35,53 @@ export const AddMoneyScreen = () => {
   const [currentBalance, setCurrentBalance] = useState<number | null>(null);
   const [isLoadingBalance, setIsLoadingBalance] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [pendingTopupOrderId, setPendingTopupOrderId] = useState<string | null>(null);
+  const userId = useAuthStore((s) => s.user?.id);
+  const pendingTopupKey = userId ? `wallet_topup_pending_${userId}` : null;
+  const topupLockRef = useRef(false);
+
+  const checkPendingTopup = useCallback(async () => {
+    if (!pendingTopupKey) return;
+    try {
+      const raw = await AsyncStorage.getItem(pendingTopupKey);
+      if (!raw) {
+        setPendingTopupOrderId(null);
+        return;
+      }
+      const parsed = JSON.parse(raw) as { orderId?: string; amount?: number };
+      if (!parsed?.orderId) return;
+      setPendingTopupOrderId(parsed.orderId);
+      const ord = await paymentApi.getOrderStatus(parsed.orderId);
+      if (ord?.status === 'paid') {
+        await AsyncStorage.removeItem(pendingTopupKey).catch(() => {});
+        setPendingTopupOrderId(null);
+        const wb = await walletApi.getWalletBalance().catch(() => null);
+        if (wb?.balance !== undefined) setCurrentBalance(wb.balance);
+        Alert.alert('Money Added!', 'Your wallet top-up was verified by the Customer Backend.', [
+          { text: 'Done', onPress: () => smartGoBack() },
+        ]);
+      } else if (ord?.status === 'failed') {
+        await AsyncStorage.removeItem(pendingTopupKey).catch(() => {});
+        setPendingTopupOrderId(null);
+        Alert.alert('Top-up Failed', 'Previous top-up attempt did not complete. You can try again.');
+      }
+    } catch {
+      // Non-fatal check
+    }
+  }, [pendingTopupKey, smartGoBack]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void checkPendingTopup();
+    }, [checkPendingTopup]),
+  );
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void checkPendingTopup();
+    });
+    return () => sub.remove();
+  }, [checkPendingTopup]);
 
   useEffect(() => {
     let isMounted = true;
@@ -63,21 +113,45 @@ export const AddMoneyScreen = () => {
 
   const handleProceed = async () => {
     const val = parseInt(amount, 10);
-    if (!amount || isNaN(val) || val < 100 || isProcessing) return;
+    if (!amount || isNaN(val) || val < 100 || isProcessing || topupLockRef.current) return;
+    topupLockRef.current = true;
     setIsProcessing(true);
     try {
       const order = await paymentApi.createWalletTopupOrder(val, `Wallet top-up via ${selectedMethod.title}`);
-      const res = await paymentApi.verifyWalletTopup({
-        razorpay_order_id: order.orderId,
-        razorpay_payment_id: `pay_sim_${Date.now()}`,
-        razorpay_signature: '0'.repeat(64),
-      });
-      const updatedBal = res?.balance ?? ((currentBalance ?? 0) + val);
-      setCurrentBalance(updatedBal);
+      if (pendingTopupKey) {
+        await AsyncStorage.setItem(
+          pendingTopupKey,
+          JSON.stringify({ orderId: order.orderId, amount: val, updatedAt: Date.now() }),
+        ).catch(() => {});
+      }
+      setPendingTopupOrderId(order.orderId);
+
+      if (typeof __DEV__ !== 'undefined' && __DEV__ && order.orderId.startsWith('order_sim_')) {
+        const res = await paymentApi.verifyWalletTopup({
+          razorpay_order_id: order.orderId,
+          razorpay_payment_id: `pay_sim_${Date.now()}`,
+          razorpay_signature: 'simulated_signature',
+        });
+        if (pendingTopupKey) await AsyncStorage.removeItem(pendingTopupKey).catch(() => {});
+        setPendingTopupOrderId(null);
+        const updatedBal = res?.balance ?? ((currentBalance ?? 0) + val);
+        setCurrentBalance(updatedBal);
+        Alert.alert(
+          'Money Added!',
+          `₹${val.toLocaleString('en-IN')} has been added to your wallet. New balance: ₹${Number(updatedBal).toLocaleString('en-IN')}.`,
+          [{ text: 'Done', onPress: () => smartGoBack() }],
+        );
+        return;
+      }
+
+      const checkoutUrl = resolveCheckoutUrl(order.checkoutPath);
+      if (!checkoutUrl) {
+        throw new Error('Checkout gateway URL is unavailable.');
+      }
+      await Linking.openURL(checkoutUrl);
       Alert.alert(
-        'Money Added!',
-        `₹${val.toLocaleString('en-IN')} has been added to your wallet. New balance: ₹${Number(updatedBal).toLocaleString('en-IN')}.`,
-        [{ text: 'Done', onPress: () => smartGoBack() }],
+        'Checkout Opened',
+        'Complete payment in Razorpay Checkout. Return here afterward and your wallet balance will update automatically once verified.',
       );
     } catch (e: any) {
       Alert.alert(
@@ -85,6 +159,7 @@ export const AddMoneyScreen = () => {
         e?.response?.data?.message || e?.message || 'Unable to process top-up right now.',
       );
     } finally {
+      topupLockRef.current = false;
       setIsProcessing(false);
     }
   };
@@ -171,9 +246,20 @@ export const AddMoneyScreen = () => {
                     <Icon name="shield-check-outline" size={16} color={theme.colors.primary} />
                     <View style={{ flex: 1 }}>
                 <Text style={[styles.trustTitle, { color: theme.colors.primary }]}>{t('trustTitle', 'Instant Wallet Credit')}</Text>
-                <Text style={styles.trustSub}>{t('trustSub', 'Funds are credited immediately to your CoBuddy Wallet balance.')}</Text>
+                <Text style={styles.trustSub}>{t('trustSub', 'Funds are credited only after verified Razorpay server confirmation.')}</Text>
                     </View>
                 </View>
+                {pendingTopupOrderId ? (
+                  <TouchableOpacity
+                    onPress={() => void checkPendingTopup()}
+                    accessibilityRole="button"
+                    style={{ marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: 'rgba(212,175,55,0.1)', borderWidth: 1, borderColor: 'rgba(212,175,55,0.35)' }}
+                  >
+                    <Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: '700' }}>
+                      Pending Top-up ({pendingTopupOrderId}) — Tap to Verify Status
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
             </View>
 
         </ScrollView>

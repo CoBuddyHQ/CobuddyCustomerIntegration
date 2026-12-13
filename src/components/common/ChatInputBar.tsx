@@ -94,7 +94,10 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
     if (isUploading) return;
     try {
       const permissionMode = mode === 'camera' ? 'camera' : 'gallery';
-      const hasPermission = await requestPickerPermission(permissionMode);
+      const hasPermission = await requestPickerPermission(
+        permissionMode,
+        mode === 'media' ? 'mixed' : 'photo',
+      );
       if (!hasPermission) return;
 
       const pickerRes =

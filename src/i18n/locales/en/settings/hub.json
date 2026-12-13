@@ -5,7 +5,6 @@
   "pillar1": "Data Sovereignty",
   "pillar2": "Zero-Share",
   "pillar3": "Account security",
-  "devZone": "DEV ZONE (TEMPORARY)",
   "dangerZone": "DANGER ZONE",
   "logOut": "Log Out",
   "brand": "CoBuddy",
@@ -81,30 +80,6 @@
     "delete": {
       "title": "Delete Account",
       "sub": "Permanently remove all data"
-    },
-    "susp": {
-      "title": "Suspended Screen"
-    },
-    "rev": {
-      "title": "Under Review Screen"
-    },
-    "react": {
-      "title": "Reactivation Request"
-    },
-    "pol": {
-      "title": "Policy Violation"
-    },
-    "deact": {
-      "title": "Deactivated Screen"
-    },
-    "net": {
-      "title": "Network Error"
-    },
-    "force": {
-      "title": "Force Update"
-    },
-    "maint": {
-      "title": "Maintenance Mode"
     }
   },
   "a11yGoBack": "Go back",

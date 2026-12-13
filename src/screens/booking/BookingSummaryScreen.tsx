@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -19,7 +19,7 @@ import { useAuthStore } from '../../store/slices/authStore';
 import { bookingApi, BookingPriceQuote } from '../../services/api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { showApiError } from '../../utils/errorHandler';
+import { extractErrorDetails } from '../../utils/errorHandler';
 import { FlowTracker } from '../../services/flowTracker';
 
 export const BookingSummaryScreen = () => { 
@@ -51,10 +51,13 @@ export const BookingSummaryScreen = () => {
 
   const { kycStatus, user } = useAuthStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
   const [submitError, setSubmitError] = useState('');
+  const [conflictType, setConflictType] = useState<'none' | 'price_changed' | 'slot_unavailable'>('none');
   const [priceQuote, setPriceQuote] = useState<BookingPriceQuote | null>(null);
   const [isLoadingQuote, setIsLoadingQuote] = useState(true);
   const [quoteFailed, setQuoteFailed] = useState(false);
+  const [quoteErrorMessage, setQuoteErrorMessage] = useState('');
   const [quoteRefresh, setQuoteRefresh] = useState(0);
   
   // User Input State
@@ -66,21 +69,24 @@ export const BookingSummaryScreen = () => {
     if (!companionId || !activityId) {
       setPriceQuote(null);
       setQuoteFailed(true);
+      setQuoteErrorMessage('Missing companion or activity selection for pricing.');
       setIsLoadingQuote(false);
       return () => { active = false; };
     }
     setIsLoadingQuote(true);
     setQuoteFailed(false);
+    setQuoteErrorMessage('');
     bookingApi.getBookingPriceQuote({
       companionId,
       activityId,
       durationHours: duration,
     }).then((quote) => {
       if (active) setPriceQuote(quote);
-    }).catch(() => {
+    }).catch((err: any) => {
       if (active) {
         setPriceQuote(null);
         setQuoteFailed(true);
+        setQuoteErrorMessage(extractErrorDetails(err).displayText || 'Price quote unavailable from Customer Backend.');
       }
     }).finally(() => {
       if (active) setIsLoadingQuote(false);
@@ -89,16 +95,11 @@ export const BookingSummaryScreen = () => {
   }, [companionId, activityId, duration, quoteRefresh]);
 
   const handleSendRequest = async () => {
+    if (submitLockRef.current) return;
     setSubmitError('');
+    setConflictType('none');
     if (!agreedToSafety) {
       setSubmitError('Please check the safety agreement box to continue.');
-      return;
-    }
-
-    const verified = true;
-    if (!verified) {
-      // KYC Interceptor: Redirect to KYC Stack
-      navigation.navigate('KYCStack');
       return;
     }
 
@@ -107,6 +108,7 @@ export const BookingSummaryScreen = () => {
       return;
     }
 
+    submitLockRef.current = true;
     setIsSubmitting(true);
     try {
       const venuePayload = venueName
@@ -151,6 +153,8 @@ export const BookingSummaryScreen = () => {
         safetyAcknowledged: agreedToSafety,
         durationHours: duration,
         specialInstructions: specialInstructions.trim() || undefined,
+        quotedHourlyRate: Math.round(priceQuote.baseRate),
+        quotedTotalAmount: Math.round(priceQuote.totalAmount),
       });
       if (!resBooking?.id) {
         throw new Error('The Customer Backend did not return a booking identifier.');
@@ -175,13 +179,32 @@ export const BookingSummaryScreen = () => {
         companionRequestStatus: resBooking.companionRequestStatus,
       });
     } catch (err: any) {
-      showApiError(err, {
-        title: 'Booking Request Failed',
-        onRetry: handleSendRequest,
-      });
-      const msg = err?.response?.data?.message || 'Failed to submit booking request. Please try again.';
-      setSubmitError(Array.isArray(msg) ? msg[0] : msg);
+      const details = extractErrorDetails(err);
+      const errCode = (err?.response?.data as any)?.code;
+      const latestQuote = (err?.response?.data as any)?.latestQuote;
+      if (details.statusCode === 409 && errCode === 'PRICE_CHANGED') {
+        if (latestQuote) {
+          setPriceQuote(latestQuote);
+        } else {
+          setQuoteRefresh((v) => v + 1);
+        }
+        setConflictType('price_changed');
+        setSubmitError(
+          details.displayText ||
+            'Companion price changed. Review the updated server quote above before confirming.',
+        );
+      } else if (details.statusCode === 409) {
+        setConflictType('slot_unavailable');
+        setSubmitError(details.displayText);
+      } else if (details.isTimeout) {
+        setSubmitError(
+          `Request timed out before confirmation (${details.requestId ? `Ref ${details.requestId}` : 'HTTP 408'}). Check My Bookings before retrying to avoid duplicate requests.`,
+        );
+      } else {
+        setSubmitError(details.displayText);
+      }
     } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -320,8 +343,26 @@ export const BookingSummaryScreen = () => {
       </ScrollView>
 
       {/* Bottom Action Bar */}
-      <View style={styles.bottomBar}>
-        {submitError ? <Text style={{ color: theme.colors.error, fontSize: 13, marginBottom: 8, textAlign: 'center' }}>{submitError}</Text> : null}
+        <View style={styles.bottomBar}>
+        {submitError ? (
+          <View style={{ marginBottom: 10 }}>
+            <Text style={{ color: theme.colors.error, fontSize: 13, textAlign: 'center' }}>{submitError}</Text>
+            {conflictType === 'slot_unavailable' && (
+              <TouchableOpacity onPress={() => smartGoBack()} style={{ marginTop: 6, alignSelf: 'center' }} accessibilityRole="button">
+                <Text style={{ color: theme.colors.primary, fontWeight: '700', fontSize: 13 }}>Choose Another Time Slot</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ) : quoteFailed && !isLoadingQuote ? (
+          <TouchableOpacity onPress={() => setQuoteRefresh((v) => v + 1)} style={{ marginBottom: 10, alignItems: 'center' }} accessibilityRole="button">
+            <Text style={{ color: theme.colors.error, fontSize: 13, textAlign: 'center' }}>
+              {quoteErrorMessage || 'Could not load server price quote.'}
+            </Text>
+            <Text style={{ color: theme.colors.primary, fontWeight: '700', fontSize: 13, marginTop: 4 }}>
+              Tap to retry price quote
+            </Text>
+          </TouchableOpacity>
+        ) : null}
         <TouchableOpacity
           style={[styles.nextBtn, (isSubmitting || isLoadingQuote || !priceQuote) && styles.nextBtnDisabled]}
           disabled={isSubmitting || isLoadingQuote || !priceQuote}
@@ -373,7 +414,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 24,
-    paddingBottom: 40,
+    paddingBottom: 72,
   },
   title: {
     fontSize: 28,

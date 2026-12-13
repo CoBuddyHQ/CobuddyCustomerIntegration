@@ -7,6 +7,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { AppBottomSheet } from '../../components/ui/AppBottomSheet';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
+import { queryClient } from '../../services/serverState/queryClient';
 
 // Reusable Custom Switch
 const CustomSwitch = ({ value, onValueChange, disabled = false, label }: { value: boolean, onValueChange?: (val: boolean) => void, disabled?: boolean, label?: string }) => {
@@ -133,6 +134,7 @@ export const DataCacheScreen = () => {
                     if (removable.length > 0) {
                       await Promise.all(removable.map((k) => AsyncStorage.removeItem(k)));
                     }
+                    await queryClient.clearAll();
                     await measureStorage();
                   } catch {
                     setCacheSize('0 B');
@@ -247,7 +249,7 @@ export const DataCacheScreen = () => {
         </View>
 
         {/* Media & Quality Preferences */}
-        <Text style={styles.sectionTitle}>{t('mediaPrefs', 'MEDIA PREFERENCES')}</Text>
+        <Text style={styles.sectionTitle}>{t('mediaPrefs', 'MEDIA PREFERENCES (THIS DEVICE ONLY)')}</Text>
         <View style={styles.card}>
             <View style={[styles.row, styles.borderBottom]}>
                 <View style={styles.meta}>

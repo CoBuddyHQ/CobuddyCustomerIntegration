@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  ActivityIndicator,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { theme } from '../../theme';
@@ -13,8 +14,10 @@ import { BottomActionBar } from '../../components/ui/BottomActionBar';
 import { AppBottomSheet } from '../../components/ui/AppBottomSheet';
 import { OnboardingHeader } from '../../components/onboarding/OnboardingHeader';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { showApiError } from '../../utils/errorHandler';
+import { extractErrorDetails } from '../../utils/errorHandler';
 import { FlowTracker } from '../../services/flowTracker';
+import { useAdminValues } from '../../config/adminValues';
+import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 
 const DocIcon = ({ icon }: { icon: string }) => {
   if (icon === '⚖') return <Icon name="scale-balance" size={22} color={theme.colors.primary} />;
@@ -25,10 +28,39 @@ const DocIcon = ({ icon }: { icon: string }) => {
 
 interface LegalDoc {
   id: string;
+  docKey: string;
+  version: string;
   icon: string;
   title: string;
   desc: string;
   sections: { heading: string; body: string }[];
+}
+
+const DOC_META: Record<string, { icon: string; desc: string }> = {
+  TERMS: { icon: '⚖', desc: 'Our legal framework for usage and liability.' },
+  TERMS_OF_SERVICE: { icon: '⚖', desc: 'Our legal framework for usage and liability.' },
+  PRIVACY: { icon: '🔐', desc: 'How we protect and manage your data.' },
+  PRIVACY_POLICY: { icon: '🔐', desc: 'How we protect and manage your data.' },
+  SAFETY_GUIDELINES: { icon: '🛡', desc: 'Safety standards and public venue conduct for all members.' },
+  COMMUNITY_GUIDELINES: { icon: '🛡', desc: 'Behavioral standards for all members.' },
+};
+
+function parsePolicySections(content: string | undefined, fallbackHeading: string): { heading: string; body: string }[] {
+  const clean = (content || '').trim();
+  if (!clean) {
+    return [{ heading: fallbackHeading, body: 'Published policy text is currently empty.' }];
+  }
+  const paragraphs = clean
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (paragraphs.length === 0) {
+    return [{ heading: fallbackHeading, body: clean }];
+  }
+  return paragraphs.map((body, idx) => ({
+    heading: paragraphs.length === 1 ? fallbackHeading : `Section ${idx + 1}`,
+    body,
+  }));
 }
 
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -42,81 +74,102 @@ export const LegalConsentScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const { t } = useTranslation(['onboarding']);
+  const admin = useAdminValues();
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [activeDoc, setActiveDoc] = useState<LegalDoc | null>(null);
-
-  const DOCS: LegalDoc[] = [
-    {
-      id: 'terms',
-      icon: '⚖',
-      title: t('consent.docs.terms.title', 'Terms & Conditions'),
-      desc: t('consent.docs.terms.desc', 'Our legal framework for usage and liability.'),
-      sections: [
-        { heading: t('consent.docs.terms.s1.h', 'Eligibility'), body: t('consent.docs.terms.s1.b', 'You must be 18 years or older to use CoBuddy. By registering, you confirm you meet this requirement and have the legal capacity to enter into this agreement.') },
-        { heading: t('consent.docs.terms.s2.h', 'Permitted Use'), body: t('consent.docs.terms.s2.b', 'CoBuddy connects members for trusted public-only experiences including dining, cultural outings, networking, and wellness activities. The platform is strictly for platonic, professional companionship in verified public settings.') },
-        { heading: t('consent.docs.terms.s3.h', 'Account Responsibility'), body: t('consent.docs.terms.s3.b', 'You are responsible for all activity under your account. Do not share credentials. CoBuddy reserves the right to suspend accounts for any breach of these terms without prior notice.') },
-        { heading: t('consent.docs.terms.s4.h', 'Limitation of Liability'), body: t('consent.docs.terms.s4.b', 'CoBuddy acts as a connection platform only. We are not liable for conduct between members during or after sessions. Sessions are undertaken at your own discretion.') },
-      ],
-    },
-    {
-      id: 'privacy',
-      icon: '🔐',
-      title: t('consent.docs.privacy.title', 'Privacy Policy'),
-      desc: t('consent.docs.privacy.desc', 'How we protect and manage your data.'),
-      sections: [
-        { heading: t('consent.docs.privacy.s1.h', 'Data We Collect'), body: t('consent.docs.privacy.s1.b', 'We collect identity verification data (government ID), contact information, location data during active sessions, and usage analytics to improve your experience.') },
-        { heading: t('consent.docs.privacy.s2.h', 'How We Use Your Data'), body: t('consent.docs.privacy.s2.b', 'Your data is used exclusively for identity verification, session matching, safety monitoring, and personalized recommendations. We never sell personal data to third parties.') },
-        { heading: t('consent.docs.privacy.s3.h', 'Data Protection'), body: t('consent.docs.privacy.s3.b', 'All data is encrypted in transit and at rest. We are compliant with applicable regional data protection regulations.') },
-        { heading: t('consent.docs.privacy.s4.h', 'Your Rights'), body: t('consent.docs.privacy.s4.b', 'You may request access to, correction of, or deletion of your personal data at any time through Settings.') },
-      ],
-    },
-    {
-      id: 'community',
-      icon: '🛡',
-      title: t('consent.docs.community.title', 'Community Guidelines'),
-      desc: t('consent.docs.community.desc', 'Behavioral standards for all members.'),
-      sections: [
-        { heading: t('consent.docs.community.s1.h', 'Respect & Dignity'), body: t('consent.docs.community.s1.b', 'All members must treat companions and fellow users with respect. Harassment, discrimination, or any form of disrespectful conduct will result in immediate account suspension.') },
-        { heading: t('consent.docs.community.s2.h', 'Public Venues Only'), body: t('consent.docs.community.s2.b', 'For safety, all first-time meetings must occur in CoBuddy-verified public venues. Never request a companion to meet in private or isolated settings.') },
-        { heading: t('consent.docs.community.s3.h', 'Zero Tolerance Policy'), body: t('consent.docs.community.s3.b', 'Any solicitation for services beyond our platform scope (romantic, sexual, or private arrangements) is strictly prohibited and will result in permanent banning and potential legal action.') },
-        { heading: t('consent.docs.community.s4.h', 'Reporting'), body: t('consent.docs.community.s4.b', 'If you experience any behavior that violates these guidelines, use the in-app report feature immediately.') },
-      ],
-    },
-  ];
-  
-  const CONSENTS = [
-    { id: 'tos', label: t('consent.checkbox.tos', "I agree to CoBuddy's Terms & Conditions") },
-    { id: 'public', label: t('consent.checkbox.public', 'I understand CoBuddy supports public-only meetups and verified experiences') },
-    { id: 'safety', label: t('consent.checkbox.safety', 'I agree to follow community safety and respectful behavior guidelines') },
-  ];
-
+  const [isLoadingPolicies, setIsLoadingPolicies] = useState(true);
+  const [policySyncError, setPolicySyncError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
+
+  const loadPolicies = React.useCallback(async () => {
+    setIsLoadingPolicies(true);
+    setPolicySyncError(null);
+    try {
+      await syncRemoteConfigAndMasterData(true);
+    } catch (err) {
+      setPolicySyncError(extractErrorDetails(err).displayText);
+    } finally {
+      setIsLoadingPolicies(false);
+    }
+  }, []);
 
   useEffect(() => {
     FlowTracker.saveActiveScreen('LegalConsentScreen');
-  }, []);
+    loadPolicies();
+  }, [loadPolicies]);
 
-  const allChecked = CONSENTS.every(c => checked[c.id]);
-  const toggle = (id: string) => setChecked(prev => ({ ...prev, [id]: !prev[id] }));
+  const livePolicies = Array.isArray(admin.publishedPolicies) ? admin.publishedPolicies : [];
+
+  const DOCS: LegalDoc[] = useMemo(() => {
+    if (livePolicies.length > 0) {
+      idempotencyKeyRef.current = null;
+      return livePolicies.map((p) => {
+        const key = String(p.docKey || p.type || p.id).toUpperCase();
+        const meta = DOC_META[key] || { icon: '📄', desc: `Version ${p.version || '1.0'}` };
+        return {
+          id: p.id,
+          docKey: key,
+          version: String(p.version || '1.0'),
+          icon: meta.icon,
+          title: p.title || key,
+          desc: `${meta.desc} (v${p.version || '1.0'})`,
+          sections: parsePolicySections(p.content, p.title || key),
+        };
+      });
+    }
+    return [];
+  }, [livePolicies]);
+
+  const CONSENTS = [
+    { id: 'tos', label: t('consent.checkbox.tos', "I agree to CoBuddy's Terms & Conditions") },
+    { id: 'public', label: t('consent.checkbox.public', 'I understand CoBuddy supports public-only meetups and verified experiences') },
+    { id: 'safety', label: t('consent.checkbox.safety', 'I agree to follow community safety and privacy guidelines') },
+  ];
+
+  const allChecked = CONSENTS.every((c) => checked[c.id]) && DOCS.length > 0;
+  const toggle = (id: string) => {
+    setSubmitError(null);
+    setChecked((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const handleAgree = async () => {
-    if (!allChecked || isSubmitting) return;
+    if (!allChecked || submitLockRef.current) return;
+    submitLockRef.current = true;
     setIsSubmitting(true);
+    setSubmitError(null);
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = `consent-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    }
     try {
-      await profileApi.submitLegalConsent({
+      const res = await profileApi.submitLegalConsent({
         tosAccepted: !!checked['tos'],
-        privacyAccepted: true,
-        communityGuidelinesAccepted: !!checked['safety'],
-        safetyAgreementAccepted: true,
+        privacyAccepted: !!checked['safety'],
+        communityGuidelinesAccepted: !!checked['public'],
+        safetyAgreementAccepted: !!checked['public'] && !!checked['safety'],
         allAccepted: true,
+        acceptedPolicies: DOCS.map((doc) => ({
+          policyId: doc.id,
+          docKey: doc.docKey,
+          version: doc.version,
+        })),
+        idempotencyKey: idempotencyKeyRef.current,
       });
+      if (!res?.success) {
+        throw new Error(res?.message || 'Consent confirmation was not returned by server.');
+      }
       navigation.navigate('LocationPermissionScreen');
     } catch (e: any) {
-      showApiError(e, {
-        title: 'Consent Submission Failed',
-        onRetry: handleAgree,
-      });
+      const details = extractErrorDetails(e);
+      setSubmitError(details.displayText);
+      if (details.statusCode === 409) {
+        idempotencyKeyRef.current = null;
+        await loadPolicies();
+      }
     } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -147,19 +200,40 @@ export const LegalConsentScreen = () => {
 
         {/* Document cards */}
         <View style={styles.docCards}>
-          {DOCS.map(doc => (
-            <View key={doc.id} style={styles.docCard}>
-              <DocIcon icon={doc.icon} />
-              <Text style={styles.docTitle}>{doc.title}</Text>
-              <Text style={styles.docDesc}>{doc.desc}</Text>
-              <TouchableOpacity
-                style={styles.readLink}
-                activeOpacity={0.7}
-                onPress={() => setActiveDoc(doc)} accessibilityRole="button" accessibilityLabel={t('consent.a11yReadDoc', 'Read document')}>
-                <Text style={styles.readText}>{t('consent.read', 'READ  →')}</Text>
+          {isLoadingPolicies && DOCS.length === 0 ? (
+            <View style={styles.docCard}>
+              <ActivityIndicator color={theme.colors.primary} />
+              <Text style={[styles.docDesc, { marginTop: 8, marginBottom: 0 }]}>
+                Loading current published policies...
+              </Text>
+            </View>
+          ) : DOCS.length === 0 ? (
+            <View style={styles.docCard} accessibilityRole="alert">
+              <Text style={styles.docTitle}>Published policies unavailable</Text>
+              <Text style={styles.docDesc}>
+                {policySyncError || 'Could not retrieve the active policy documents from CoBuddy servers.'}
+              </Text>
+              <TouchableOpacity style={styles.readLink} onPress={loadPolicies} accessibilityRole="button">
+                <Text style={styles.readText}>RETRY SYNC  →</Text>
               </TouchableOpacity>
             </View>
-          ))}
+          ) : (
+            DOCS.map((doc) => (
+              <View key={doc.id} style={styles.docCard}>
+                <DocIcon icon={doc.icon} />
+                <Text style={styles.docTitle}>{doc.title}</Text>
+                <Text style={styles.docDesc}>{doc.desc}</Text>
+                <TouchableOpacity
+                  style={styles.readLink}
+                  activeOpacity={0.7}
+                  onPress={() => setActiveDoc(doc)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('consent.a11yReadDoc', 'Read document')}>
+                  <Text style={styles.readText}>{t('consent.read', 'READ  →')}</Text>
+                </TouchableOpacity>
+              </View>
+            ))
+          )}
         </View>
 
         {/* Consent checklist */}
@@ -187,8 +261,22 @@ export const LegalConsentScreen = () => {
       </ScrollView>
 
       <BottomActionBar>
+        {submitError ? (
+          <View
+            accessibilityRole="alert"
+            style={{
+              marginBottom: 10,
+              padding: 10,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: theme.colors.error,
+              backgroundColor: 'rgba(239, 68, 68, 0.12)',
+            }}>
+            <Text style={{ color: theme.colors.error, fontSize: 13 }}>{submitError}</Text>
+          </View>
+        ) : null}
         <Button
-          title={t('consent.btn_agree')}
+          title={submitError ? 'Retry Submission' : t('consent.btn_agree')}
           onPress={handleAgree}
           disabled={!allChecked || isSubmitting}
           loading={isSubmitting}

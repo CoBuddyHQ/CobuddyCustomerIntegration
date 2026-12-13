@@ -15,6 +15,17 @@ import { authApi, profileApi, TokenStorage, setLogoutListener } from '../../serv
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import type { CustomerFromAuth } from '../../services/api';
 import { extractErrorMessage } from '../../utils/errorHandler';
+import { queryClient } from '../../services/serverState/queryClient';
+import { useBookingStore } from './bookingStore';
+import { useSafetyStore } from './safetyStore';
+import { useUserPreferencesStore } from './userPreferencesStore';
+
+function resetCustomerSessionStores(): void {
+  useBookingStore.getState().reset();
+  useSafetyStore.getState().reset();
+  useUserPreferencesStore.getState().reset();
+  void queryClient.clearAll();
+}
 
 export type KycStatus = 'unverified' | 'pending' | 'verified' | 'rejected';
 
@@ -145,14 +156,17 @@ export const useAuthStore = create<AuthState>((set, get) => {
       isAuthenticated: true,
     }),
 
-    _clearAuth: () => set({
-      token: null,
-      user: null,
-      isAuthenticated: false,
-      isOnboardingComplete: false,
-      kycStatus: 'unverified',
-      error: null,
-    }),
+    _clearAuth: () => {
+      resetCustomerSessionStores();
+      set({
+        token: null,
+        user: null,
+        isAuthenticated: false,
+        isOnboardingComplete: false,
+        kycStatus: 'unverified',
+        error: null,
+      });
+    },
 
     // ─── sendOtp ─────────────────────────────────────────────────────────────
     sendOtp: async (phone) => {
@@ -175,6 +189,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
         const res = await authApi.verifyOtp({ phone, otp });
         const payload = (res && typeof res === 'object' && 'data' in res && (res as any).data?.accessToken) ? (res as any).data : res;
         const user = mapCustomer(payload.customer || {});
+        const prevUserId = get().user?.id;
+        if (prevUserId && prevUserId !== user.id) {
+          resetCustomerSessionStores();
+        }
 
         // Persist tokens
         await TokenStorage.setTokens(payload.accessToken, payload.refreshToken);
@@ -247,6 +265,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
           // Non-critical
         }
         await TokenStorage.clearAll();
+        resetCustomerSessionStores();
+        void require('./accountStatusStore').useAccountStatusStore.getState().clearAccountStatus().catch(() => {});
         get()._clearAuth();
         syncRemoteConfigAndMasterData(true).catch(() => {});
         set({ isLoading: false });

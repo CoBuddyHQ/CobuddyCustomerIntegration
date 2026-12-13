@@ -4,12 +4,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
+import { adminValues, useAdminValues } from '../../config/adminValues';
 
 export const MaintenanceModeScreen = () => {
   const { t } = useTranslation('system.maintenance');
+  useAdminValues();
 
   const handleStatusCheck = () => {
-    Linking.openURL('https://status.cobuddy.com');
+    Linking.openURL('https://cobuddy.club').catch(() => {});
   };
 
   return (
@@ -22,7 +24,7 @@ export const MaintenanceModeScreen = () => {
         </View>
         
         <Text style={styles.title}>{t('title', 'Under Maintenance')}</Text>
-        <Text style={styles.message}>{t('wereCurrentlyUndergoingScheduledMaintenance', 'We\'re currently undergoing scheduled maintenance to improve your experience. Our team is working hard to bring the app back online shortly.')}</Text>
+        <Text style={styles.message}>{adminValues.appConfig.maintenanceMessage || t('wereCurrentlyUndergoingScheduledMaintenance', 'We\'re currently undergoing scheduled maintenance to improve your experience. Our team is working hard to bring the app back online shortly.')}</Text>
         
         <View style={styles.timeBox}>
           <Text style={styles.timeLabel}>{t('expectedLabel', 'Expected completion:')}</Text>

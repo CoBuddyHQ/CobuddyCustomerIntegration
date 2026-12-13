@@ -1,11 +1,27 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StatusBar, Animated, Modal, ActivityIndicator, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  StatusBar,
+  Animated,
+  Modal,
+  ActivityIndicator,
+  Alert,
+  Switch,
+  Platform,
+  PermissionsAndroid,
+  Linking,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { sessionApi } from '../../services/api';
+import { DeviceCoordinates, startDeviceLocationWatch } from '../../services/deviceLocation';
 import { isConfirmedTerminalSession } from '../../utils/sessionTerminalStatus';
 import { resolveSessionClock } from '../../utils/sessionClock';
 import type { Session } from '../../services/api/session.api';
@@ -25,6 +41,123 @@ export const ActiveSessionScreen = () => {
     ? route.params.companionName
     : (sessionData?.companionName || sessionData?.booking?.companionName || 'Companion');
   const [etiquetteVisible, setEtiquetteVisible] = useState(true);
+  const [liveLocationConsent, setLiveLocationConsent] = useState(false);
+  const [liveLocationStatus, setLiveLocationStatus] = useState<'off' | 'connecting' | 'live' | 'stale' | 'unavailable'>('off');
+  const [liveCoords, setLiveCoords] = useState<DeviceCoordinates | null>(null);
+  const [liveLocationNote, setLiveLocationNote] = useState<string>('Location sharing is off.');
+  const [liveUpdatedMs, setLiveUpdatedMs] = useState<number | null>(null);
+  const gpsWatchCleanupRef = useRef<(() => void) | null>(null);
+
+  const stopCustomerLiveLocation = React.useCallback(
+    async (notifyServer = true) => {
+      gpsWatchCleanupRef.current?.();
+      gpsWatchCleanupRef.current = null;
+      setLiveLocationConsent(false);
+      setLiveLocationStatus('off');
+      setLiveLocationNote('Location sharing stopped.');
+      const targetId = route.params?.sessionId || sessionData?.id || sessionData?.bookingId;
+      if (notifyServer && targetId) {
+        await sessionApi.stopSessionLocation(targetId).catch(() => {});
+      }
+    },
+    [route.params?.sessionId, sessionData?.id, sessionData?.bookingId],
+  );
+
+  useEffect(() => {
+    if (!liveLocationConsent || sessionLoadState !== 'ready' || !sessionData?.id) {
+      return;
+    }
+    let cancelled = false;
+    setLiveLocationStatus('connecting');
+    setLiveLocationNote('Starting device GPS...');
+
+    (async () => {
+      if (Platform.OS === 'android') {
+        const fine = PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION;
+        const coarse = PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION;
+        const granted = await PermissionsAndroid.requestMultiple([fine, coarse]);
+        const ok =
+          granted[fine] === PermissionsAndroid.RESULTS.GRANTED ||
+          granted[coarse] === PermissionsAndroid.RESULTS.GRANTED;
+        if (cancelled) return;
+        if (!ok) {
+          setLiveLocationConsent(false);
+          setLiveLocationStatus('unavailable');
+          setLiveLocationNote('Location permission denied.');
+          if (
+            granted[fine] === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN ||
+            granted[coarse] === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN
+          ) {
+            Alert.alert(
+              'Location Permission Needed',
+              'Enable foreground Location permission in Settings to share safety coordinates.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Open Settings', onPress: () => Linking.openSettings().catch(() => {}) },
+              ],
+            );
+          }
+          return;
+        }
+      }
+
+      gpsWatchCleanupRef.current?.();
+      gpsWatchCleanupRef.current = startDeviceLocationWatch(
+        async (coords) => {
+          if (cancelled) return;
+          setLiveCoords(coords);
+          setLiveUpdatedMs(Date.now());
+          try {
+            await sessionApi.updateSessionLocation(sessionData.id, {
+              latitude: coords.latitude,
+              longitude: coords.longitude,
+              accuracy: coords.accuracy,
+              timestamp: coords.timestamp,
+              consentGranted: true,
+              provider: coords.provider,
+            });
+            if (!cancelled) {
+              setLiveLocationStatus('live');
+              setLiveLocationNote(
+                `Sharing live GPS (±${Math.round(coords.accuracy ?? 0)}m)`,
+              );
+            }
+          } catch (err: any) {
+            if (!cancelled) {
+              setLiveLocationStatus('unavailable');
+              setLiveLocationNote(err?.response?.data?.message || 'Unable to sync GPS with server.');
+            }
+          }
+        },
+        (err) => {
+          if (cancelled) return;
+          setLiveLocationStatus('unavailable');
+          setLiveLocationNote(err.message || 'Device GPS unavailable.');
+        },
+        { minTimeMs: 5000, minDistanceMeters: 5 },
+      );
+    })();
+
+    const staleTimer = setInterval(() => {
+      setLiveLocationStatus((cur) =>
+        cur === 'live' && liveUpdatedMs && Date.now() - liveUpdatedMs > 45_000 ? 'stale' : cur,
+      );
+    }, 5000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(staleTimer);
+      gpsWatchCleanupRef.current?.();
+      gpsWatchCleanupRef.current = null;
+    };
+  }, [liveLocationConsent, sessionLoadState, sessionData?.id, liveUpdatedMs]);
+
+  useEffect(() => {
+    return () => {
+      gpsWatchCleanupRef.current?.();
+      gpsWatchCleanupRef.current = null;
+    };
+  }, []);
   
   
   const handleOpenChat = async () => {
@@ -209,6 +342,9 @@ export const ActiveSessionScreen = () => {
     const navigateToComplete = (finalStatus: string = 'completed') => {
       if (hasNavigatedRef.current) return;
       hasNavigatedRef.current = true;
+      gpsWatchCleanupRef.current?.();
+      gpsWatchCleanupRef.current = null;
+      setLiveLocationConsent(false);
       setSessionLoadState('unavailable');
       setTimeLeft(0);
       navigation.replace('SessionCompleteScreen', {
@@ -334,11 +470,28 @@ export const ActiveSessionScreen = () => {
       
       {/* Urgent Header */}
       <View style={styles.header}>
-        <View style={isTimedOut ? styles.timeoutBadge : styles.liveBadge}>
-          <Animated.View style={[isTimedOut ? styles.timeoutDot : styles.liveDot, { opacity: pulseAnim }]} />
-          <Text style={isTimedOut ? styles.timeoutText : styles.liveText}>
-            {isTimedOut ? t('timeoutSession', 'MEETUP TIME COMPLETE') : t('liveSession', 'LIVE SESSION')}
-          </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <TouchableOpacity
+            onPress={() => {
+              if (navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                const rootNav = (navigation.getParent() || navigation) as any;
+                rootNav.navigate('MainTabNavigator');
+              }
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Back to home while keeping session active"
+            style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon name="arrow-left" size={20} color={theme.colors.textPrimary} />
+          </TouchableOpacity>
+          <View style={isTimedOut ? styles.timeoutBadge : styles.liveBadge}>
+            <Animated.View style={[isTimedOut ? styles.timeoutDot : styles.liveDot, { opacity: pulseAnim }]} />
+            <Text style={isTimedOut ? styles.timeoutText : styles.liveText}>
+              {isTimedOut ? t('timeoutSession', 'MEETUP TIME COMPLETE') : t('liveSession', 'LIVE SESSION')}
+            </Text>
+          </View>
         </View>
         <TouchableOpacity 
           style={styles.sosBtn} 
@@ -442,6 +595,30 @@ export const ActiveSessionScreen = () => {
           <Text style={styles.detailsText}>{t('viewBookingDetails', 'View Booking Details')}</Text>
           <Icon name="chevron-right" size={16} color={theme.colors.textSecondary} style={{ marginLeft: 'auto' }} />
         </TouchableOpacity>
+
+        {/* Live Safety GPS Opt-In */}
+        <View style={styles.companionCard}>
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <Text style={styles.companionName}>Live Safety GPS</Text>
+            <Text style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: 2 }}>
+              {liveLocationStatus === 'live' && liveCoords
+                ? `${liveCoords.latitude.toFixed(4)}, ${liveCoords.longitude.toFixed(4)} · ${liveLocationNote}`
+                : liveLocationStatus === 'stale'
+                  ? 'GPS signal stale (>45s since last ping)'
+                  : liveLocationNote}
+            </Text>
+          </View>
+          <Switch
+            value={liveLocationConsent}
+            onValueChange={(nextVal) => {
+              if (!nextVal) {
+                void stopCustomerLiveLocation(true);
+              } else {
+                setLiveLocationConsent(true);
+              }
+            }}
+          />
+        </View>
 
         {/* Action Controls */}
         <View style={styles.actionGrid}>
@@ -630,6 +807,16 @@ export const ActiveSessionScreen = () => {
             </View>
             
             <View style={{ gap: 16, marginBottom: 24 }}>
+              <View>
+                <Text style={{ color: theme.colors.textSecondary, fontSize: 12, textTransform: 'uppercase', marginBottom: 4 }}>Booking ID</Text>
+                <Text style={{ color: theme.colors.primary, fontSize: 15, fontWeight: 'bold' }} selectable>
+                  {(() => {
+                    const candidate = String((sessionData as any)?.bookingRef || sessionData?.booking?.bookingRef || '').trim();
+                    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(candidate);
+                    return candidate && !isUuid ? candidate : 'Unavailable';
+                  })()}
+                </Text>
+              </View>
               <View>
                 <Text style={{ color: theme.colors.textSecondary, fontSize: 12, textTransform: 'uppercase', marginBottom: 4 }}>{t('activityLabel', 'Activity')}</Text>
                 <Text style={{ color: theme.colors.textPrimary, fontSize: 15, fontWeight: 'bold' }}>

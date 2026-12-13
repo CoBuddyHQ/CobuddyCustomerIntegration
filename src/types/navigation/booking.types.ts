@@ -18,9 +18,27 @@ export interface BookingVenue {
 
 export interface BookingStackParamList {
   LocationSelectionScreen: undefined;
-  BookingActivitySelectScreen: { companionId?: string; companionName?: string } | undefined;
-  BookingVenueSelectScreen: { activity?: BookingActivity; companionId?: string; companionName?: string } | undefined;
-  BookingTimeSelectScreen: { activity?: BookingActivity; venue?: BookingVenue; companionId?: string; companionName?: string } | undefined;
+  BookingActivitySelectScreen: {
+    companionId?: string;
+    companionName?: string;
+    preselectedActivityId?: string;
+    companionServices?: Array<{ id: string; activityId: string; activity: string; hourlyRate: number; icon: string }>;
+    companionHourlyRate?: number | null;
+  } | undefined;
+  BookingVenueSelectScreen: {
+    activity?: BookingActivity;
+    companionId?: string;
+    companionName?: string;
+    companionCity?: string | null;
+    companionHourlyRate?: number | null;
+  } | undefined;
+  BookingTimeSelectScreen: {
+    activity?: BookingActivity;
+    venue?: BookingVenue;
+    companionId?: string;
+    companionName?: string;
+    companionHourlyRate?: number | null;
+  } | undefined;
   BookingSummaryScreen: { activity?: BookingActivity; venue?: BookingVenue; date?: string; time?: string; duration?: number; bookingId?: string; companionId?: string; companionName?: string; } | undefined;
   BookingSuccessScreen: undefined;
   BookingRequestSentScreen: { bookingId?: string; companionName?: string; date?: string; time?: string; venue?: string; amount?: string; companionRequestStatus?: 'sent' | 'unavailable'; } | undefined;

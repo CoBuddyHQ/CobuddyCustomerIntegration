@@ -7,20 +7,28 @@ import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useAdminValues } from '../../config/adminValues';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
+import { profileApi } from '../../services/api';
+import { LegalConsentStatusResponse } from '../../services/api/profile.api';
 
 const POLICY_ICONS: Record<string, string> = {
+  TERMS: 'file-document-outline',
   TERMS_OF_SERVICE: 'file-document-outline',
+  PRIVACY: 'shield-account-outline',
   PRIVACY_POLICY: 'shield-account-outline',
+  SAFETY_GUIDELINES: 'shield-check-outline',
   COMMUNITY_GUIDELINES: 'account-group-outline',
+  REFUND: 'cash-refund',
   REFUND_POLICY: 'cash-refund',
 };
 
 export const LegalAgreementsScreen = () => { 
   const { t } = useTranslation('settings.legalAgreements');
   const admin = useAdminValues();
+  const [consentStatus, setConsentStatus] = useState<LegalConsentStatusResponse | null>(null);
 
   React.useEffect(() => {
     syncRemoteConfigAndMasterData(true).catch(() => {});
+    profileApi.getLegalConsentStatus().then(setConsentStatus).catch(() => {});
   }, []);
 
   const LEGAL_DOCS = React.useMemo(() => {
@@ -70,7 +78,19 @@ export const LegalAgreementsScreen = () => {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
+        {consentStatus ? (
+          <View style={[styles.card, { padding: 14, marginBottom: 14 }]}>
+            <Text style={styles.title}>
+              {consentStatus.allAccepted ? 'Consent Accepted & Recorded' : 'Consent Pending'}
+            </Text>
+            <Text style={[styles.sub, { marginTop: 4 }]}>
+              {consentStatus.tosAcceptedAt
+                ? `Accepted on ${new Date(consentStatus.tosAcceptedAt).toLocaleString()}`
+                : 'Not yet accepted on server'}
+            </Text>
+          </View>
+        ) : null}
+
         <View style={styles.card}>
             {LEGAL_DOCS.map((doc, index) => (
                 <TouchableOpacity 

@@ -80,23 +80,37 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
   onPress,
 }: CompanionCardProps) => {
   const { t } = useTranslation('common');
-  const [imgFailed, setImgFailed] = React.useState(false);
+  const [failedUrls, setFailedUrls] = React.useState<Record<string, boolean>>({});
   const displayTitleName = name || displayName || 'Companion';
   const displayInitials = initials || displayTitleName.charAt(0).toUpperCase() || 'C';
-  const firstGalleryUrl = Array.isArray(galleryPhotos) && galleryPhotos.length > 0
-    ? (typeof galleryPhotos[0] === 'string' ? galleryPhotos[0] : galleryPhotos[0]?.url || undefined)
-    : undefined;
-  const resolvedPhoto = photoUrl || avatar || firstGalleryUrl || undefined;
+  const photoCandidates = React.useMemo(() => {
+    const urls: string[] = [];
+    const seen = new Set<string>();
+    const raw = [
+      photoUrl,
+      avatar,
+      ...(Array.isArray(galleryPhotos) ? galleryPhotos : []),
+    ];
+    for (const item of raw) {
+      const u = typeof item === 'string' ? item.trim() : String(item?.url || '').trim();
+      if (u && !seen.has(u)) {
+        seen.add(u);
+        urls.push(u);
+      }
+    }
+    return urls;
+  }, [photoUrl, avatar, galleryPhotos]);
+  const resolvedPhoto = photoCandidates.find((u) => !failedUrls[u]);
   React.useEffect(() => {
-    setImgFailed(false);
-  }, [resolvedPhoto]);
+    setFailedUrls({});
+  }, [id]);
   const resolvedTitle = title || tagline || city || 'Verified Companion';
   const computedReviews = typeof reviews === 'object'
     ? (reviews as any)?.count ?? 0
     : (reviews ?? reviewsCount ?? totalReviews ?? 0);
   const computedSessions = sessions ?? sessionsCount ?? totalSessions ?? 0;
-  const computedTrust = trustScore ?? (typeof rating === 'number' && rating > 0 ? Math.round(rating * 20) : 95);
-  const computedRating = typeof rating === 'number' ? rating : 0;
+  const computedTrust = typeof trustScore === 'number' && trustScore > 0 ? Math.round(trustScore) : null;
+  const computedRating = typeof rating === 'number' && computedReviews > 0 ? rating : 0;
   const resolvedRate = rate || (typeof hourlyRate === 'number' && hourlyRate > 0 ? `₹${Math.round(hourlyRate).toLocaleString('en-IN')} /hr` : 'Rate TBD');
   const resolvedChips = (activities.length > 0 ? activities : categories.slice(0, 3)).map(formatTag);
   const onlineNow = Boolean(isOnline || isAvailable);
@@ -109,8 +123,12 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
         
         {/* Avatar */}
         <View style={styles.avatarContainer}>
-          {resolvedPhoto && !imgFailed ? (
-            <Image source={{ uri: resolvedPhoto }} onError={() => setImgFailed(true)} style={styles.avatarImage} />
+          {resolvedPhoto ? (
+            <Image
+              source={{ uri: resolvedPhoto }}
+              onError={() => setFailedUrls((prev) => ({ ...prev, [resolvedPhoto]: true }))}
+              style={styles.avatarImage}
+            />
           ) : (
             <View style={styles.avatarPlaceholder}>
               <Text style={styles.avatarInitials}>{displayInitials}</Text>
@@ -123,10 +141,12 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
           
           <View style={styles.nameRow}>
             <Text style={styles.name} numberOfLines={1}>{displayTitleName}</Text>
-            <View style={styles.trustBadge}>
-              <Icon name="shield-check" size={12} color={theme.colors.textPrimary} />
-              <Text style={styles.trustScore}>{computedTrust}</Text>
-            </View>
+            {computedTrust !== null && (
+              <View style={styles.trustBadge}>
+                <Icon name="shield-check" size={12} color={theme.colors.textPrimary} />
+                <Text style={styles.trustScore}>{computedTrust}</Text>
+              </View>
+            )}
             {onlineNow && <View style={styles.onlineDot} />}
           </View>
 

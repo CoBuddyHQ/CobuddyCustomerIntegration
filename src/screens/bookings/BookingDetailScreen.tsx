@@ -9,7 +9,7 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { bookingApi, Booking as BookingApiType } from '../../services/api';
-import { formatBookingAmount, normalizePaymentState } from '../../utils/bookingPresentation';
+import { copyPublicBookingId, formatBookingAmount, formatPublicBookingId, normalizePaymentState } from '../../utils/bookingPresentation';
 import { isFeatureEnabled } from '../../config/featureFlags';
 
 export const BookingDetailScreen = () => { 
@@ -24,6 +24,7 @@ export const BookingDetailScreen = () => {
   const [loadError, setLoadError] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [copiedBookingRef, setCopiedBookingRef] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -112,9 +113,14 @@ export const BookingDetailScreen = () => {
       (apiBooking as any)?.checkInTime ||
       (apiBooking as any)?.sessions?.[0]?.checkInTime ||
       (apiBooking as any)?.acceptedAt ||
-      (apiBooking as any)?.updatedAt ||
-      new Date().toISOString();
-    const startTimeMs = new Date(startedAt).getTime() || Date.now();
+      (apiBooking as any)?.scheduledStart ||
+      null;
+    const startTimeMs = startedAt ? new Date(startedAt).getTime() : NaN;
+    if (!Number.isFinite(startTimeMs)) {
+      setSessionElapsedSeconds(0);
+      setSessionSecondsRemaining(null);
+      return;
+    }
     const durationHours = Number(apiBooking?.durationHours || (apiBooking as any)?.duration || 1);
     const totalDurationSeconds = Math.max(durationHours * 3600, 1800);
 
@@ -164,6 +170,7 @@ export const BookingDetailScreen = () => {
   const data = apiBooking
     ? {
         id: apiBooking.id,
+        bookingRef: formatPublicBookingId((apiBooking as any).bookingRef),
         companionName: apiBooking.companionName || t('unavailable', 'Unavailable'),
         companionId: apiBooking.companionId,
         activity: apiBooking.activityName || apiBooking.activity || t('unavailable', 'Unavailable'),
@@ -484,7 +491,7 @@ export const BookingDetailScreen = () => {
           <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle} numberOfLines={1} ellipsizeMode="middle">
-          {t('headerTitle', 'Booking ID: {{id}}', { id: data.id })}
+          {data.bookingRef ? `Booking ID: ${data.bookingRef}` : t('headerTitleFallback', 'Booking Details')}
         </Text>
         <TouchableOpacity style={styles.helpBtn} onPress={() => navigation.navigate('SafetySupportStack', { screen: 'SafetyHubScreen' })} accessibilityRole="button" accessibilityLabel={t('a11ySos', 'SOS')}>
           <Icon name="shield-half-full" size={16} color={theme.colors.background} />
@@ -591,6 +598,39 @@ export const BookingDetailScreen = () => {
         {/* Experience Details */}
         <View style={styles.sectionCard}>
           <Text style={styles.sectionTitle}>{t('experienceDetails', 'EXPERIENCE DETAILS')}</Text>
+
+          <View style={styles.detailItem}>
+            <View style={styles.detailIconBox}>
+              <Icon name="card-account-details-outline" size={20} color={theme.colors.primary} />
+            </View>
+            <View style={styles.detailTextContent}>
+              <Text style={styles.detailLabel}>Booking ID</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <Text style={styles.detailValue} selectable>
+                  {data.bookingRef || 'Unavailable'}
+                </Text>
+                {data.bookingRef ? (
+                  <TouchableOpacity
+                    onPress={async () => {
+                      const ok = await copyPublicBookingId(data.bookingRef);
+                      if (ok) {
+                        setCopiedBookingRef(true);
+                        setTimeout(() => setCopiedBookingRef(false), 2000);
+                      }
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Copy Booking ID"
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(212,175,55,0.45)', backgroundColor: 'rgba(212,175,55,0.12)' }}
+                  >
+                    <Icon name={copiedBookingRef ? 'check' : 'content-copy'} size={14} color={theme.colors.primary} />
+                    <Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: '700' }}>
+                      {copiedBookingRef ? 'Copied' : 'Copy'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            </View>
+          </View>
           
           <View style={styles.detailItem}>
             <View style={styles.detailIconBox}>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -23,6 +23,7 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { FlowTracker } from '../../services/flowTracker';
 import * as kycApi from '../../services/api/kyc.api';
 import { pickMedia } from '../../utils/mediaPicker';
+import { extractErrorDetails } from '../../utils/errorHandler';
 import { formatKycDocLabel, useAdminValues } from '../../config/adminValues';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 
@@ -70,6 +71,8 @@ export const DocumentVerificationScreen = () => {
   const [frontUri, setFrontUri] = useState<string | null>(null);
   const [backUri, setBackUri] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitLockRef = useRef(false);
 
   useEffect(() => {
     FlowTracker.saveActiveScreen('DocumentVerificationScreen');
@@ -104,17 +107,11 @@ export const DocumentVerificationScreen = () => {
     }
   };
 
-  const getSampleDocUri = (side: 'front' | 'back') => {
-    const filename = side === 'front' ? 'aadhaar_front.png' : 'aadhaar_back.png';
-    return Platform.OS === 'android'
-      ? `file:///data/data/com.cobuddycustomer/cache/${filename}`
-      : `file:///sdcard/Pictures/${filename}`;
-  };
-
   const handleSelectFile = (side: 'front' | 'back') => {
+    setSubmitError(null);
     Alert.alert(
       side === 'front' ? 'Upload Front Side' : 'Upload Back Side',
-      'Select a document image to upload:',
+      'Select a clear photo of your ID document:',
       [
         {
           text: 'Choose from Gallery',
@@ -124,14 +121,10 @@ export const DocumentVerificationScreen = () => {
               if (res?.uri) {
                 if (side === 'front') setFrontUri(res.uri);
                 else setBackUri(res.uri);
-                return;
               }
-            } catch {
-              // Fallback to local sample image on emulator
+            } catch (err) {
+              setSubmitError(extractErrorDetails(err).displayText);
             }
-            const sample = getSampleDocUri(side);
-            if (side === 'front') setFrontUri(sample);
-            else setBackUri(sample);
           },
         },
         {
@@ -142,22 +135,10 @@ export const DocumentVerificationScreen = () => {
               if (res?.uri) {
                 if (side === 'front') setFrontUri(res.uri);
                 else setBackUri(res.uri);
-                return;
               }
-            } catch {
-              // Fallback
+            } catch (err) {
+              setSubmitError(extractErrorDetails(err).displayText);
             }
-            const sample = getSampleDocUri(side);
-            if (side === 'front') setFrontUri(sample);
-            else setBackUri(sample);
-          },
-        },
-        {
-          text: 'Use Test Sample Document',
-          onPress: () => {
-            const sample = getSampleDocUri(side);
-            if (side === 'front') setFrontUri(sample);
-            else setBackUri(sample);
           },
         },
         { text: 'Cancel', style: 'cancel' },
@@ -178,8 +159,10 @@ export const DocumentVerificationScreen = () => {
   };
 
   const handleSubmit = async () => {
-    if (!canSubmit() || isSubmitting) return;
+    if (!canSubmit() || submitLockRef.current) return;
+    submitLockRef.current = true;
     setIsSubmitting(true);
+    setSubmitError(null);
     try {
       await kycApi.submitKycDocument({
         docType: selectedDoc,
@@ -188,11 +171,14 @@ export const DocumentVerificationScreen = () => {
         frontDocUri: frontUri!,
         backDocUri: backUri || undefined,
       });
-      setIsSubmitting(false);
       navigation.navigate('SelfieCaptureScreen');
     } catch (err: any) {
+      const details = extractErrorDetails(err);
+      setSubmitError(details.displayText);
+      Alert.alert('Upload Error', details.displayText);
+    } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
-      Alert.alert('Upload Error', err?.message || 'Failed to submit documents. Please verify your connection.');
     }
   };
 
@@ -342,6 +328,21 @@ export const DocumentVerificationScreen = () => {
               </View>
             ))}
           </View>
+
+          {submitError ? (
+            <View
+              accessibilityRole="alert"
+              style={{
+                marginBottom: 12,
+                padding: 10,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: theme.colors.error,
+                backgroundColor: 'rgba(239, 68, 68, 0.12)',
+              }}>
+              <Text style={{ color: theme.colors.error, fontSize: 13 }}>{submitError}</Text>
+            </View>
+          ) : null}
 
           <TouchableOpacity
             style={[styles.ctaBtn, (!canSubmit() || isSubmitting) && styles.ctaBtnDisabled]}

@@ -12,9 +12,11 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuthStore } from '../../store/slices/authStore';
 import { accountApi, profileApi } from '../../services/api';
 import { validateEmail } from '../../utils/validation';
-import { extractErrorMessage } from '../../utils/errorHandler';
+import { extractErrorDetails, extractErrorMessage } from '../../utils/errorHandler';
+import { queryClient } from '../../services/serverState/queryClient';
 
-const RECEIPT_EMAIL_KEY = '@cobuddy_customer_receipt_email';
+const getReceiptEmailKey = (userId?: string | null) =>
+  userId ? `@cobuddy_customer_receipt_email_${userId}` : null;
 
 export const AccountSettingsScreen = () => { 
   const { t } = useTranslation('settings.accountSettings');
@@ -28,14 +30,20 @@ export const AccountSettingsScreen = () => {
   const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(RECEIPT_EMAIL_KEY)
+    const scopedKey = getReceiptEmailKey(user?.id);
+    if (!scopedKey) {
+      setEmail('');
+      return;
+    }
+    setEmail(user?.email || '');
+    AsyncStorage.getItem(scopedKey)
       .then((saved) => {
         if (saved && !user?.email) {
           setEmail(saved);
         }
       })
       .catch(() => {});
-  }, [user?.email]);
+  }, [user?.id, user?.email]);
 
   const displayName = user?.name || 'Member';
   const displayDob = user?.dob || 'Not set';
@@ -103,11 +111,17 @@ export const AccountSettingsScreen = () => {
 
   const handleSelectGender = async (selectedGender: string) => {
     setShowGenderModal(false);
-    updateUser({ gender: selectedGender });
+    const prevGender = user?.gender;
     try {
       await profileApi.updateProfile({ gender: selectedGender });
-    } catch {
-      // Graceful fallback
+      updateUser({ gender: selectedGender });
+      queryClient.invalidateQueries(['profile']);
+    } catch (err) {
+      updateUser({ gender: prevGender });
+      Alert.alert(
+        t('alertTitleUpdateFailed', 'Gender Update Failed'),
+        extractErrorDetails(err).displayText,
+      );
     }
   };
 
@@ -116,12 +130,17 @@ export const AccountSettingsScreen = () => {
       Alert.alert(t('alertTitleInvalidEmail', 'Invalid Email'), t('alertMsgPleaseEnterValidEmail', 'Please enter a valid email address.'));
       return;
     }
+    const scopedKey = getReceiptEmailKey(user?.id);
+    if (!scopedKey) {
+      Alert.alert('Account Required', 'Please sign in again before saving device receipt settings.');
+      return;
+    }
     const cleanEmail = email.trim();
     const previousEmail = user?.email || '';
     try {
-      await AsyncStorage.setItem(RECEIPT_EMAIL_KEY, cleanEmail);
+      await AsyncStorage.setItem(scopedKey, cleanEmail);
       updateUser({ email: cleanEmail });
-      Alert.alert(t('alertTitleEmailUpdated', 'Email Saved'), t('alertMsgYouremailaddresshasb', 'Your receipt email address has been saved on this device.'));
+      Alert.alert(t('alertTitleEmailUpdated', 'Email Saved'), t('alertMsgYouremailaddresshasb', 'Your receipt email address has been saved on this device only.'));
     } catch (err) {
       setEmail(previousEmail);
       Alert.alert(t('alertTitleUpdateFailed', 'Update Failed'), extractErrorMessage(err));
@@ -256,7 +275,7 @@ export const AccountSettingsScreen = () => {
                     <Text style={styles.saveBtnText}>{t('save', 'Save')}</Text>
                   </TouchableOpacity>
                 </View>
-                <Text style={styles.helperText}>{t('emailHelper', 'Stored on this device for booking receipts and support correspondence.')}</Text>
+                <Text style={styles.helperText}>{t('emailHelper', 'Stored on this device only (device-local setting) for booking receipts.')}</Text>
               </View>
             </View>
           </View>

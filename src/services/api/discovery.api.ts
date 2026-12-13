@@ -12,7 +12,9 @@ export interface CompanionCard {
   age?: number;
   initials?: string;
   title?: string;
+  tagline?: string | null;
   activities?: string[];
+  categories?: string[];
   trustScore?: number;
   rating?: number;
   reviews?: number;
@@ -20,6 +22,7 @@ export interface CompanionCard {
   rate?: string;
   distance?: string;
   isOnline?: boolean;
+  isAvailable?: boolean;
   category?: string;
   gender?: string;
   avatar?: string | null;
@@ -27,31 +30,108 @@ export interface CompanionCard {
   city?: string | null;
 }
 
-export interface CompanionDetail extends Omit<CompanionCard, 'reviews'> {
+export interface CompanionServiceRate {
+  id: string;
+  category?: string;
+  activityId: string;
+  activity: string;
+  name?: string;
+  icon: string;
+  hourlyRate: number;
+  multiplier?: number;
+  price: string;
+  unit: 'hr';
+  durationMinutes?: number;
+}
+
+export interface CompanionAvailabilitySlot {
+  time: string;
+  isoStart: string;
+  available: boolean;
+  reason?: string;
+}
+
+export interface CompanionAvailabilityDay {
+  date: string;
+  dayName: string;
+  status: 'available' | 'vacation' | 'blocked_date' | 'day_off' | 'offline' | 'unscheduled_default' | 'no_slots';
+  reason?: string;
+  slots: CompanionAvailabilitySlot[];
+}
+
+export interface CompanionAvailabilityResponse {
+  companionId: string;
+  timeZone: string;
+  schedulePublished: boolean;
+  isAvailable: boolean;
+  hourlyRate?: number | null;
+  sessionDuration?: number | null;
+  vacationMode?: { enabled: boolean; awayFrom?: string | null; returnOn?: string | null };
+  days: CompanionAvailabilityDay[];
+}
+
+export interface CompanionDetail extends Omit<CompanionCard, 'reviews' | 'name'> {
+  name?: string | null;
   displayName?: string | null;
   photoUrl?: string | null;
   photos?: string[];
+  galleryPhotos?: Array<{ id?: string; url?: string | null; sortOrder?: number } | string>;
   location?: string;
-  languages?: string[];
+  languages?: Array<string | { language: string; proficiency?: string }>;
   personality?: string[];
   hobbies?: string[];
   pronouns?: string | null;
-  lastActive?: string;
-  responseTime?: string;
-  responseRate?: string;
-  memberSince?: string;
+  lastActive?: string | null;
+  responseTime?: string | null;
+  responseRate?: number | string | null;
+  memberSince?: string | null;
   completedSessions?: number;
-  travelPreference?: string;
-  pricing?: Array<{ activity: string; price: string; icon: string }>;
-  schedule?: string;
-  cancellationPolicy?: string;
+  totalSessions?: number;
+  totalReviews?: number;
+  hourlyRate?: number | null;
+  startingRate?: number | null;
+  sessionDuration?: number | null;
+  verificationStatus?: string | null;
+  travelPreference?: string | null;
+  services?: CompanionServiceRate[];
+  pricing?: Array<{
+    id?: string;
+    category?: string;
+    activityId?: string;
+    activity: string;
+    price: string;
+    hourlyRate?: number;
+    unit?: string;
+    icon: string;
+    durationMinutes?: number;
+  }>;
+  schedule?: string | null;
+  cancellationPolicy?: string | null;
   rules?: string[];
+  serviceAreas?: Array<{ id?: string; area: string; city?: string }>;
+  availabilitySlots?: Array<{ day: string; active: boolean; times: string }>;
+  availability?: {
+    schedulePublished?: boolean;
+    isLiveAvailable?: boolean;
+    sessionDurationMinutes?: number | null;
+    weeklySchedule?: Array<{ day: string; active: boolean; times: string }>;
+    vacationMode?: { enabled: boolean; awayFrom?: string | null; returnOn?: string | null };
+    blockedDatesCount?: number;
+  };
   verifications?: Array<{ label: string; icon: string; color: string }>;
   reviews?: {
     average: number;
     count: number;
-    categories?: { punctuality?: number; communication?: number; behavior?: number };
-    items?: Array<{ id: string; author: string; date: string; activity: string; text: string }>;
+    categories?: { punctuality?: number; communication?: number; behavior?: number } | null;
+    items?: Array<{
+      id: string;
+      author: string;
+      date: string;
+      activity: string;
+      text: string;
+      rating?: number;
+      highlights?: string[];
+    }>;
   };
 }
 
@@ -71,6 +151,8 @@ export interface CompanionFilterParams {
   city?: string;
   minRating?: number;
   maxDistance?: number;
+  lat?: number;
+  lng?: number;
   isOnline?: boolean;
   maxPrice?: number;
   page?: number;
@@ -134,15 +216,43 @@ export const getFeaturedCompanions = async (): Promise<CompanionCard[]> => {
 };
 
 // ─── Get companion detail ─────────────────────────────────────────────────────
-export const getCompanionDetail = async (id: string): Promise<CompanionDetail> => {
-  const res = await customerApiClient.get<CompanionDetail>(`/discovery/companions/${id}`);
+export const getCompanionDetail = async (
+  id: string,
+  opts?: { refresh?: boolean },
+): Promise<CompanionDetail> => {
+  const url = opts?.refresh
+    ? `/discovery/companions/${encodeURIComponent(id)}?refresh=1`
+    : `/discovery/companions/${encodeURIComponent(id)}`;
+  const res = await customerApiClient.get<CompanionDetail>(url);
+  return res.data;
+};
+
+// ─── Get companion availability & slots ───────────────────────────────────────
+export const getCompanionAvailability = async (
+  id: string,
+  params?: { startDate?: string; days?: number; durationHours?: number },
+): Promise<CompanionAvailabilityResponse> => {
+  const res = await customerApiClient.get<CompanionAvailabilityResponse>(
+    `/discovery/companions/${encodeURIComponent(id)}/availability`,
+    params ? { params } : undefined,
+  );
   return res.data;
 };
 
 // ─── Get favorites ─────────────────────────────────────────────────────────────
 export const getFavorites = async (): Promise<CompanionCard[]> => {
-  const res = await customerApiClient.get<CompanionCard[]>('/discovery/favorites');
-  return res.data;
+  const res = await customerApiClient.get<unknown>('/discovery/favorites');
+  const raw: unknown = res.data;
+  const list = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as any).favorites)
+      ? (raw as any).favorites
+      : raw && typeof raw === 'object' && Array.isArray((raw as any).companions)
+        ? (raw as any).companions
+        : raw && typeof raw === 'object' && Array.isArray((raw as any).data)
+          ? (raw as any).data
+          : [];
+  return list.filter((item: any) => Boolean(item && typeof item === 'object' && item.id));
 };
 
 // ─── Add to favorites ─────────────────────────────────────────────────────────
@@ -164,8 +274,10 @@ export const getInterests = async (): Promise<InterestTag[]> => {
 };
 
 // ─── Get booking activities ────────────────────────────────────────────────────
-export const getActivities = async (): Promise<ActivityOption[]> => {
-  const res = await customerApiClient.get<unknown>('/discovery/activities');
+export const getActivities = async (companionId?: string): Promise<ActivityOption[]> => {
+  const res = companionId
+    ? await customerApiClient.get<unknown>('/discovery/activities', { params: { companionId } })
+    : await customerApiClient.get<unknown>('/discovery/activities');
   if (!Array.isArray(res.data)) {
     throw new Error('Customer backend returned an invalid activity list.');
   }

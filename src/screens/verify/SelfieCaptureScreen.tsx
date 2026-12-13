@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,6 @@ import {
   Alert,
   Image,
   ActivityIndicator,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +22,7 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { FlowTracker } from '../../services/flowTracker';
 import * as kycApi from '../../services/api/kyc.api';
 import { pickMedia } from '../../utils/mediaPicker';
+import { extractErrorDetails } from '../../utils/errorHandler';
 
 const { width } = Dimensions.get('window');
 
@@ -34,16 +34,15 @@ export const SelfieCaptureScreen = () => {
   const [selfieUri, setSelfieUri] = useState<string | null>(null);
   const [photoCaptured, setPhotoCaptured] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitLockRef = useRef(false);
 
   useEffect(() => {
     FlowTracker.saveActiveScreen('SelfieCaptureScreen');
   }, []);
 
-  const sampleSelfie = Platform.OS === 'android'
-    ? 'file:///data/data/com.cobuddycustomer/cache/aadhaar_front.png'
-    : 'file:///sdcard/Pictures/aadhaar_front.png';
-
   const handleCapture = () => {
+    setSubmitError(null);
     Alert.alert(
       'Selfie Verification',
       'Take a selfie or select an image for verification:',
@@ -56,13 +55,10 @@ export const SelfieCaptureScreen = () => {
               if (res?.uri) {
                 setSelfieUri(res.uri);
                 setPhotoCaptured(true);
-                return;
               }
-            } catch {
-              // Fallback
+            } catch (err) {
+              setSubmitError(extractErrorDetails(err).displayText);
             }
-            setSelfieUri(sampleSelfie);
-            setPhotoCaptured(true);
           },
         },
         {
@@ -73,20 +69,10 @@ export const SelfieCaptureScreen = () => {
               if (res?.uri) {
                 setSelfieUri(res.uri);
                 setPhotoCaptured(true);
-                return;
               }
-            } catch {
-              // Fallback
+            } catch (err) {
+              setSubmitError(extractErrorDetails(err).displayText);
             }
-            setSelfieUri(sampleSelfie);
-            setPhotoCaptured(true);
-          },
-        },
-        {
-          text: 'Use Test Selfie',
-          onPress: () => {
-            setSelfieUri(sampleSelfie);
-            setPhotoCaptured(true);
           },
         },
         { text: 'Cancel', style: 'cancel' },
@@ -95,20 +81,26 @@ export const SelfieCaptureScreen = () => {
   };
 
   const handleRetake = () => {
+    setSubmitError(null);
     setPhotoCaptured(false);
     setSelfieUri(null);
   };
 
   const handleNext = async () => {
-    if (!selfieUri || isSubmitting) return;
+    if (!selfieUri || submitLockRef.current) return;
+    submitLockRef.current = true;
     setIsSubmitting(true);
+    setSubmitError(null);
     try {
       await kycApi.submitKycSelfie(selfieUri);
-      setIsSubmitting(false);
       navigation.navigate('VerificationProcessingScreen');
     } catch (err: any) {
+      const details = extractErrorDetails(err);
+      setSubmitError(details.displayText);
+      Alert.alert('Selfie Upload Error', details.displayText);
+    } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
-      Alert.alert('Selfie Upload Error', err?.message || 'Failed to submit selfie. Please try again.');
     }
   };
 
@@ -155,6 +147,20 @@ export const SelfieCaptureScreen = () => {
         )}
 
         <View style={styles.bottomBar}>
+          {submitError ? (
+            <View
+              accessibilityRole="alert"
+              style={{
+                marginBottom: 12,
+                padding: 10,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: theme.colors.error,
+                backgroundColor: 'rgba(239, 68, 68, 0.12)',
+              }}>
+              <Text style={{ color: theme.colors.error, fontSize: 13 }}>{submitError}</Text>
+            </View>
+          ) : null}
           {photoCaptured ? (
             <View style={styles.actionRow}>
               <TouchableOpacity

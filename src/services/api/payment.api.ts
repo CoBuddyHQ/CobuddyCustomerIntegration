@@ -12,7 +12,39 @@ export interface RazorpayOrder {
   currency: string;
   keyId?: string;
   description?: string;
+  receipt?: string;
+  reused?: boolean;
+  checkoutPath?: string;
 }
+
+export interface LatestBookingOrderResponse {
+  bookingId: string;
+  bookingStatus: string;
+  paymentStatus: string;
+  totalAmount: number;
+  order: {
+    orderId: string;
+    paymentId?: string | null;
+    bookingId?: string | null;
+    status: string;
+    amount: number;
+    currency: string;
+    createdAt?: string;
+    updatedAt?: string;
+  } | null;
+}
+
+export const resolveCheckoutUrl = (checkoutPath?: string | null): string | null => {
+  if (!checkoutPath || typeof checkoutPath !== 'string') return null;
+  if (/^https?:\/\//i.test(checkoutPath)) return checkoutPath;
+  const base = String(apiClient.defaults?.baseURL || '').replace(/\/+$/, '');
+  if (!base) return null;
+  const rel = checkoutPath.startsWith('/') ? checkoutPath : `/${checkoutPath}`;
+  if (rel.startsWith('/api/v1/') && base.endsWith('/api/v1')) {
+    return `${base.slice(0, -'/api/v1'.length)}${rel}`;
+  }
+  return `${base}${rel}`;
+};
 
 export interface PaymentVerificationData {
   razorpay_order_id: string;
@@ -45,14 +77,34 @@ export const confirmBookingPayment = async (bookingId: string): Promise<{ succes
 };
 
 // ─── Verify booking payment ────────────────────────────────────────────────────
-export const verifyBookingPayment = async (data: PaymentVerificationData): Promise<{ message: string; success: boolean }> => {
-  const res = await apiClient.post<{ message: string; success: boolean }>('/payments/verify', data);
+export const verifyBookingPayment = async (
+  data: PaymentVerificationData,
+): Promise<{ message: string; success?: boolean; bookingStatus?: string; paymentId?: string }> => {
+  const res = await apiClient.post<{ message: string; success?: boolean; bookingStatus?: string; paymentId?: string }>(
+    '/payments/verify',
+    data,
+  );
   return res.data;
 };
 
 // ─── Get order status ─────────────────────────────────────────────────────────
-export const getOrderStatus = async (orderId: string): Promise<{ status: string; orderId: string }> => {
-  const res = await apiClient.get<{ status: string; orderId: string }>(`/payments/order/${orderId}`);
+export const getOrderStatus = async (
+  orderId: string,
+): Promise<{ status: string; orderId: string; paymentId?: string | null; bookingId?: string | null; amount?: number }> => {
+  const res = await apiClient.get<{ status: string; orderId: string; paymentId?: string | null; bookingId?: string | null; amount?: number }>(
+    `/payments/order/${orderId}`,
+  );
+  return res.data;
+};
+
+// ─── Get latest order for booking (checkout drop/network recovery) ────────────
+export const getLatestBookingOrder = async (bookingId: string): Promise<LatestBookingOrderResponse> => {
+  const res = await apiClient.get<LatestBookingOrderResponse>(`/payments/booking/${bookingId}/latest-order`);
+  return res.data;
+};
+
+export const markOrderFailed = async (orderId: string): Promise<{ orderId: string; status: string }> => {
+  const res = await apiClient.post<{ orderId: string; status: string }>(`/payments/order/${orderId}/mark-failed`);
   return res.data;
 };
 

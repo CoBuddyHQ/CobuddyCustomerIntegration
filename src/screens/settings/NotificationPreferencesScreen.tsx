@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ActivityIndicator, Alert, View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
@@ -37,6 +38,7 @@ const CustomSwitch = ({ value, onValueChange, disabled = false, label }: { value
 
 export const NotificationPreferencesScreen = () => { 
   const { t } = useTranslation('settings.notificationPreferences');
+  const navigation = useNavigation<any>();
   const { smartGoBack } = useSmartNavigation();
   
   const [prefs, setPrefs] = useState<NotificationPreferences | null>(null);
@@ -80,6 +82,33 @@ export const NotificationPreferencesScreen = () => {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <TouchableOpacity
+          onPress={() => {
+            const parent = (navigation as any).getParent?.();
+            if (parent) {
+              parent.navigate('HomeTab', { screen: 'NotificationsScreen' });
+            } else {
+              (navigation as any).navigate('MainTabNavigator', {
+                screen: 'HomeTab',
+                params: { screen: 'NotificationsScreen' },
+              });
+            }
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Open All Notifications inbox"
+          style={[styles.card, { marginBottom: 16 }]}
+        >
+          <View style={styles.row}>
+            <View style={styles.meta}>
+              <Text style={styles.title}>All Notifications</Text>
+              <Text style={styles.sub}>
+                View your booking, session, and account inbox anytime (even if device push is off)
+              </Text>
+            </View>
+            <Icon name="chevron-right" size={22} color={theme.colors.primary} />
+          </View>
+        </TouchableOpacity>
+
         {loadFailed ? (
           <TouchableOpacity onPress={() => void loadPreferences()} accessibilityRole="button">
             <Text style={styles.helperText}>Could not load preferences. Tap to retry.</Text>

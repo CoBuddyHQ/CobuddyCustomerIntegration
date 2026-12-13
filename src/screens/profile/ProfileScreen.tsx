@@ -10,6 +10,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { profileApi, CustomerProfile, walletApi } from '../../services/api';
 import { useAuthStore } from '../../store/slices/authStore';
+import { ResumeSessionBanner } from '../../components/session/ResumeSessionBanner';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -31,7 +32,16 @@ export const ProfileScreen = () => {
     React.useCallback(() => {
       let isMounted = true;
       profileApi.getProfile().then(p => {
-        if (isMounted && p) setProfile(p);
+        if (isMounted && p) {
+          setProfile(p);
+          const nextAvatar = p.avatar || (p as any).photoUrl || null;
+          useAuthStore.getState().updateUser({
+            ...(p.name ? { name: p.name } : {}),
+            ...(p.bio !== undefined ? { bio: p.bio } : {}),
+            ...(p.city !== undefined ? { city: p.city } : {}),
+            avatar: nextAvatar,
+          });
+        }
       }).catch(() => {});
 
       profileApi.getProfileCompletion().then(c => {
@@ -110,24 +120,7 @@ export const ProfileScreen = () => {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
-        {/* ── Active Booking Alert ── */}
-        {user.hasActiveBooking && (
-          <TouchableOpacity 
-            style={styles.activeBookingBanner}
-            onPress={() => navigation.navigate('LiveSessionStack', { screen: 'ActiveSessionScreen' })}
-            activeOpacity={0.9} accessibilityRole="button" accessibilityLabel={t('a11yViewActiveSession', 'View your active session')}
-          >
-            <View style={styles.bannerIconBox}>
-              <Icon name="timer-sand" size={20} color={theme.colors.background} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.bannerTitle}>{t('activeSessionTitle', 'Active Session Ongoing')}</Text>
-              <Text style={styles.bannerSubtitle}>{t('activeSessionSub', 'Tap to return to your live meetup.')}</Text>
-            </View>
-            <Icon name="arrow-right-circle" size={24} color={theme.colors.background} />
-          </TouchableOpacity>
-        )}
+        <ResumeSessionBanner />
 
         {/* ── Cinematic Hero Banner ── */}
         <View style={styles.heroShadow}>

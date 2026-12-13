@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -7,39 +7,61 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useAccountStatusStore } from '../../store/slices/accountStatusStore';
+import { useAuthStore } from '../../store/slices/authStore';
 
 export const AccountUnderManualReviewScreen = () => {
   const { t } = useTranslation('system.manualReview');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const reason = useAccountStatusStore((s) => s.reason);
+  const reviewStatus = useAccountStatusStore((s) => s.reviewStatus);
+  const refreshStatus = useAccountStatusStore((s) => s.refreshStatus);
+  const clearAccountStatus = useAccountStatusStore((s) => s.clearAccountStatus);
+  const logout = useAuthStore((s) => s.logout);
+
+  useEffect(() => {
+    void refreshStatus();
+  }, [refreshStatus]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
-      
+
       <View style={styles.content}>
         <View style={styles.iconContainer}>
           <Icon name="clipboard-search-outline" size={72} color={theme.colors.primary} />
         </View>
-        
+
         <Text style={styles.title}>{t('title', 'Under Review')}</Text>
-        <Text style={styles.message}>{t('yourAccountIsCurrentlyUnder', 'Your account is currently under manual review by our Trust & Safety team to ensure a secure environment for everyone.')}</Text>
-        
+        <Text style={styles.message}>
+          {reason || t('yourAccountIsCurrentlyUnder', 'Your account is currently under manual review by our Trust & Safety team to ensure a secure environment for everyone.')}
+        </Text>
+
         <View style={styles.infoBox}>
           <Icon name="clock-outline" size={20} color={theme.colors.textSecondary} />
-          <Text style={styles.infoText}>{t('info', 'This process usually takes 24-48 hours.')}</Text>
+          <Text style={styles.infoText}>
+            {reviewStatus ? `Status: ${reviewStatus}` : t('info', 'This process usually takes 24-48 hours.')}
+          </Text>
         </View>
       </View>
 
       <View style={styles.footer}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.primaryButton}
-          onPress={() => navigation.navigate('SafetySupportStack', { screen: 'SupportCenterScreen' })} accessibilityRole="button" accessibilityLabel={t('a11yContactSupport', 'Contact Support')}
+          onPress={() => void refreshStatus()}
+          accessibilityRole="button"
+          accessibilityLabel="Refresh Status"
         >
-          <Text style={styles.primaryButtonText}>{t('supportBtn', 'Contact Support')}</Text>
+          <Text style={styles.primaryButtonText}>Check Review Status</Text>
         </TouchableOpacity>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.secondaryButton}
-          onPress={() => navigation.navigate('AuthStack')} accessibilityRole="button" accessibilityLabel={t('a11yReturnToLogin', 'Return to Login')}
+          onPress={async () => {
+            await clearAccountStatus();
+            await logout().catch(() => {});
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t('a11yReturnToLogin', 'Return to Login')}
         >
           <Text style={styles.secondaryButtonText}>{t('loginBtn', 'Return to Login')}</Text>
         </TouchableOpacity>

@@ -36,6 +36,13 @@ export const IncomingCallScreen = () => {
   }, [pulseAnim]);
 
   useEffect(() => {
+    const activeState = customerCallManager.getState();
+    const hasValidCall = Boolean(callId || (activeState.callId && activeState.status === 'ringing_in'));
+    if (!hasValidCall && !handledRef.current) {
+      handledRef.current = true;
+      smartGoBack();
+      return;
+    }
     const unsub = customerCallManager.subscribe((callState) => {
       if (callState.status === 'ended' && !handledRef.current) {
         handledRef.current = true;
@@ -43,7 +50,7 @@ export const IncomingCallScreen = () => {
       }
     });
     return unsub;
-  }, [smartGoBack]);
+  }, [callId, smartGoBack]);
 
   const handleAccept = async () => {
     if (handledRef.current || isAccepting) return;

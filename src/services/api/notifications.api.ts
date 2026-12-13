@@ -22,13 +22,49 @@ export interface Notification {
   createdAt: string;
 }
 
-// ─── List notifications ───────────────────────────────────────────────────────
-export const listNotifications = async (page = 1, limit = 20): Promise<Notification[]> => {
+export interface NotificationPage {
+  notifications: Notification[];
+  unreadCount: number;
+  total: number;
+  page: number;
+  hasMore: boolean;
+}
+
+export const listNotificationsPage = async (page = 1, limit = 20): Promise<NotificationPage> => {
   const res = await apiClient.get<any>('/notifications?page=' + page + '&limit=' + limit);
   const data = res.data;
-  if (Array.isArray(data)) return data;
-  if (data?.notifications && Array.isArray(data.notifications)) return data.notifications;
-  return [];
+  if (Array.isArray(data)) {
+    return {
+      notifications: data,
+      unreadCount: data.filter((item: any) => item && item.isRead === false).length,
+      total: data.length,
+      page,
+      hasMore: false,
+    };
+  }
+  const notifications: Notification[] = Array.isArray(data?.notifications) ? data.notifications : [];
+  const total = Number.isFinite(Number(data?.total)) ? Number(data.total) : notifications.length;
+  const unreadCount = Number.isFinite(Number(data?.unreadCount))
+    ? Number(data.unreadCount)
+    : notifications.filter((item: any) => item && item.isRead === false).length;
+  const currentPage = Number.isFinite(Number(data?.page)) ? Number(data.page) : page;
+  const hasMore =
+    typeof data?.hasMore === 'boolean'
+      ? data.hasMore
+      : (currentPage - 1) * limit + notifications.length < total;
+  return {
+    notifications,
+    unreadCount,
+    total,
+    page: currentPage,
+    hasMore,
+  };
+};
+
+// ─── List notifications ───────────────────────────────────────────────────────
+export const listNotifications = async (page = 1, limit = 20): Promise<Notification[]> => {
+  const pageResult = await listNotificationsPage(page, limit);
+  return pageResult.notifications;
 };
 
 // ─── Mark single notification as read ────────────────────────────────────────

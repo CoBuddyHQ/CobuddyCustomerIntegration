@@ -1,0 +1,187 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { theme } from '../../theme';
+import { sessionApi, type Session } from '../../services/api';
+import { resolveSessionClock } from '../../utils/sessionClock';
+import { formatPublicBookingId } from '../../utils/bookingPresentation';
+
+const LIVE_SESSION_STATUSES = new Set(['checked_in', 'active', 'extending', 'in_progress', 'started']);
+
+function formatClockLabel(secs: number): string {
+  const safe = Math.max(0, Math.floor(secs));
+  const h = Math.floor(safe / 3600);
+  const m = Math.floor((safe % 3600) / 60);
+  const s = safe % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+    : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+export const ResumeSessionBanner: React.FC = () => {
+  const navigation = useNavigation<any>();
+  const [liveSession, setLiveSession] = useState<Session | null>(null);
+  const [tickNow, setTickNow] = useState(() => Date.now());
+  const fetchLockRef = useRef(false);
+  const isMountedRef = useRef(true);
+
+  const refreshActiveSession = useCallback(async () => {
+    if (fetchLockRef.current) return;
+    fetchLockRef.current = true;
+    try {
+      const cur = await sessionApi.getCurrentSession();
+      if (!isMountedRef.current) return;
+      const st = String(cur?.status || '').toLowerCase().trim();
+      if (cur?.id && LIVE_SESSION_STATUSES.has(st)) {
+        setLiveSession(cur);
+      } else {
+        setLiveSession(null);
+      }
+    } catch {
+      // Preserve last verified session on transient network failure; explicit terminal status or null clears it.
+    } finally {
+      fetchLockRef.current = false;
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshActiveSession();
+      const poll = setInterval(() => {
+        void refreshActiveSession();
+      }, 10_000);
+      return () => clearInterval(poll);
+    }, [refreshActiveSession]),
+  );
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        setTickNow(Date.now());
+        void refreshActiveSession();
+      }
+    });
+    return () => {
+      isMountedRef.current = false;
+      appSub.remove();
+    };
+  }, [refreshActiveSession]);
+
+  useEffect(() => {
+    if (!liveSession) return;
+    const timer = setInterval(() => setTickNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [liveSession]);
+
+  if (!liveSession) return null;
+
+  const clock = resolveSessionClock(liveSession);
+  const elapsedSec = clock ? Math.max(0, Math.floor((tickNow - clock.startedAtMs) / 1000)) : null;
+  const remainingSec = clock && elapsedSec !== null ? Math.max(0, clock.durationSeconds - elapsedSec) : null;
+  const publicRef = formatPublicBookingId((liveSession as any).bookingRef ?? liveSession.booking?.bookingRef);
+
+  return (
+    <TouchableOpacity
+      style={styles.banner}
+      activeOpacity={0.9}
+      accessibilityRole="button"
+      accessibilityLabel="Resume active session"
+      onPress={() => {
+        const rootNav = (navigation.getParent?.() || navigation) as any;
+        rootNav.navigate('LiveSessionStack', {
+          screen: 'ActiveSessionScreen',
+          params: {
+            sessionId: liveSession.id,
+            bookingId: liveSession.bookingId,
+            companionId: liveSession.companionId,
+            companionName: liveSession.companionName || liveSession.booking?.companionName || 'Companion',
+          },
+        });
+      }}
+    >
+      <View style={styles.leftRow}>
+        <View style={styles.pulseWrap}>
+          <View style={styles.pulseDot} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>
+            Resume Session · {liveSession.companionName || 'Live Meetup'}
+          </Text>
+          <Text style={styles.sub}>
+            {remainingSec !== null
+              ? `${remainingSec > 0 ? `${formatClockLabel(remainingSec)} remaining` : 'Meetup duration reached'} · ${formatClockLabel(elapsedSec ?? 0)} elapsed`
+              : 'Tap to return to your active meetup timer'}
+            {publicRef ? ` · ${publicRef}` : ''}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.ctaPill}>
+        <Text style={styles.ctaText}>Resume Session</Text>
+        <Icon name="arrow-right" size={14} color={theme.colors.background} />
+      </View>
+    </TouchableOpacity>
+  );
+};
+
+const styles = StyleSheet.create({
+  banner: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 4,
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.45)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  leftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 10,
+  },
+  pulseWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(16, 185, 129, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pulseDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: theme.colors.success,
+  },
+  title: {
+    color: theme.colors.textPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  sub: {
+    color: theme.colors.textSecondary,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  ctaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 12,
+  },
+  ctaText: {
+    color: theme.colors.background,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+});

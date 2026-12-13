@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
+  AppState,
   View,
   Text,
   StyleSheet,
@@ -7,17 +8,26 @@ import {
   ScrollView,
   StatusBar,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRoute, RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useRoute, RouteProp } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
 import { bookingApi, Booking as BookingApiType } from '../../services/api';
-import { confirmBookingPayment } from '../../services/api/payment.api';
+import {
+  createBookingOrder,
+  getLatestBookingOrder,
+  getOrderStatus,
+  resolveCheckoutUrl,
+  verifyBookingPayment,
+} from '../../services/api/payment.api';
+import { useAuthStore } from '../../store/slices/authStore';
 import { FlowTracker } from '../../services/flowTracker';
-import { formatBookingAmount, normalizePaymentState } from '../../utils/bookingPresentation';
+import { formatBookingAmount, formatPublicBookingId, normalizePaymentState } from '../../utils/bookingPresentation';
 
 type PaymentScreenRouteProp = RouteProp<RootStackParamList, 'PaymentScreen'>;
 
@@ -26,66 +36,222 @@ export const PaymentScreen: React.FC = () => {
   const { smartGoBack } = useSmartNavigation();
 
   const bookingId = route.params?.bookingId;
+  const userId = useAuthStore((s) => s.user?.id);
+  const pendingKey = userId && bookingId ? `payment_pending_${userId}_${bookingId}` : null;
 
   const [booking, setBooking] = useState<BookingApiType | null>(null);
   const [isLoadingBooking, setIsLoadingBooking] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+  const [reconciliationPending, setReconciliationPending] = useState(false);
+  const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
+  const [activeCheckoutUrl, setActiveCheckoutUrl] = useState<string | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
+  const payLockRef = useRef(false);
+  const isMountedRef = useRef(true);
+
+  const syncAuthoritativePaymentState = useCallback(async (showSpinner = false) => {
+    if (!bookingId) {
+      if (isMountedRef.current) {
+        setLoadError(true);
+        setIsLoadingBooking(false);
+      }
+      return;
+    }
+    if (showSpinner && isMountedRef.current) {
+      setIsLoadingBooking(true);
+    }
+    try {
+      const [fetchedBooking, latestOrderRes, savedPendingRaw] = await Promise.all([
+        bookingApi.getBooking(bookingId),
+        getLatestBookingOrder(bookingId).catch(() => null),
+        pendingKey ? AsyncStorage.getItem(pendingKey).catch(() => null) : Promise.resolve(null),
+      ]);
+      if (!isMountedRef.current) return;
+
+      if (!fetchedBooking) {
+        setLoadError(true);
+        return;
+      }
+
+      setBooking(fetchedBooking);
+      setLoadError(false);
+
+      const bookingStatusNorm = String(fetchedBooking.status || '').toLowerCase();
+      const paymentNorm = normalizePaymentState(fetchedBooking.paymentStatus);
+      const isServerPaid = paymentNorm === 'completed' && bookingStatusNorm === 'confirmed';
+
+      if (isServerPaid) {
+        setPaymentSuccess(true);
+        setReconciliationPending(false);
+        setActiveOrderId(latestOrderRes?.order?.orderId || null);
+        setActiveCheckoutUrl(null);
+        setPaymentError(null);
+        if (pendingKey) {
+          await AsyncStorage.removeItem(pendingKey).catch(() => {});
+        }
+        return;
+      }
+
+      // Check latest server order or persisted local orderId for dropped/interrupted checkouts
+      let recoveredOrder = latestOrderRes?.order || null;
+      if (!recoveredOrder && savedPendingRaw) {
+        try {
+          const parsed = JSON.parse(savedPendingRaw) as { orderId?: string };
+          if (parsed?.orderId) {
+            const ord = await getOrderStatus(parsed.orderId).catch(() => null);
+            if (ord) {
+              recoveredOrder = {
+                orderId: ord.orderId,
+                status: ord.status,
+                paymentId: ord.paymentId,
+                bookingId: ord.bookingId,
+                amount: Number(ord.amount || 0),
+                currency: 'INR',
+              };
+            }
+          }
+        } catch {
+          // Ignore malformed local recovery marker
+        }
+      }
+
+      if (!isMountedRef.current) return;
+
+      if (recoveredOrder?.status === 'paid' && bookingStatusNorm !== 'confirmed') {
+        setPaymentSuccess(false);
+        setReconciliationPending(true);
+        setActiveOrderId(recoveredOrder.orderId);
+        setPaymentError(null);
+      } else if (recoveredOrder?.status === 'created') {
+        setPaymentSuccess(false);
+        setReconciliationPending(false);
+        setActiveOrderId(recoveredOrder.orderId);
+      } else if (recoveredOrder?.status === 'failed') {
+        setPaymentSuccess(false);
+        setReconciliationPending(false);
+        setActiveOrderId(null);
+        setPaymentError('Your previous payment attempt failed or was superseded. Tap Retry Payment to continue.');
+        if (pendingKey) {
+          await AsyncStorage.removeItem(pendingKey).catch(() => {});
+        }
+      } else {
+        setPaymentSuccess(false);
+        setReconciliationPending(false);
+      }
+    } catch {
+      if (isMountedRef.current) setLoadError(true);
+    } finally {
+      if (showSpinner && isMountedRef.current) {
+        setIsLoadingBooking(false);
+      }
+    }
+  }, [bookingId, pendingKey]);
 
   const handlePay = async () => {
-    if (!bookingId || isProcessing) return;
+    if (!bookingId || isProcessing || payLockRef.current || paymentSuccess || reconciliationPending) return;
+    payLockRef.current = true;
     setIsProcessing(true);
     setPaymentError(null);
     try {
-      const res = await confirmBookingPayment(bookingId);
-      if (res.success) {
+      // Recheck authoritative booking & price immediately before starting checkout
+      const latestBooking = await bookingApi.getBooking(bookingId);
+      if (!isMountedRef.current) return;
+      setBooking(latestBooking);
+
+      const latestPayState = normalizePaymentState(latestBooking.paymentStatus);
+      const latestStatus = String(latestBooking.status || '').toLowerCase();
+      if (latestPayState === 'completed' && latestStatus === 'confirmed') {
         setPaymentSuccess(true);
-        setTimeout(() => {
-          smartGoBack();
-        }, 1500);
-      } else {
-        setPaymentError(res.message || 'Payment could not be processed.');
+        if (pendingKey) await AsyncStorage.removeItem(pendingKey).catch(() => {});
+        return;
       }
+      if (latestStatus !== 'accepted') {
+        throw new Error(`This booking cannot be paid right now (status: ${latestBooking.status}).`);
+      }
+
+      const currentServerTotal = latestBooking?.pricing?.totalAmount ?? latestBooking?.totalAmount;
+      if (
+        typeof totalAmount === 'number' &&
+        typeof currentServerTotal === 'number' &&
+        Math.round(currentServerTotal) !== Math.round(totalAmount)
+      ) {
+        setPaymentError(
+          `Booking price updated to ${formatBookingAmount(currentServerTotal)}. Review the updated breakdown and tap Pay again.`,
+        );
+        return;
+      }
+
+      const order = await createBookingOrder(bookingId);
+      if (!isMountedRef.current) return;
+
+      setActiveOrderId(order.orderId);
+      if (pendingKey) {
+        await AsyncStorage.setItem(
+          pendingKey,
+          JSON.stringify({
+            orderId: order.orderId,
+            bookingId,
+            amount: currentServerTotal,
+            updatedAt: Date.now(),
+          }),
+        ).catch(() => {});
+      }
+
+      if (typeof __DEV__ !== 'undefined' && __DEV__ && order.orderId.startsWith('order_sim_')) {
+        const res = await verifyBookingPayment({
+          razorpay_order_id: order.orderId,
+          razorpay_payment_id: `pay_sim_${Date.now()}`,
+          razorpay_signature: 'simulated_signature',
+          bookingId,
+        });
+        await syncAuthoritativePaymentState(false);
+        if (res.bookingStatus !== 'confirmed') {
+          setReconciliationPending(true);
+          return;
+        }
+        setPaymentSuccess(true);
+        return;
+      }
+
+      const checkoutUrl = resolveCheckoutUrl(order.checkoutPath);
+      if (!checkoutUrl) {
+        throw new Error('Checkout gateway URL is unavailable from Customer Backend.');
+      }
+      setActiveCheckoutUrl(checkoutUrl);
+      await Linking.openURL(checkoutUrl);
     } catch (err: any) {
-      setPaymentError(err?.response?.data?.message || err?.message || 'Payment failed. Please try again.');
+      if (isMountedRef.current) {
+        setPaymentError(err?.response?.data?.message || err?.message || 'Payment could not be completed. Please retry.');
+      }
     } finally {
-      setIsProcessing(false);
+      payLockRef.current = false;
+      if (isMountedRef.current) {
+        setIsProcessing(false);
+      }
     }
   };
 
   useEffect(() => {
+    isMountedRef.current = true;
     FlowTracker.saveActiveScreen('PaymentScreen');
-  }, []);
-
-  // Fetch authoritative booking and price data from the Customer Backend.
-  useEffect(() => {
-    let isMounted = true;
-
-    const loadData = async () => {
-      setIsLoadingBooking(true);
-      setLoadError(false);
-      try {
-        if (!bookingId) throw new Error('Booking identifier unavailable.');
-        const fetchedBooking = await bookingApi.getBooking(bookingId);
-        if (isMounted && fetchedBooking) {
-          setBooking(fetchedBooking);
-        } else if (isMounted) {
-          setLoadError(true);
-        }
-      } catch {
-        if (isMounted) setLoadError(true);
-      } finally {
-        if (isMounted) setIsLoadingBooking(false);
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void syncAuthoritativePaymentState(false);
       }
-    };
-
-    loadData();
+    });
     return () => {
-      isMounted = false;
+      isMountedRef.current = false;
+      appSub.remove();
     };
-  }, [bookingId]);
+  }, [syncAuthoritativePaymentState]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void syncAuthoritativePaymentState(true);
+    }, [syncAuthoritativePaymentState]),
+  );
 
   // Display only amounts returned by the Customer Backend.
   const durationHours = booking?.pricing?.durationHours ?? booking?.durationHours ?? booking?.duration;
@@ -155,6 +321,11 @@ export const PaymentScreen: React.FC = () => {
             <View style={styles.bookingDetails}>
               <Text style={styles.companionName}>{companionName}</Text>
               <Text style={styles.activityTitle}>{activityName}</Text>
+              {formatPublicBookingId((booking as any)?.bookingRef) ? (
+                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.colors.primary, marginBottom: 4 }}>
+                  Booking ID: {formatPublicBookingId((booking as any)?.bookingRef)}
+                </Text>
+              ) : null}
               <View style={styles.infoRow}>
                 <Icon name="calendar-clock" size={14} color={theme.colors.textSecondary} />
                 <Text style={styles.infoText}>{[formattedDate, timeSlot].filter(Boolean).join(' • ')}</Text>
@@ -217,6 +388,74 @@ export const PaymentScreen: React.FC = () => {
           </View>
         </View>
 
+        {paymentSuccess && (
+          <View accessibilityRole="alert" style={[styles.card, { borderColor: theme.colors.success, backgroundColor: 'rgba(16,185,129,0.12)' }]}>
+            <Text style={{ color: theme.colors.success, fontWeight: '700', fontSize: 15 }}>Payment successful</Text>
+            <Text style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: 4 }}>
+              Confirmed by the Customer Backend{activeOrderId ? ` (Order: ${activeOrderId})` : ''}.
+            </Text>
+            <TouchableOpacity
+              onPress={() => smartGoBack()}
+              accessibilityRole="button"
+              style={{ marginTop: 10, alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: theme.colors.success }}
+            >
+              <Text style={{ color: theme.colors.background, fontWeight: '700', fontSize: 12 }}>Back to Booking</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {reconciliationPending && (
+          <View accessibilityRole="alert" style={[styles.card, { borderColor: theme.colors.warning, backgroundColor: 'rgba(245,158,11,0.12)' }]}>
+            <Text style={{ color: theme.colors.warning, fontWeight: '700', fontSize: 14 }}>Payment Captured — Reconciliation Pending</Text>
+            <Text style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: 4 }}>
+              Your payment was received by Razorpay. Tap Refresh Status to sync booking confirmation.
+            </Text>
+            <TouchableOpacity
+              onPress={() => void syncAuthoritativePaymentState(false)}
+              accessibilityRole="button"
+              style={{ marginTop: 10, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: theme.colors.primary }}
+            >
+              <Text style={{ color: theme.colors.background, fontWeight: '700', fontSize: 12 }}>Refresh Status</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {activeOrderId && !paymentSuccess && !reconciliationPending && (
+          <View style={[styles.card, { borderColor: 'rgba(212,175,55,0.35)' }]}>
+            <Text style={{ color: theme.colors.primary, fontWeight: '700', fontSize: 13 }}>
+              Checkout in Progress (Order: {activeOrderId})
+            </Text>
+            <Text style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: 4 }}>
+              Complete payment in Razorpay Checkout, then return here or tap Check Payment Status.
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+              <TouchableOpacity
+                onPress={() => void syncAuthoritativePaymentState(false)}
+                accessibilityRole="button"
+                style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: theme.colors.primary }}
+              >
+                <Text style={{ color: theme.colors.background, fontWeight: '700', fontSize: 12 }}>Check Payment Status</Text>
+              </TouchableOpacity>
+              {activeCheckoutUrl ? (
+                <TouchableOpacity
+                  onPress={() => { void Linking.openURL(activeCheckoutUrl); }}
+                  accessibilityRole="button"
+                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.primary }}
+                >
+                  <Text style={{ color: theme.colors.primary, fontWeight: '700', fontSize: 12 }}>Reopen Checkout</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          </View>
+        )}
+
+        {paymentError && (
+          <View accessibilityRole="alert" style={styles.errorBox}>
+            <Icon name="alert-circle-outline" size={20} color={theme.colors.error} />
+            <Text style={styles.errorText}>{paymentError}</Text>
+          </View>
+        )}
+
         {loadError && (
           <View style={styles.errorBox}>
             <Icon name="alert-circle-outline" size={20} color={theme.colors.error} />
@@ -233,8 +472,8 @@ export const PaymentScreen: React.FC = () => {
         </View>
 
         <TouchableOpacity
-          style={[styles.payButton, (isProcessing || paymentSuccess) && styles.payButtonDisabled]}
-          disabled={isProcessing || paymentSuccess}
+          style={[styles.payButton, (isProcessing || paymentSuccess || reconciliationPending || loadError) && styles.payButtonDisabled]}
+          disabled={isProcessing || paymentSuccess || reconciliationPending || loadError}
           onPress={handlePay}
           activeOpacity={0.85}
           accessibilityRole="button"
@@ -245,7 +484,13 @@ export const PaymentScreen: React.FC = () => {
           ) : (
             <>
               <Icon name="credit-card-outline" size={18} color={theme.colors.background} />
-              <Text style={styles.payButtonText}>Pay {formatBookingAmount(totalAmount)}</Text>
+              <Text style={styles.payButtonText}>
+                {paymentSuccess
+                  ? 'Paid'
+                  : paymentError
+                    ? `Retry Pay ${formatBookingAmount(totalAmount)}`
+                    : `Pay ${formatBookingAmount(totalAmount)}`}
+              </Text>
             </>
           )}
         </TouchableOpacity>

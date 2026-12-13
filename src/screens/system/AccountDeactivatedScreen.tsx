@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -7,37 +7,69 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useAccountStatusStore } from '../../store/slices/accountStatusStore';
+import { useAuthStore } from '../../store/slices/authStore';
 
 export const AccountDeactivatedScreen = () => {
   const { t } = useTranslation('system.deactivated');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const reason = useAccountStatusStore((s) => s.reason);
+  const appealEligible = useAccountStatusStore((s) => s.appealEligible);
+  const latestAppeal = useAccountStatusStore((s) => s.latestAppeal);
+  const refreshStatus = useAccountStatusStore((s) => s.refreshStatus);
+  const clearAccountStatus = useAccountStatusStore((s) => s.clearAccountStatus);
+  const logout = useAuthStore((s) => s.logout);
+
+  useEffect(() => {
+    void refreshStatus();
+  }, [refreshStatus]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
-      
+
       <View style={styles.content}>
         <View style={styles.iconContainer}>
           <Icon name="account-off-outline" size={72} color={theme.colors.textSecondary} />
         </View>
-        
+
         <Text style={styles.title}>{t('title', 'Account Deactivated')}</Text>
-        <Text style={styles.message}>{t('yourAccountIsCurrentlyDeactivated', 'Your account is currently deactivated. Your profile is hidden, and you won\'t receive new booking requests or messages.')}</Text>
+        <Text style={styles.message}>
+          {reason || t('yourAccountIsCurrentlyDeactivated', 'Your account is currently deactivated. Your profile is hidden, and you won\'t receive new booking requests or messages.')}
+        </Text>
+        {latestAppeal ? (
+          <View style={{ marginTop: 16, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, backgroundColor: 'rgba(212, 175, 55, 0.12)', borderWidth: 1, borderColor: 'rgba(212, 175, 55, 0.35)' }}>
+            <Text style={{ color: theme.colors.primary, fontWeight: '700', textAlign: 'center', fontSize: 13 }}>
+              {`Request ${latestAppeal.referenceCode || ''} · Status: ${latestAppeal.status}`}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.footer}>
-        <TouchableOpacity 
-          style={styles.primaryButton}
-          onPress={() => navigation.navigate('AccountReactivationRequestScreen')} accessibilityRole="button" accessibilityLabel={t('a11yReactivateAccount', 'Reactivate Account')}
-        >
-          <Text style={styles.primaryButtonText}>{t('reactivateBtn', 'Reactivate Account')}</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity 
+        {appealEligible ? (
+          <TouchableOpacity
+            style={styles.primaryButton}
+            onPress={() => navigation.navigate('AccountReactivationRequestScreen')}
+            accessibilityRole="button"
+            accessibilityLabel={t('a11yReactivateAccount', 'Reactivate Account')}
+          >
+            <Text style={styles.primaryButtonText}>
+              {latestAppeal ? 'View Reactivation Status' : t('reactivateBtn', 'Reactivate Account')}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+
+        <TouchableOpacity
           style={styles.secondaryButton}
-          onPress={() => navigation.navigate('SafetySupportStack', { screen: 'SupportCenterScreen' })} accessibilityRole="button" accessibilityLabel={t('a11yContactSupport', 'Contact Support')}
+          onPress={async () => {
+            await clearAccountStatus();
+            await logout().catch(() => {});
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Sign Out"
         >
-          <Text style={styles.secondaryButtonText}>{t('supportBtn', 'Contact Support')}</Text>
+          <Text style={styles.secondaryButtonText}>Return to Login</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>

@@ -16,6 +16,8 @@ import { useAuthStore } from '../../store/slices/authStore';
 import { useAdminValues } from '../../config/adminValues';
 import { discoveryApi, CompanionCard as CompanionCardType } from '../../services/api';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
+import { useNotificationBadgeStore } from '../../store/slices/notificationBadgeStore';
+import { ResumeSessionBanner } from '../../components/session/ResumeSessionBanner';
 
 const DEFAULT_CATEGORIES: discoveryApi.HomeCategory[] = [
   { id: 'coffee', title: 'Coffee Meetups', icon: 'coffee', color: '#D4AF37' },
@@ -45,6 +47,11 @@ export const HomeDashboardScreen = () => {
   const [activeBooking, setActiveBooking] = useState<any | null>(null);
 
   const { user, updateUser } = useAuthStore();
+  const badgeAccountId = useNotificationBadgeStore((s) => s.accountId);
+  const badgeUnreadCount = useNotificationBadgeStore((s) => s.unreadCount);
+  const setGlobalUnreadCount = useNotificationBadgeStore((s) => s.setUnreadCount);
+  const effectiveNotificationCount =
+    user?.id && badgeAccountId === String(user.id) ? badgeUnreadCount : notificationCount;
   const admin = useAdminValues();
   const selectedInterests = useUserPreferencesStore(selectInterests);
 
@@ -95,7 +102,9 @@ export const HomeDashboardScreen = () => {
           setSpecialEvents((homeData as any).specialEvents);
         }
         setCampaignsAvailable(homeData.campaignsAvailable !== false);
-        setNotificationCount(homeData.quickAccess?.notificationCount || 0);
+        const serverNotifCount = homeData.quickAccess?.notificationCount || 0;
+        setNotificationCount(serverNotifCount);
+        setGlobalUnreadCount(serverNotifCount, user?.id ? String(user.id) : null);
         setBookingCount(homeData.quickAccess?.bookingCount || 0);
         setActiveBooking(homeData.activeBooking || null);
 
@@ -158,10 +167,10 @@ export const HomeDashboardScreen = () => {
           <Text style={styles.logoText}>{t('appName', 'CoBuddy')}</Text>
         </View>
         <View style={styles.topRightIcons}>
-          <TouchableOpacity style={styles.iconBtn} activeOpacity={0.7} onPress={() => navigation.navigate('NotificationsScreen')} accessibilityRole="button" accessibilityLabel={t('a11yNotifications', 'Notifications')}>
-            {notificationCount > 0 && (
+          <TouchableOpacity style={styles.iconBtn} activeOpacity={0.7} onPress={() => navigation.navigate('NotificationsScreen')} accessibilityRole="button" accessibilityLabel={t('a11yNotifications', 'All Notifications')}>
+            {effectiveNotificationCount > 0 && (
               <View style={styles.notifBadge}>
-                <Text style={styles.notifBadgeText}>{notificationCount > 9 ? '9+' : notificationCount}</Text>
+                <Text style={styles.notifBadgeText}>{effectiveNotificationCount > 9 ? '9+' : effectiveNotificationCount}</Text>
               </View>
             )}
             <Icon name="bell-outline" size={24} color={theme.colors.textSecondary} />
@@ -181,7 +190,8 @@ export const HomeDashboardScreen = () => {
           />
         }
       >
-        
+        <ResumeSessionBanner />
+
         {/* Welcome Section */}
         <View style={styles.welcomeSection}>
           <Text style={styles.welcomeText}>{t('greeting', 'Welcome,')} <Text style={styles.welcomeName}>{user?.name || 'Member'}</Text></Text>

@@ -1,19 +1,47 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, TextInput, KeyboardAvoidingView, Platform, Alert, Image, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  StatusBar,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+  Alert,
+  Image,
+  ActivityIndicator,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { launchImageLibrary } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useAdminValues } from '../../config/adminValues';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
-import { accountApi, profileApi } from '../../services/api';
-import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
-import { extractErrorMessage } from '../../utils/errorHandler';
+import { AppBottomSheet } from '../../components/ui/AppBottomSheet';
+import { accountApi, profileApi, TokenStorage } from '../../services/api';
+import { extractErrorDetails } from '../../utils/errorHandler';
+import { pickMedia, PickerMode } from '../../utils/mediaPicker';
+import { queryClient } from '../../services/serverState/queryClient';
+import {
+  clearPendingProfileEdit,
+  getPendingProfileEdit,
+  PendingProfileEdit,
+  savePendingProfileEdit,
+} from '../../services/pendingProfileEdits';
 import { useAuthStore } from '../../store/slices/authStore';
+import { useUserPreferencesStore } from '../../store/slices/userPreferencesStore';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+
+interface StagedPhotoPreview {
+  uri: string;
+  type: string;
+  name?: string;
+  uploadedUrl?: string;
+}
 
 export const EditProfileScreen = () => {
   const { t } = useTranslation('profile.edit');
@@ -22,125 +50,348 @@ export const EditProfileScreen = () => {
   const route = useRoute<RouteProp<RootStackParamList, 'EditProfileScreen'>>();
   const admin = useAdminValues();
   const interestsData = admin.activityCategories;
-  
+
   const { user, updateUser } = useAuthStore();
+  const userId = user?.id;
+
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [photoUploadError, setPhotoUploadError] = useState<string | null>(null);
+  const [stagedPhoto, setStagedPhoto] = useState<StagedPhotoPreview | null>(null);
+  const [showPhotoSourceSheet, setShowPhotoSourceSheet] = useState(false);
+
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+  const [profileLoadError, setProfileLoadError] = useState<string | null>(null);
+  const [pendingSync, setPendingSync] = useState<PendingProfileEdit | null>(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
+
   const [form, setForm] = useState({
-      name: '',
-      bio: '',
-      city: '',
-      avatarUrl: user?.avatar || '',
-      languages: [] as string[],
-      langIds: [] as string[],
-      interests: [] as { id: string; label: string; icon: string }[],
+    name: '',
+    bio: '',
+    city: '',
+    avatarUrl: user?.avatar || '',
+    languages: [] as string[],
+    langIds: [] as string[],
+    interests: [] as { id: string; label: string; icon: string }[],
   });
 
-  useEffect(() => {
-    setAvatarFailed(false);
-  }, [form.avatarUrl]);
+  const isMountedRef = useRef(true);
+  const isDirtyRef = useRef(false);
+  const loadedForUserRef = useRef<string | null>(null);
+  const fetchInFlightRef = useRef(false);
+  const saveLockRef = useRef(false);
+  const uploadLockRef = useRef(false);
+  const interestsDataRef = useRef(interestsData);
+  interestsDataRef.current = interestsData;
 
   useEffect(() => {
-    let isMounted = true;
-    setIsLoadingProfile(true);
-    syncRemoteConfigAndMasterData(true).catch(() => {});
-    profileApi.getProfile().then(p => {
-      if (isMounted && p) {
-        setForm(prev => ({
-          ...prev,
-          name: p.name || '',
-          bio: p.bio || '',
-          city: p.city || '',
-          avatarUrl: p.avatar || user?.avatar || '',
-          languages: p.spokenLanguages || [],
-          langIds: p.spokenLanguages || [],
-          interests: (p.interests || []).map((id: string) =>
-            interestsData.find(d => d.id === id || d.label === id) || { id, label: id, icon: 'star' },
-          ),
-        }));
-      }
-    }).catch(() => {}).finally(() => {
-      if (isMounted) setIsLoadingProfile(false);
-    });
+    isMountedRef.current = true;
     return () => {
-      isMounted = false;
+      isMountedRef.current = false;
     };
-    // Run once on mount; re-running on interestsData updates causes repeated reload/reset loops
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Handle incoming params from sub-screens (Location, Interests, Languages)
+  const displayedAvatarUri = stagedPhoto?.uri || form.avatarUrl;
   useEffect(() => {
-      if (route.params?.updatedCity) {
-          setForm(prev => ({ ...prev, city: (route.params?.updatedCity as string) }));
-      }
-      if (route.params?.updatedInterests) {
-          // Map IDs back to full interest objects for rendering the grid
-          const newInterests = route.params.updatedInterests.map((id: string) => {
-              return interestsData.find(i => i.id === id || i.label === id) || { id, label: id, icon: 'star' };
-          });
-          setForm(prev => ({ ...prev, interests: newInterests }));
-      }
-      if (route.params?.updatedLanguages) {
-          setForm(prev => ({ 
-              ...prev, 
-              languages: (route.params?.updatedLanguages as string[]),
-              langIds: (route.params?.updatedLangIds as string[]) || prev.langIds 
-          }));
-      }
-  }, [route.params, interestsData]);
+    setAvatarFailed(false);
+  }, [displayedAvatarUri]);
 
-  const updateForm = (key: string, value: string) => {
-      setForm(prev => ({ ...prev, [key]: value }));
+  const loadProfileFromServer = useCallback(
+    async (forceReload = false) => {
+      const targetKey = userId || '__anon__';
+      if (fetchInFlightRef.current) return;
+      if (!forceReload && loadedForUserRef.current === targetKey) return;
+
+      fetchInFlightRef.current = true;
+      if (loadedForUserRef.current !== targetKey || forceReload) {
+        setIsLoadingProfile(true);
+      }
+      setProfileLoadError(null);
+
+      try {
+        const [p, savedPending] = await Promise.all([
+          profileApi.getProfile(),
+          getPendingProfileEdit(userId),
+        ]);
+        if (!isMountedRef.current) return;
+        loadedForUserRef.current = targetKey;
+        if (p) {
+          setPendingSync(savedPending);
+          const catalog = interestsDataRef.current || [];
+          const interestSource = savedPending?.interests || p.interests || [];
+          const langSource = savedPending?.langIds || p.spokenLanguages || [];
+          setForm((prev) => {
+            if (isDirtyRef.current && !forceReload) {
+              return {
+                ...prev,
+                avatarUrl: p.avatar || prev.avatarUrl || '',
+              };
+            }
+            return {
+              ...prev,
+              name: savedPending?.name ?? p.name ?? '',
+              bio: savedPending?.bio ?? p.bio ?? '',
+              city: savedPending?.city ?? p.city ?? '',
+              avatarUrl: p.avatar || '',
+              languages: langSource,
+              langIds: langSource,
+              interests: interestSource.map(
+                (id: string) =>
+                  catalog.find((d) => d.id === id || d.label === id) || {
+                    id,
+                    label: id,
+                    icon: 'star',
+                  },
+              ),
+            };
+          });
+        }
+      } catch (err) {
+        if (isMountedRef.current) {
+          setProfileLoadError(extractErrorDetails(err).displayText);
+        }
+      } finally {
+        fetchInFlightRef.current = false;
+        if (isMountedRef.current) {
+          setIsLoadingProfile(false);
+        }
+      }
+    },
+    [userId],
+  );
+
+  useEffect(() => {
+    void loadProfileFromServer(false);
+  }, [loadProfileFromServer]);
+
+  // Consume sub-screen params once and clear them so focus/config rerenders never replay edits.
+  useEffect(() => {
+    const params = route.params;
+    if (!params) return;
+    const { updatedCity, updatedInterests, updatedLanguages, updatedLangIds } = params;
+    if (!updatedCity && !updatedInterests && !updatedLanguages) return;
+
+    isDirtyRef.current = true;
+    const catalog = interestsDataRef.current || [];
+    setForm((prev) => ({
+      ...prev,
+      ...(updatedCity ? { city: updatedCity } : {}),
+      ...(updatedInterests
+        ? {
+            interests: updatedInterests.map(
+              (id: string) =>
+                catalog.find((i) => i.id === id || i.label === id) || {
+                  id,
+                  label: id,
+                  icon: 'star',
+                },
+            ),
+          }
+        : {}),
+      ...(updatedLanguages
+        ? {
+            languages: updatedLanguages,
+            langIds: updatedLangIds || prev.langIds,
+          }
+        : {}),
+    }));
+
+    navigation.setParams({
+      updatedCity: undefined,
+      updatedInterests: undefined,
+      updatedLanguages: undefined,
+      updatedLangIds: undefined,
+    } as any);
+  }, [
+    route.params?.updatedCity,
+    route.params?.updatedInterests,
+    route.params?.updatedLanguages,
+    route.params?.updatedLangIds,
+    navigation,
+  ]);
+
+  const updateForm = (key: 'name' | 'bio' | 'city', value: string) => {
+    isDirtyRef.current = true;
+    setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleChangePhoto = async () => {
+  const handleSelectPhotoMode = async (mode: PickerMode) => {
+    setShowPhotoSourceSheet(false);
+    if (isUploadingPhoto || uploadLockRef.current) return;
+    const asset = await pickMedia(mode, { mediaType: 'photo', quality: 0.8 });
+    if (!asset?.uri) return;
+    isDirtyRef.current = true;
+    setPhotoUploadError(null);
+    setUploadProgress(0);
+    setStagedPhoto({
+      uri: asset.uri,
+      type: asset.type || 'image/jpeg',
+      name: asset.name || 'profile.jpg',
+    });
+  };
+
+  const handleCancelStagedPhoto = () => {
     if (isUploadingPhoto) return;
+    setStagedPhoto(null);
+    setPhotoUploadError(null);
+    setUploadProgress(0);
+  };
+
+  const uploadStagedPhotoNow = async (photo: StagedPhotoPreview): Promise<string> => {
+    if (photo.uploadedUrl) return photo.uploadedUrl;
+    if (uploadLockRef.current) {
+      throw new Error('Photo upload is already in progress.');
+    }
+    uploadLockRef.current = true;
+    setIsUploadingPhoto(true);
+    setUploadProgress(1);
+    setPhotoUploadError(null);
     try {
-      const result = await launchImageLibrary({ mediaType: 'photo', quality: 0.8 });
-      if (result.didCancel || !result.assets?.[0]?.uri) return;
-      const asset = result.assets[0];
-      setIsUploadingPhoto(true);
-      const res = await profileApi.uploadProfilePhoto(asset.uri!, asset.type || 'image/jpeg');
-      if (res?.photoUrl) {
-        updateForm('avatarUrl', res.photoUrl);
-        updateUser({ avatar: res.photoUrl });
+      const res = await profileApi.uploadProfilePhoto(
+        photo.uri,
+        photo.type || 'image/jpeg',
+        (pct) => {
+          if (isMountedRef.current) setUploadProgress(pct);
+        },
+        photo.name,
+      );
+      if (!res?.photoUrl) {
+        throw new Error('The Customer Backend did not return a saved photo URL.');
       }
+      if (isMountedRef.current) {
+        setStagedPhoto((cur) => (cur ? { ...cur, uploadedUrl: res.photoUrl } : cur));
+        setUploadProgress(100);
+      }
+      return res.photoUrl;
     } catch (error) {
-      Alert.alert(t('errorTitle', 'Photo upload failed'), extractErrorMessage(error));
+      const msg = extractErrorDetails(error).displayText;
+      if (isMountedRef.current) {
+        setPhotoUploadError(msg);
+      }
+      throw error;
     } finally {
-      setIsUploadingPhoto(false);
+      uploadLockRef.current = false;
+      if (isMountedRef.current) {
+        setIsUploadingPhoto(false);
+      }
     }
   };
 
   const handleSave = async () => {
-      if (!form.name.trim()) {
-          Alert.alert(t('errorTitle', 'Error'), t('errorEmptyName', 'Display name cannot be empty.'));
-          return;
-      }
-      setIsSaving(true);
-      try {
-        await profileApi.updateProfile({
-          name: form.name.trim(),
-          bio: form.bio.trim(),
-          city: form.city,
-        });
+    if (saveLockRef.current || isSaving) return;
+    if (profileLoadError) {
+      Alert.alert(
+        t('errorTitle', 'Profile Not Loaded'),
+        'Reload your profile from the server before saving changes.',
+      );
+      return;
+    }
+    if (!form.name.trim()) {
+      Alert.alert(
+        t('errorTitle', 'Error'),
+        t('errorEmptyName', 'Display name cannot be empty.'),
+      );
+      return;
+    }
 
-        if (form.interests && form.interests.length > 0) {
-          const interestLabels = form.interests.map(i => i.label || i.id);
-          await profileApi.updateInterests(interestLabels);
-        }
-        if (form.langIds && form.langIds.length > 0) {
-          await accountApi.updateLanguages({ spokenLanguages: form.langIds });
-        }
-        Alert.alert(t('successTitle', 'Success'), t('successProfileUpdate', 'Profile updated successfully!'), [{ text: t('ok', 'OK'), onPress: () => smartGoBack() }]);
-      } catch (error: unknown) {
-        Alert.alert(t('errorTitle', 'Unable to save'), extractErrorMessage(error));
-      } finally {
+    saveLockRef.current = true;
+    setIsSaving(true);
+    const cleanName = form.name.trim();
+    const cleanBio = form.bio.trim();
+    const interestLabels = (form.interests || []).map((i) => i.label || i.id);
+
+    try {
+      let nextPhotoUrl = form.avatarUrl || undefined;
+      if (stagedPhoto) {
+        nextPhotoUrl = await uploadStagedPhotoNow(stagedPhoto);
+      }
+
+      await profileApi.updateProfile({
+        name: cleanName,
+        bio: cleanBio,
+        city: form.city,
+        ...(nextPhotoUrl ? { photoUrl: nextPhotoUrl } : {}),
+      });
+
+      if (interestLabels.length > 0) {
+        await profileApi.updateInterests(interestLabels);
+      }
+      if (form.langIds && form.langIds.length > 0) {
+        await accountApi.updateLanguages({ spokenLanguages: form.langIds });
+      }
+
+      // Refresh authoritative server profile after save so restarted views agree.
+      const freshProfile = await profileApi.getProfile();
+      await clearPendingProfileEdit(userId);
+      setPendingSync(null);
+      isDirtyRef.current = false;
+      setStagedPhoto(null);
+      setPhotoUploadError(null);
+      setUploadProgress(0);
+
+      const finalAvatar = freshProfile?.avatar || nextPhotoUrl || '';
+      const finalName = freshProfile?.name || cleanName;
+      const finalBio = freshProfile?.bio ?? cleanBio;
+      const finalCity = freshProfile?.city ?? form.city;
+
+      setForm((prev) => ({
+        ...prev,
+        name: finalName,
+        bio: finalBio,
+        city: finalCity,
+        avatarUrl: finalAvatar,
+      }));
+      updateUser({
+        name: finalName,
+        bio: finalBio,
+        city: finalCity,
+        avatar: finalAvatar || null,
+      });
+      const currentStoredUser = await TokenStorage.getUser<Record<string, unknown>>().catch(() => null);
+      if (currentStoredUser) {
+        await TokenStorage.setUser({
+          ...currentStoredUser,
+          name: finalName,
+          bio: finalBio,
+          city: finalCity,
+          avatar: finalAvatar || null,
+        }).catch(() => {});
+      }
+      if (interestLabels.length > 0) {
+        useUserPreferencesStore.getState().setInterests(interestLabels);
+      }
+      queryClient.invalidateQueries(['profile']);
+
+      Alert.alert(
+        t('successTitle', 'Success'),
+        t('successProfileUpdate', 'Profile updated successfully!'),
+        [{ text: t('ok', 'OK'), onPress: () => smartGoBack() }],
+      );
+    } catch (error: unknown) {
+      const details = extractErrorDetails(error);
+      if (details.isNetworkError || details.isTimeout) {
+        const queued = await savePendingProfileEdit(userId, {
+          name: cleanName,
+          bio: cleanBio,
+          city: form.city,
+          interests: interestLabels,
+          langIds: form.langIds,
+        });
+        setPendingSync(queued);
+        Alert.alert(
+          'Pending Sync',
+          `Changes queued locally because the server is unreachable (${details.displayText}). Previous saved photo remains active until synced.`,
+        );
+      } else {
+        Alert.alert(t('errorTitle', 'Unable to save'), details.displayText);
+      }
+    } finally {
+      saveLockRef.current = false;
+      if (isMountedRef.current) {
         setIsSaving(false);
       }
+    }
   };
 
   if (isLoadingProfile) {
@@ -160,204 +411,603 @@ export const EditProfileScreen = () => {
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
 
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => smartGoBack()}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={t('a11yGoBack', 'Go back')}
+        >
           <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('title', 'Edit Profile')}</Text>
-        <TouchableOpacity style={styles.saveHeaderBtn} onPress={handleSave} disabled={isSaving} accessibilityRole="button" accessibilityLabel={t('a11ySave', 'Save')}>
-            <Text style={[styles.saveHeaderBtnText, isSaving && { opacity: 0.5 }]}>
-              {isSaving ? 'Saving...' : t('saveBtn', 'Save')}
-            </Text>
+        <TouchableOpacity
+          style={styles.saveHeaderBtn}
+          onPress={() => void handleSave()}
+          disabled={isSaving || isUploadingPhoto || Boolean(profileLoadError)}
+          accessibilityRole="button"
+          accessibilityLabel={t('a11ySave', 'Save')}
+        >
+          <Text
+            style={[
+              styles.saveHeaderBtnText,
+              (isSaving || isUploadingPhoto || Boolean(profileLoadError)) && { opacity: 0.5 },
+            ]}
+          >
+            {isSaving ? 'Saving...' : t('saveBtn', 'Save')}
+          </Text>
         </TouchableOpacity>
       </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-            
-            <View style={styles.avatarSection}>
-                <View style={styles.avatarWrap}>
-                    {form.avatarUrl && !avatarFailed ? (
-                      <Image source={{ uri: form.avatarUrl }} onError={() => setAvatarFailed(true)} style={styles.avatar} />
-                    ) : (
-                      <View style={[styles.avatar, { justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.surface }]}>
-                        <Icon name="account" size={48} color={theme.colors.textSecondary} />
-                      </View>
-                    )}
-                    <TouchableOpacity style={styles.editAvatarBtn} onPress={handleChangePhoto} disabled={isUploadingPhoto} accessibilityRole="button" accessibilityLabel={t('a11yCamera', 'Camera')}>
-                        {isUploadingPhoto ? (
-                          <ActivityIndicator size="small" color={theme.colors.surface} />
-                        ) : (
-                          <Icon name="camera" size={16} color={theme.colors.surface} />
-                        )}
-                    </TouchableOpacity>
-                </View>
-                <Text style={styles.avatarSub}>{t('changePhoto', 'Tap to change photo')}</Text>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {profileLoadError ? (
+            <View accessibilityRole="alert" style={styles.errorBanner}>
+              <Text style={{ color: theme.colors.error, fontSize: 13 }}>{profileLoadError}</Text>
+              <TouchableOpacity
+                onPress={() => void loadProfileFromServer(true)}
+                style={{ marginTop: 8 }}
+                accessibilityRole="button"
+              >
+                <Text style={{ color: theme.colors.primary, fontWeight: '600' }}>
+                  Tap to reload profile
+                </Text>
+              </TouchableOpacity>
             </View>
+          ) : null}
 
-            <View style={styles.formSection}>
-                <Text style={styles.sectionTitle}>{t('basicInfo', 'BASIC INFO')}</Text>
-                
-                <View style={styles.inputBlock}>
-                    <Text style={styles.inputLabel}>{t('displayName', 'Display Name')}</Text>
-                    <TextInput style={styles.input} value={form.name} onChangeText={v => updateForm('name', v)} placeholder={t('placeholder.FirstName', 'First Name')} placeholderTextColor={theme.colors.textSecondary} />
-                </View>
-
-                <View style={styles.inputBlock}>
-                    <Text style={styles.inputLabel}>{t('shortBio', 'Short Bio')}</Text>
-                    <TextInput style={[styles.input, styles.textArea]} value={form.bio} onChangeText={v => updateForm('bio', v)} placeholder={t('placeholder.SaySomethingAbo', 'Say something about yourself...')} placeholderTextColor={theme.colors.textSecondary} multiline maxLength={150} textAlignVertical="top" />
-                    <Text style={styles.helperText}>{form.bio.length}{t('profile.charactersLimit', '/150 characters')}</Text>
-                </View>
-
-                <View style={styles.inputBlock}>
-                    <Text style={styles.inputLabel}>{t('currentCity', 'Current City')}</Text>
-                    <TouchableOpacity 
-                        style={[styles.iconInputWrap, {paddingVertical: 14, paddingRight: 16}]} 
-                        activeOpacity={0.7}
-                        onPress={() => navigation.navigate('LocationSelectionScreen')} accessibilityRole="button" accessibilityLabel={form.city || t('a11ySelectLocation', t('profile.selectLocation', 'Select Location'))}
-                    >
-                        <Icon name="map-marker-outline" size={20} color={theme.colors.textSecondary} style={styles.inputIcon} />
-                        <Text style={[styles.iconInput, {paddingVertical: 0, paddingRight: 0}]}>{form.city || t('selectLocation', 'Select Location')}</Text>
-                        <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
-                    </TouchableOpacity>
-                </View>
+          {pendingSync && !profileLoadError ? (
+            <View accessibilityRole="alert" style={styles.pendingBanner}>
+              <Text style={{ color: theme.colors.warning, fontWeight: '700', fontSize: 13 }}>
+                Pending Server Sync
+              </Text>
+              <Text style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: 4 }}>
+                Offline edits saved ({new Date(pendingSync.updatedAt).toLocaleTimeString()}). Tap Save
+                to confirm with the server.
+              </Text>
             </View>
+          ) : null}
 
-            <View style={styles.formSection}>
-                <View style={styles.rowHeader}>
-                <Text style={styles.sectionTitle}>{t('languagesSpoken', 'LANGUAGES SPOKEN')}</Text>
-                    <TouchableOpacity 
-                        style={styles.editIconBtn} 
-                        onPress={() => navigation.navigate('SpokenLanguagesScreen', { initialLanguages: form.langIds })} accessibilityRole="button" accessibilityLabel={t('a11yEdit', 'Edit')}
-                    >
-                        <Icon name="pencil" size={16} color={theme.colors.primary} />
-                    </TouchableOpacity>
-                </View>
-                
-                <TouchableOpacity 
-                    style={styles.clickableRow} 
-                    activeOpacity={0.7}
-                    onPress={() => navigation.navigate('SpokenLanguagesScreen', { initialLanguages: form.langIds })} accessibilityRole="button" accessibilityLabel={form.languages.length > 0 ? form.languages.join(', ') : t('a11ySelectLanguages', t('profile.selectLanguages', 'Select Languages'))}
+          <View style={styles.avatarSection}>
+            <View style={styles.avatarWrap}>
+              {displayedAvatarUri && !avatarFailed ? (
+                <Image
+                  source={{ uri: displayedAvatarUri }}
+                  onError={() => setAvatarFailed(true)}
+                  style={styles.avatar}
+                />
+              ) : (
+                <View
+                  style={[
+                    styles.avatar,
+                    {
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      backgroundColor: theme.colors.surface,
+                    },
+                  ]}
                 >
-                    <Text style={styles.clickableRowText}>
-                        {form.languages.length > 0 ? form.languages.join(', ') : t('selectLanguages', 'Select Languages')}
-                    </Text>
-                    <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
-                </TouchableOpacity>
-            </View>
-
-            <View style={styles.formSection}>
-                <View style={styles.rowHeader}>
-                    <Text style={styles.sectionTitle}>{t('interestsActivities', 'INTERESTS & ACTIVITIES')}</Text>
-                    <TouchableOpacity 
-                        style={styles.editIconBtn} 
-                        onPress={() => navigation.navigate('InterestSelectionScreen', { 
-                            isEditMode: true, 
-                            initialInterests: form.interests.map(i => i.id) 
-                        })} accessibilityRole="button" accessibilityLabel={t('a11yEdit', 'Edit')}
-                    >
-                        <Icon name="pencil" size={16} color={theme.colors.primary} />
-                    </TouchableOpacity>
+                  <Icon name="account" size={48} color={theme.colors.textSecondary} />
                 </View>
-                
-                <View style={styles.grid}>
-                    {form.interests.map(item => (
-                        <View key={item.id} style={[styles.tile, styles.tileActive]}>
-                            <View style={styles.tileIconWrap}>
-                                <Icon name={item.icon} size={20} color={theme.colors.primary} />
-                            </View>
-                            <Text style={[styles.tileLabel, styles.tileLabelActive]}>{item.label}</Text>
-                        </View>
-                    ))}
-                </View>
-            </View>
-
-            <View style={styles.formSection}>
-                <View style={styles.rowHeader}>
-                    <Text style={[styles.sectionTitle, {marginBottom: 0}]}>{t('lockedDemographics', 'LOCKED DEMOGRAPHICS')}</Text>
-                    {user?.kycStatus === 'verified' && (
-                        <View style={styles.kycBadge}>
-                            <Icon name="shield-check" size={12} color={theme.colors.success} />
-                            <Text style={styles.kycBadgeText}>{t('kycVerified', 'KYC Verified')}</Text>
-                        </View>
-                    )}
-                </View>
-
-                <View style={styles.lockedBlock}>
-                    <View style={styles.lockedRow}>
-                        <Text style={styles.lockedLabel}>{t('gender', 'Gender')}</Text>
-                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
-                            <Icon name="lock" size={14} color={theme.colors.textSecondary} />
-                            <Text style={styles.lockedValue}>{user?.gender || t('notSet', '—')}</Text>
-                        </View>
-                    </View>
-                    <View style={styles.lockedDivider} />
-                    <View style={styles.lockedRow}>
-                        <Text style={styles.lockedLabel}>{t('age', 'Age')}</Text>
-                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
-                            <Icon name="lock" size={14} color={theme.colors.textSecondary} />
-                            <Text style={styles.lockedValue}>{user?.age ? `${user.age} ${t('units.yrs', 'yrs')}` : t('notSet', '—')}</Text>
-                        </View>
-                    </View>
-                </View>
-                {user?.kycStatus === 'verified' && (
-                    <Text style={styles.helperTextLocked}>{t('lockedNotice', 'These details are locked for safety after KYC verification. Contact support to change.')}</Text>
+              )}
+              <TouchableOpacity
+                style={styles.editAvatarBtn}
+                onPress={() => setShowPhotoSourceSheet(true)}
+                disabled={isUploadingPhoto || isSaving}
+                accessibilityRole="button"
+                accessibilityLabel={t('a11yCamera', 'Change profile photo')}
+              >
+                {isUploadingPhoto ? (
+                  <ActivityIndicator size="small" color={theme.colors.surface} />
+                ) : (
+                  <Icon name="camera" size={16} color={theme.colors.surface} />
                 )}
+              </TouchableOpacity>
             </View>
 
+            {stagedPhoto ? (
+              <View style={styles.stagedPhotoControls}>
+                <Text style={styles.previewBadgeText}>
+                  {isUploadingPhoto
+                    ? `Uploading photo... ${uploadProgress}%`
+                    : stagedPhoto.uploadedUrl
+                      ? 'Uploaded — tap Save to update profile'
+                      : 'Local preview — tap Save to upload'}
+                </Text>
+                {isUploadingPhoto ? (
+                  <View style={styles.progressTrack}>
+                    <View style={[styles.progressFill, { width: `${uploadProgress}%` }]} />
+                  </View>
+                ) : null}
+                {photoUploadError ? (
+                  <Text style={styles.photoErrorText}>{photoUploadError}</Text>
+                ) : null}
+                <View style={styles.photoActionRow}>
+                  {photoUploadError ? (
+                    <TouchableOpacity
+                      style={styles.photoActionBtn}
+                      onPress={() => void uploadStagedPhotoNow(stagedPhoto).catch(() => {})}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.photoActionText}>Retry Upload</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity
+                      style={styles.photoActionBtn}
+                      onPress={() => setShowPhotoSourceSheet(true)}
+                      disabled={isUploadingPhoto || isSaving}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.photoActionText}>Replace</Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    style={[styles.photoActionBtn, styles.photoCancelBtn]}
+                    onPress={handleCancelStagedPhoto}
+                    disabled={isUploadingPhoto || isSaving}
+                    accessibilityRole="button"
+                  >
+                    <Text style={[styles.photoActionText, { color: theme.colors.error }]}>
+                      Cancel
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <TouchableOpacity
+                onPress={() => setShowPhotoSourceSheet(true)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.avatarSub}>{t('changePhoto', 'Tap to change photo')}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          <View style={styles.formSection}>
+            <Text style={styles.sectionTitle}>{t('basicInfo', 'BASIC INFO')}</Text>
+
+            <View style={styles.inputBlock}>
+              <Text style={styles.inputLabel}>{t('displayName', 'Display Name')}</Text>
+              <TextInput
+                style={styles.input}
+                value={form.name}
+                onChangeText={(v) => updateForm('name', v)}
+                placeholder={t('placeholder.FirstName', 'First Name')}
+                placeholderTextColor={theme.colors.textSecondary}
+              />
+            </View>
+
+            <View style={styles.inputBlock}>
+              <Text style={styles.inputLabel}>{t('shortBio', 'Short Bio')}</Text>
+              <TextInput
+                style={[styles.input, styles.textArea]}
+                value={form.bio}
+                onChangeText={(v) => updateForm('bio', v)}
+                placeholder={t('placeholder.SaySomethingAbo', 'Say something about yourself...')}
+                placeholderTextColor={theme.colors.textSecondary}
+                multiline
+                maxLength={150}
+                textAlignVertical="top"
+              />
+              <Text style={styles.helperText}>
+                {form.bio.length}
+                {t('profile.charactersLimit', '/150 characters')}
+              </Text>
+            </View>
+
+            <View style={styles.inputBlock}>
+              <Text style={styles.inputLabel}>{t('currentCity', 'Current City')}</Text>
+              <TouchableOpacity
+                style={[styles.iconInputWrap, { paddingVertical: 14, paddingRight: 16 }]}
+                activeOpacity={0.7}
+                onPress={() => navigation.navigate('LocationSelectionScreen')}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  form.city || t('a11ySelectLocation', t('profile.selectLocation', 'Select Location'))
+                }
+              >
+                <Icon
+                  name="map-marker-outline"
+                  size={20}
+                  color={theme.colors.textSecondary}
+                  style={styles.inputIcon}
+                />
+                <Text style={[styles.iconInput, { paddingVertical: 0, paddingRight: 0 }]}>
+                  {form.city || t('selectLocation', 'Select Location')}
+                </Text>
+                <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={styles.formSection}>
+            <View style={styles.rowHeader}>
+              <Text style={styles.sectionTitle}>{t('languagesSpoken', 'LANGUAGES SPOKEN')}</Text>
+              <TouchableOpacity
+                style={styles.editIconBtn}
+                onPress={() =>
+                  navigation.navigate('SpokenLanguagesScreen', { initialLanguages: form.langIds })
+                }
+                accessibilityRole="button"
+                accessibilityLabel={t('a11yEdit', 'Edit')}
+              >
+                <Icon name="pencil" size={16} color={theme.colors.primary} />
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              style={styles.clickableRow}
+              activeOpacity={0.7}
+              onPress={() =>
+                navigation.navigate('SpokenLanguagesScreen', { initialLanguages: form.langIds })
+              }
+              accessibilityRole="button"
+              accessibilityLabel={
+                form.languages.length > 0
+                  ? form.languages.join(', ')
+                  : t('a11ySelectLanguages', t('profile.selectLanguages', 'Select Languages'))
+              }
+            >
+              <Text style={styles.clickableRowText}>
+                {form.languages.length > 0
+                  ? form.languages.join(', ')
+                  : t('selectLanguages', 'Select Languages')}
+              </Text>
+              <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.formSection}>
+            <View style={styles.rowHeader}>
+              <Text style={styles.sectionTitle}>
+                {t('interestsActivities', 'INTERESTS & ACTIVITIES')}
+              </Text>
+              <TouchableOpacity
+                style={styles.editIconBtn}
+                onPress={() =>
+                  navigation.navigate('InterestSelectionScreen', {
+                    isEditMode: true,
+                    initialInterests: form.interests.map((i) => i.id),
+                  })
+                }
+                accessibilityRole="button"
+                accessibilityLabel={t('a11yEdit', 'Edit')}
+              >
+                <Icon name="pencil" size={16} color={theme.colors.primary} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.grid}>
+              {form.interests.map((item) => (
+                <View key={item.id} style={[styles.tile, styles.tileActive]}>
+                  <View style={styles.tileIconWrap}>
+                    <Icon name={item.icon} size={20} color={theme.colors.primary} />
+                  </View>
+                  <Text style={[styles.tileLabel, styles.tileLabelActive]}>{item.label}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+
+          <View style={styles.formSection}>
+            <View style={styles.rowHeader}>
+              <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>
+                {t('lockedDemographics', 'LOCKED DEMOGRAPHICS')}
+              </Text>
+              {user?.kycStatus === 'verified' && (
+                <View style={styles.kycBadge}>
+                  <Icon name="shield-check" size={12} color={theme.colors.success} />
+                  <Text style={styles.kycBadgeText}>{t('kycVerified', 'KYC Verified')}</Text>
+                </View>
+              )}
+            </View>
+
+            <View style={styles.lockedBlock}>
+              <View style={styles.lockedRow}>
+                <Text style={styles.lockedLabel}>{t('gender', 'Gender')}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Icon name="lock" size={14} color={theme.colors.textSecondary} />
+                  <Text style={styles.lockedValue}>{user?.gender || t('notSet', '—')}</Text>
+                </View>
+              </View>
+              <View style={styles.lockedDivider} />
+              <View style={styles.lockedRow}>
+                <Text style={styles.lockedLabel}>{t('age', 'Age')}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Icon name="lock" size={14} color={theme.colors.textSecondary} />
+                  <Text style={styles.lockedValue}>
+                    {user?.age ? `${user.age} ${t('units.yrs', 'yrs')}` : t('notSet', '—')}
+                  </Text>
+                </View>
+              </View>
+            </View>
+            {user?.kycStatus === 'verified' && (
+              <Text style={styles.helperTextLocked}>
+                {t(
+                  'lockedNotice',
+                  'These details are locked for safety after KYC verification. Contact support to change.',
+                )}
+              </Text>
+            )}
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <AppBottomSheet
+        visible={showPhotoSourceSheet}
+        onClose={() => setShowPhotoSourceSheet(false)}
+        title="Profile Photo"
+      >
+        <View style={styles.sheetContent}>
+          <TouchableOpacity
+            style={styles.sheetAction}
+            onPress={() => void handleSelectPhotoMode('camera')}
+            accessibilityRole="button"
+          >
+            <View style={styles.sheetIconBox}>
+              <Icon name="camera-outline" size={22} color={theme.colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sheetActionTitle}>Take Photo</Text>
+              <Text style={styles.sheetActionSub}>Uses camera access only when selected</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.sheetAction}
+            onPress={() => void handleSelectPhotoMode('gallery')}
+            accessibilityRole="button"
+          >
+            <View style={styles.sheetIconBox}>
+              <Icon name="image-outline" size={22} color={theme.colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sheetActionTitle}>Choose from Photos</Text>
+              <Text style={styles.sheetActionSub}>Opens system photo picker</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+      </AppBottomSheet>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    height: 60,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
   headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  saveHeaderBtn: { paddingHorizontal: 12, paddingVertical: 6, backgroundColor: 'rgba(212,175,55,0.1)', borderRadius: 12 },
+  saveHeaderBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(212,175,55,0.1)',
+    borderRadius: 12,
+  },
   saveHeaderBtnText: { fontSize: 14, fontWeight: 'bold', color: theme.colors.primary },
-  
+
   scrollContent: { padding: 16, paddingBottom: 40 },
-  
+
+  errorBanner: {
+    backgroundColor: 'rgba(239,68,68,0.12)',
+    borderWidth: 1,
+    borderColor: theme.colors.error,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+  },
+  pendingBanner: {
+    backgroundColor: 'rgba(245,158,11,0.12)',
+    borderWidth: 1,
+    borderColor: theme.colors.warning,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+  },
+
   avatarSection: { alignItems: 'center', marginBottom: 32, marginTop: 10 },
-  avatarWrap: { width: 100, height: 100, borderRadius: 50, backgroundColor: theme.colors.surface, borderWidth: 2, borderColor: theme.colors.primary, marginBottom: 12, position: 'relative' },
+  avatarWrap: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 2,
+    borderColor: theme.colors.primary,
+    marginBottom: 12,
+    position: 'relative',
+  },
   avatar: { width: '100%', height: '100%', borderRadius: 50 },
-  editAvatarBtn: { position: 'absolute', bottom: -4, right: -4, width: 32, height: 32, borderRadius: 16, backgroundColor: theme.colors.primary, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: theme.colors.background },
-  avatarSub: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '500' },
+  editAvatarBtn: {
+    position: 'absolute',
+    bottom: -4,
+    right: -4,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: theme.colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: theme.colors.background,
+  },
+  avatarSub: { fontSize: 12, color: theme.colors.primary, fontWeight: '600' },
+  stagedPhotoControls: { alignItems: 'center', width: '100%', gap: 8 },
+  previewBadgeText: { fontSize: 12, color: theme.colors.primary, fontWeight: '600' },
+  progressTrack: {
+    width: 180,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    overflow: 'hidden',
+  },
+  progressFill: { height: '100%', backgroundColor: theme.colors.primary },
+  photoErrorText: {
+    fontSize: 12,
+    color: theme.colors.error,
+    textAlign: 'center',
+    paddingHorizontal: 16,
+  },
+  photoActionRow: { flexDirection: 'row', gap: 10, marginTop: 2 },
+  photoActionBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: 'rgba(212,175,55,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(212,175,55,0.35)',
+  },
+  photoCancelBtn: {
+    backgroundColor: 'rgba(239,68,68,0.1)',
+    borderColor: 'rgba(239,68,68,0.35)',
+  },
+  photoActionText: { fontSize: 12, fontWeight: '700', color: theme.colors.primary },
 
   formSection: { marginBottom: 32 },
-  sectionTitle: { fontSize: 11, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1, marginBottom: 16 },
-  rowHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  editIconBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(212,175,55,0.1)', justifyContent: 'center', alignItems: 'center', marginTop: -6 },
-  
+  sectionTitle: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: theme.colors.textSecondary,
+    letterSpacing: 1,
+    marginBottom: 16,
+  },
+  rowHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  editIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(212,175,55,0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: -6,
+  },
+
   inputBlock: { marginBottom: 16 },
   inputLabel: { fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 8 },
-  input: { backgroundColor: theme.colors.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 16, paddingVertical: 14, fontSize: 15, color: theme.colors.textPrimary },
-  
-  iconInputWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, overflow: 'hidden' },
+  input: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 15,
+    color: theme.colors.textPrimary,
+  },
+
+  iconInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    overflow: 'hidden',
+  },
   inputIcon: { paddingHorizontal: 12 },
   iconInput: { flex: 1, paddingVertical: 14, paddingRight: 16, fontSize: 15, color: theme.colors.textPrimary },
 
   textArea: { height: 100 },
   helperText: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 6, marginLeft: 4 },
 
-  clickableRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.colors.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 16, paddingVertical: 16 },
+  clickableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: theme.colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+  },
   clickableRowText: { flex: 1, marginRight: 8, fontSize: 15, color: theme.colors.textPrimary, fontWeight: '500' },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { width: '48%', backgroundColor: theme.colors.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tile: {
+    width: '48%',
+    backgroundColor: theme.colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   tileActive: { borderColor: 'rgba(212,175,55,0.8)', backgroundColor: 'rgba(212,175,55,0.08)' },
-  tileIconWrap: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.05)', alignItems: 'center', justifyContent: 'center' },
+  tileIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   tileLabel: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '600', flex: 1 },
   tileLabelActive: { color: theme.colors.primary },
 
-  kycBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 100 },
+  kycBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 100,
+  },
   kycBadgeText: { fontSize: 10, fontWeight: 'bold', color: theme.colors.success },
-  lockedBlock: { backgroundColor: theme.colors.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, overflow: 'hidden', marginTop: 16 },
+  lockedBlock: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    overflow: 'hidden',
+    marginTop: 16,
+  },
   lockedRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16 },
   lockedDivider: { height: 1, backgroundColor: theme.colors.border },
   lockedLabel: { fontSize: 15, color: theme.colors.textPrimary, fontWeight: '500' },
   lockedValue: { fontSize: 15, color: theme.colors.textSecondary, fontWeight: '600' },
-  helperTextLocked: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 12, marginLeft: 4, lineHeight: 16 }
+  helperTextLocked: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 12, marginLeft: 4, lineHeight: 16 },
+
+  sheetContent: { padding: 16, paddingBottom: 24, gap: 12 },
+  sheetAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    backgroundColor: theme.colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  sheetIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(212,175,55,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  sheetActionTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
+  sheetActionSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
 });
