@@ -100,6 +100,21 @@ describe('FlowTracker Unit Tests', () => {
       expect(result.selfieSubmitted).toBe(false);
     });
 
+    it('advances to VerificationPendingScreen when documents and selfies are submitted with PENDING_REVIEW', async () => {
+      await AsyncStorage.setItem('cb_active_screen', 'SelfieCaptureScreen');
+
+      (kycApi.getKycStatus as jest.Mock).mockResolvedValueOnce({
+        status: 'in_review',
+        currentStep: 'PENDING_REVIEW',
+        documentSubmitted: true,
+        selfieSubmitted: true,
+        livenessSubmitted: false,
+      });
+
+      const result = await FlowTracker.reconcileKyc();
+      expect(result.screenName).toBe('VerificationPendingScreen');
+    });
+
     it('advances to VerificationPendingScreen when all documents and selfies are submitted', async () => {
       await AsyncStorage.setItem('cb_active_screen', 'SelfieCaptureScreen');
 

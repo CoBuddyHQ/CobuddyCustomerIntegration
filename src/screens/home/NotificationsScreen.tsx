@@ -1,17 +1,18 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, FlatList, StatusBar, RefreshControl, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, FlatList, StatusBar, RefreshControl, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { SmartHeader } from '../../components/ui/SmartHeader';
-import { notificationsApi, Notification as ApiNotification } from '../../services/api';
+import { bookingApi, discoveryApi, notificationsApi, sessionApi, Notification as ApiNotification } from '../../services/api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { openNotification } from '../../services/notificationNavigation';
 import { useAuthStore } from '../../store/slices/authStore';
 import { createUserScopedCache } from '../../services/userScopedCache';
+import { useNotificationBadgeStore } from '../../store/slices/notificationBadgeStore';
 
 export type NotificationCategory = 'All' | 'request' | 'session' | 'safety' | 'payout' | 'support' | 'policy' | 'training' | 'system' | 'wallet' | 'promotion' | 'reminder';
 
@@ -78,9 +79,14 @@ export const NotificationsScreen = () => {
     : notificationCache.get(cacheKey) ?? [];
   const [loading, setLoading] = useState((notificationCache.get(cacheKey)?.length ?? 0) === 0);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const activeCacheKeyRef = useRef(cacheKey);
+  const setBadgeUnreadCount = useNotificationBadgeStore((s) => s.setUnreadCount);
+  const decrementBadgeUnread = useNotificationBadgeStore((s) => s.decrementUnread);
   activeCacheKeyRef.current = cacheKey;
 
   const updateNotifications = useCallback((update: NotificationItem[] | ((current: NotificationItem[]) => NotificationItem[])) => {
@@ -103,59 +109,78 @@ export const NotificationsScreen = () => {
     setRefreshing(false);
   }, [cacheKey]);
 
-  const fetchNotifications = useCallback(async (isUserRefresh = false) => {
-    if (notificationFetches.has(cacheKey)) return;
-    notificationFetches.add(cacheKey);
+  const fetchNotifications = useCallback(async (isUserRefresh = false, targetPage = 1) => {
+    const fetchKey = `${cacheKey}:${targetPage}`;
+    if (notificationFetches.has(fetchKey)) return;
+    notificationFetches.add(fetchKey);
     const cached = notificationCache.get(cacheKey) ?? [];
-    if (cached.length === 0 && !isUserRefresh && activeCacheKeyRef.current === cacheKey) {
+    if (targetPage === 1 && cached.length === 0 && !isUserRefresh && activeCacheKeyRef.current === cacheKey) {
       setLoading(true);
     }
+    if (targetPage > 1 && activeCacheKeyRef.current === cacheKey) {
+      setLoadingMore(true);
+    }
     try {
-      const list = await notificationsApi.listNotifications();
-      if (list && Array.isArray(list)) {
-        const mapped = list.map((n: ApiNotification) => ({
-          id: n.id,
-          category: (n.category || ((n.data?.category as string) || 'All')) as NotificationCategory,
-          title: n.title,
-          description: n.description || n.body || '',
-          time: formatRelativeTime(n.createdAt),
-          isRead: n.isRead ?? false,
-          icon: n.icon || (n.category === 'Security' ? 'shield-alert' : n.category === 'Wallet' ? 'wallet-plus' : 'calendar-check'),
-          iconColor: n.iconColor || (n.category === 'Security' ? theme.colors.error : theme.colors.primary),
-          route: n.route || 'HomeTab',
-          stack: n.stack,
-          routeParams: (n.routeParams || n.data || {}) as Record<string, unknown>,
-        }));
-        notificationCache.set(cacheKey, mapped);
-        if (activeCacheKeyRef.current === cacheKey) {
-          setNotificationState({ cacheKey, items: mapped });
-        }
-      }
+      const pageRes = await notificationsApi.listNotificationsPage(targetPage, 20);
+      const list = Array.isArray(pageRes?.notifications) ? pageRes.notifications : [];
+      const sortedRaw = [...list].sort((a, b) => {
+        const at = new Date(a?.createdAt || 0).getTime();
+        const bt = new Date(b?.createdAt || 0).getTime();
+        return bt - at;
+      });
+      const mapped = sortedRaw.map((n: ApiNotification) => ({
+        id: n.id,
+        category: (n.category || ((n.data?.category as string) || 'All')) as NotificationCategory,
+        title: n.title,
+        description: n.description || n.body || '',
+        time: formatRelativeTime(n.createdAt),
+        isRead: n.isRead ?? false,
+        icon: n.icon || (n.category === 'Security' ? 'shield-alert' : n.category === 'Wallet' ? 'wallet-plus' : 'calendar-check'),
+        iconColor: n.iconColor || (n.category === 'Security' ? theme.colors.error : theme.colors.primary),
+        route: n.route || 'HomeTab',
+        stack: n.stack,
+        routeParams: (n.routeParams || n.data || {}) as Record<string, unknown>,
+      }));
+
+      const nextList =
+        targetPage === 1
+          ? mapped
+          : [
+              ...(notificationCache.get(cacheKey) ?? []),
+              ...mapped.filter((m) => !(notificationCache.get(cacheKey) ?? []).some((e) => e.id === m.id)),
+            ];
+
+      notificationCache.set(cacheKey, nextList);
       if (activeCacheKeyRef.current === cacheKey) {
+        setNotificationState({ cacheKey, items: nextList });
+        setPage(pageRes.page || targetPage);
+        setHasMore(Boolean(pageRes.hasMore));
+        setBadgeUnreadCount(pageRes.unreadCount, userId ? String(userId) : null);
         setLoadError(false);
         setErrorMessage('');
       }
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || String(err);
       console.warn('[NotificationsScreen] fetchNotifications error:', msg);
-      if ((notificationCache.get(cacheKey)?.length ?? 0) === 0 && activeCacheKeyRef.current === cacheKey) {
+      if (targetPage === 1 && (notificationCache.get(cacheKey)?.length ?? 0) === 0 && activeCacheKeyRef.current === cacheKey) {
         setErrorMessage(msg);
         setLoadError(true);
       }
     } finally {
-      notificationFetches.delete(cacheKey);
+      notificationFetches.delete(fetchKey);
       if (activeCacheKeyRef.current === cacheKey) {
         setLoading(false);
         setRefreshing(false);
+        setLoadingMore(false);
       }
     }
-  }, [cacheKey]);
+  }, [cacheKey, setBadgeUnreadCount, userId]);
 
   useFocusEffect(
     useCallback(() => {
-      fetchNotifications(false);
+      fetchNotifications(false, 1);
       const interval = setInterval(() => {
-        fetchNotifications(false);
+        fetchNotifications(false, 1);
       }, 15000);
       return () => clearInterval(interval);
     }, [fetchNotifications])
@@ -163,33 +188,92 @@ export const NotificationsScreen = () => {
 
   const handleRefresh = () => {
     setRefreshing(true);
-    fetchNotifications(true);
+    fetchNotifications(true, 1);
+  };
+
+  const handleLoadMore = () => {
+    if (!loading && !loadingMore && hasMore) {
+      void fetchNotifications(false, page + 1);
+    }
   };
 
   const filteredNotifications = notifications.filter(n => activeCategory === 'All' || n.category === activeCategory);
 
   const handleMarkAllRead = async () => {
+    const previousUnread = notifications.filter((n) => !n.isRead).length;
     updateNotifications(previous => previous.map(n => ({ ...n, isRead: true })));
+    setBadgeUnreadCount(0, userId ? String(userId) : null);
     try {
       await notificationsApi.markAllNotificationsAsRead();
     } catch {
-      // Ignored
+      if (previousUnread > 0) {
+        setBadgeUnreadCount(previousUnread, userId ? String(userId) : null);
+      }
     }
   };
 
   const handleNotificationPress = (notification: NotificationItem) => {
-    // Mark as read locally
-    updateNotifications(prev => 
-      prev.map(n => n.id === notification.id ? { ...n, isRead: true } : n)
-    );
-    openNotification(notification, notificationsApi.markNotificationAsRead, (destination) => {
+    const wasUnread = !notification.isRead;
+    if (wasUnread) {
+      updateNotifications(prev =>
+        prev.map(n => n.id === notification.id ? { ...n, isRead: true } : n)
+      );
+      decrementBadgeUnread(userId ? String(userId) : null);
+    }
+    openNotification(notification, notificationsApi.markNotificationAsRead, async (destination) => {
       const rootNav = (navigation.getParent() || navigation) as any;
       if (destination.kind === 'nested') {
+        const targetScreen = destination.screen;
+        const bookingId = String((destination.params as any)?.bookingId || '');
+        const sessionId = String((destination.params as any)?.sessionId || '');
+        const companionId = String((destination.params as any)?.companionId || '');
+        if (targetScreen === 'BookingDetailScreen' && bookingId) {
+          try {
+            await bookingApi.getBooking(bookingId);
+          } catch (err: any) {
+            if (err?.response?.status === 404) {
+              Alert.alert('Record Unavailable', 'This booking could not be found. It may have been removed.');
+              return;
+            }
+          }
+        } else if (targetScreen === 'ActiveSessionScreen') {
+          try {
+            const cur = sessionId
+              ? await sessionApi.getSessionById(sessionId)
+              : await sessionApi.getCurrentSession();
+            if (!cur || ['completed', 'cancelled', 'no_show', 'disputed'].includes(String(cur.status || '').toLowerCase())) {
+              Alert.alert('Session Ended', 'This meetup has already finished. Opening your bookings instead.');
+              rootNav.navigate('BookingsTab', { screen: 'BookingsListScreen' });
+              return;
+            }
+          } catch {
+            // Fall through if transient network error; ActiveSessionScreen handles load state safely
+          }
+        } else if (targetScreen === 'CompanionProfileScreen' && companionId) {
+          try {
+            await discoveryApi.getCompanionDetail(companionId);
+          } catch (err: any) {
+            if (err?.response?.status === 404) {
+              Alert.alert('Profile Unavailable', 'This companion profile is currently unavailable.');
+              return;
+            }
+          }
+        }
         rootNav.navigate(destination.navigator, {
           screen: destination.screen,
           params: destination.params,
         });
       } else if (destination.kind === 'booking') {
+        if (destination.bookingId) {
+          try {
+            await bookingApi.getBooking(destination.bookingId);
+          } catch (err: any) {
+            if (err?.response?.status === 404) {
+              Alert.alert('Booking Unavailable', 'This booking record is no longer available.');
+              return;
+            }
+          }
+        }
         navigation.navigate('BookingDetailScreen' as any, {
           bookingId: destination.bookingId,
           status: destination.status,
@@ -274,6 +358,8 @@ export const NotificationsScreen = () => {
           maxToRenderPerBatch={10}
           windowSize={5}
           removeClippedSubviews={true}
+          onEndReached={handleLoadMore}
+          onEndReachedThreshold={0.35}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -281,6 +367,13 @@ export const NotificationsScreen = () => {
               tintColor={theme.colors.primary}
               colors={[theme.colors.primary]}
             />
+          }
+          ListFooterComponent={
+            loadingMore ? (
+              <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color={theme.colors.primary} />
+              </View>
+            ) : null
           }
           ListEmptyComponent={
             <View style={styles.emptyState}>

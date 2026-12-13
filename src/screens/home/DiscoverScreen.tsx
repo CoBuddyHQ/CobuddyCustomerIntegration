@@ -15,6 +15,8 @@ import { INTEREST_MAPPING } from '../../constants/uiConstants';
 import { useAdminValues } from '../../config/adminValues';
 import { discoveryApi, CompanionCard as CompanionCardType } from '../../services/api';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
+import { getCurrentDeviceLocation } from '../../services/deviceLocation';
+import { PermissionsAndroid, Platform, Alert } from 'react-native';
 
 const FILTER_STATUS = ['All', 'Available Today', 'Top Rated', 'Nearby'];
 const FILTER_STATUS_KEYS: Record<string, string> = {
@@ -29,8 +31,12 @@ const RATING_PILLS = [4.0, 4.5, 5.0];
 const PRICE_PILLS = [500, 1000, 2000];
 const DISTANCE_PILLS = [5, 15, 50];
 
-// In-memory discovery cache with TTL for ultra-fast instant screen switching
+// In-memory discovery cache with short TTL for fast switching without hiding backend updates
 const discoveryScreenCache = new Map<string, { data: CompanionCardType[]; hasMore: boolean; timestamp: number }>();
+
+export function clearDiscoveryScreenCache(): void {
+  discoveryScreenCache.clear();
+}
 
 const EmptyCompanions = ({ onClear }: { onClear: () => void }) => {
   const { t } = useTranslation(['discover']);
@@ -163,7 +169,36 @@ export const DiscoverScreen = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [apiCompanions, setApiCompanions] = useState<CompanionCardType[]>([]);
+  const [customerCoords, setCustomerCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const requestVersion = useRef(0);
+
+  const ensureCustomerCoords = useCallback(async () => {
+    if (customerCoords) return customerCoords;
+    try {
+      if (Platform.OS === 'android') {
+        const fine = PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION;
+        const coarse = PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION;
+        const alreadyFine = await PermissionsAndroid.check(fine);
+        const alreadyCoarse = await PermissionsAndroid.check(coarse);
+        if (!alreadyFine && !alreadyCoarse) {
+          const result = await PermissionsAndroid.requestMultiple([fine, coarse]);
+          const ok =
+            result[fine] === PermissionsAndroid.RESULTS.GRANTED ||
+            result[coarse] === PermissionsAndroid.RESULTS.GRANTED;
+          if (!ok) {
+            Alert.alert('Location Optional', 'Location access was declined. Showing companions in your selected city instead.');
+            return null;
+          }
+        }
+      }
+      const pos = await getCurrentDeviceLocation(6000);
+      const coords = { latitude: pos.latitude, longitude: pos.longitude };
+      setCustomerCoords(coords);
+      return coords;
+    } catch {
+      return null;
+    }
+  }, [customerCoords]);
 
   // Count active advanced filters
   const activeFilterCount = React.useMemo(() => {
@@ -255,11 +290,13 @@ export const DiscoverScreen = () => {
       rating: appliedRating,
       distance: appliedDistance,
       status: activeStatus,
+      lat: customerCoords?.latitude ?? null,
+      lng: customerCoords?.longitude ?? null,
     });
 
     if (isFirstPage && !isRefresh) {
       const cached = discoveryScreenCache.get(cacheKey);
-      if (cached && cached.data.length > 0 && Date.now() - cached.timestamp < 180_000) {
+      if (cached && cached.data.length > 0 && Date.now() - cached.timestamp < 15_000) {
         setApiCompanions(cached.data);
         setHasMore(cached.hasMore);
         setPage(1);
@@ -268,7 +305,7 @@ export const DiscoverScreen = () => {
         setLoadFailed(false);
         return;
       }
-      setLoading(true);
+      setLoading((prev) => (apiCompanions.length > 0 ? prev : true));
     } else if (!isFirstPage) {
       setLoadingMore(true);
     }
@@ -285,8 +322,17 @@ export const DiscoverScreen = () => {
       if (appliedGender !== 'Any') params.gender = appliedGender.toLowerCase();
       if (appliedMaxPrice < 2000) params.maxPrice = appliedMaxPrice;
       if (appliedRating > 1.0) params.minRating = appliedRating;
-      if (appliedDistance < 50) params.maxDistance = appliedDistance;
+      const effectiveDistance = activeStatus === 'Nearby' && appliedDistance >= 50 ? 25 : appliedDistance;
+      if (effectiveDistance < 50) {
+        params.maxDistance = effectiveDistance;
+        const coords = customerCoords || (await ensureCustomerCoords());
+        if (coords) {
+          params.lat = coords.latitude;
+          params.lng = coords.longitude;
+        }
+      }
       if (activeStatus === 'Available Today') params.isOnline = true;
+      if (activeStatus === 'Top Rated') params.minRating = Math.max(appliedRating, 4.5);
 
       const res = await discoveryApi.getCompanions(params);
       const list = res?.data || res?.companions || [];
@@ -326,7 +372,7 @@ export const DiscoverScreen = () => {
         setLoadingMore(false);
       }
     }
-  }, [debouncedSearchQuery, appliedActivity, appliedGender, appliedMaxPrice, appliedRating, appliedDistance, activeStatus]);
+  }, [debouncedSearchQuery, appliedActivity, appliedGender, appliedMaxPrice, appliedRating, appliedDistance, activeStatus, customerCoords, ensureCustomerCoords]);
 
   useFocusEffect(
     useCallback(() => {

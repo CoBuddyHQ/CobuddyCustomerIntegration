@@ -104,3 +104,25 @@ export const submitFeedback = async (
   const res = await apiClient.post<{ message: string }>(`/sessions/${sessionId}/feedback`, { sentiment, tags });
   return res.data;
 };
+
+export const updateSessionLocation = async (
+  sessionId: string,
+  payload: {
+    latitude: number;
+    longitude: number;
+    accuracy?: number;
+    timestamp?: string;
+    consentGranted?: boolean;
+    provider?: string;
+  },
+): Promise<{ success: boolean; accepted?: boolean; timestamp?: string }> => {
+  const res = await apiClient.post(`/sessions/${sessionId}/location`, payload);
+  return res.data;
+};
+
+export const stopSessionLocation = async (
+  sessionId: string,
+): Promise<{ success: boolean; stopped: boolean }> => {
+  const res = await apiClient.post(`/sessions/${sessionId}/location/stop`, {});
+  return res.data;
+};

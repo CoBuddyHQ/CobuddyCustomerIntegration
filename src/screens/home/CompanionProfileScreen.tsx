@@ -1,15 +1,37 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity, useWindowDimensions, Animated, Alert, ActivityIndicator, Share, ScrollView } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Image,
+  TouchableOpacity,
+  useWindowDimensions,
+  Animated,
+  Alert,
+  ActivityIndicator,
+  Share,
+  ScrollView,
+  RefreshControl,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect, RouteProp } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { AppBottomSheet } from '../../components/ui/AppBottomSheet';
-import { discoveryApi, accountApi, CompanionDetail as CompanionDetailType } from '../../services/api';
-
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import {
+  discoveryApi,
+  accountApi,
+  CompanionDetail as CompanionDetailType,
+} from '../../services/api';
+import { useAdminValues } from '../../config/adminValues';
+import { useAuthStore } from '../../store/slices/authStore';
+import { extractErrorDetails } from '../../utils/errorHandler';
+import { buildNormalizedCompanionProfile } from '../../utils/companionProfileMapper';
+import { clearDiscoveryScreenCache } from './DiscoverScreen';
+import { RootStackParamList } from '../../types/navigation';
 
 const VERIFICATION_LABEL_KEYS: Record<string, string> = {
   'ID Verified': 'badges.id_verified',
@@ -17,90 +39,175 @@ const VERIFICATION_LABEL_KEYS: Record<string, string> = {
   'Background Checked': 'badges.background_checked',
 };
 
-import { RouteProp } from '@react-navigation/native';
-import { RootStackParamList } from '../../types/navigation';
-
-const EMPTY_REVIEWS = { average: 5.0, count: 0, categories: { punctuality: 5.0, communication: 5.0, behavior: 5.0 }, items: [] };
-
-export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackParamList, 'CompanionProfileScreen'> }) => {
+export const CompanionProfileScreen = ({
+  route,
+}: {
+  route: RouteProp<RootStackParamList, 'CompanionProfileScreen'>;
+}) => {
   const { companionId } = route?.params || {};
   const { t } = useTranslation(['companionProfile']);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const insets = useSafeAreaInsets();
+  const admin = useAdminValues();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+
   const { width, height, fontScale } = useWindowDimensions();
   const availableWidth = width - insets.left - insets.right;
-  const compactLayout = availableWidth / Math.max(fontScale, 1) < 360;
-  const heroPhotoHeight = Math.max(200, Math.min(height * 0.3, 360));
-  const headerContentHeight = Math.max(60, 28 * fontScale + 16);
-  const [heroHeight, setHeroHeight] = useState(heroPhotoHeight + 175);
+  const compactLayout = availableWidth / Math.max(fontScale, 1) < 360 || fontScale >= 1.25;
+  const heroPhotoHeight = Math.max(200, Math.min(height * 0.3, 340));
+  const headerContentHeight = Math.max(56, 26 * fontScale + 18);
+
+  const [heroHeight, setHeroHeight] = useState(heroPhotoHeight + 170);
+  const [bottomBarHeight, setBottomBarHeight] = useState(110);
   const photoScrollRef = useRef<ScrollView>(null);
+  const latestRequestIdRef = useRef(0);
+  const favoriteLockRef = useRef(false);
+
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [errorState, setErrorState] = useState<{ message: string; isNotFound: boolean } | null>(null);
   const [apiProfile, setApiProfile] = useState<CompanionDetailType | null>(null);
   const [isFavorite, setIsFavorite] = useState(false);
+  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
-  const [failedPhotos, setFailedPhotos] = useState<Record<number, boolean>>({});
+  const [failedPhotoUrls, setFailedPhotoUrls] = useState<Record<string, boolean>>({});
   const [showMenuSheet, setShowMenuSheet] = useState(false);
+  const [expandedReviews, setExpandedReviews] = useState(false);
 
-  const profile = apiProfile
-    ? {
-        ...apiProfile,
-        name: apiProfile.name || apiProfile.displayName || 'Companion',
-        age: (apiProfile as any).age ?? '',
-        location: apiProfile.location || apiProfile.city || '',
-        distance: apiProfile.distance || '',
-        pronouns: apiProfile.pronouns || '',
-        lastActive: apiProfile.lastActive || (apiProfile.isOnline ? 'Online' : 'Recently active'),
-        responseTime: apiProfile.responseTime || 'Under 1 hr',
-        completedSessions: (apiProfile as any).completedSessions ?? (apiProfile as any).totalSessions ?? 0,
-        trustScore: (apiProfile as any).trustScore ?? (apiProfile.rating ? Math.round(apiProfile.rating * 20) : 95),
-        photos: (() => {
-          const candidates = [
-            apiProfile.photoUrl,
-            ...(Array.isArray(apiProfile.photos) ? apiProfile.photos : []),
-            ...(Array.isArray((apiProfile as any).galleryPhotos) ? (apiProfile as any).galleryPhotos : []),
-          ];
-          const seen = new Set<string>();
-          const extracted: string[] = [];
-          for (const p of candidates) {
-            const url = typeof p === 'string' ? p.trim() : String(p?.url || '').trim();
-            if (url && !seen.has(url)) {
-              seen.add(url);
-              extracted.push(url);
-            }
-          }
-          return extracted;
-        })(),
-        languages: (apiProfile.languages || []).map((l: any) => (typeof l === 'string' ? l : l?.language || '')).filter(Boolean),
-        personality: (apiProfile.personality || []).map((p: any) => (typeof p === 'string' ? p : p?.name || p?.label || '')).filter(Boolean),
-        hobbies: (apiProfile.hobbies || []).map((h: any) => (typeof h === 'string' ? h : h?.name || h?.label || '')).filter(Boolean),
-        rules: apiProfile.rules || [],
-        pricing:
-          apiProfile.pricing && apiProfile.pricing.length > 0
-            ? apiProfile.pricing
-            : [
-                {
-                  activity: 'Experience',
-                  price: `₹${(apiProfile as any).hourlyRate || (apiProfile as any).rate || '750'}`,
-                  icon: 'coffee-outline',
-                },
-              ],
-        verifications: apiProfile.verifications || [
-          { label: 'ID Verified', icon: 'badge-account-horizontal-outline', color: '#10B981' },
-          { label: 'Phone Verified', icon: 'phone-check-outline', color: '#10B981' },
-        ],
-        reviews: apiProfile.reviews || EMPTY_REVIEWS,
-      }
-    : null;
+  const profile = useMemo(() => {
+    if (!apiProfile) return null;
+    return buildNormalizedCompanionProfile(
+      apiProfile,
+      admin.activityCategories || [],
+      admin.reviewTagOptions,
+    );
+  }, [apiProfile, admin.activityCategories, admin.reviewTagOptions]);
+
+  const visiblePhotos = useMemo(() => {
+    if (!profile) return [];
+    return profile.photos.filter((url) => !failedPhotoUrls[url]);
+  }, [profile, failedPhotoUrls]);
+
+  const selectedService = useMemo(() => {
+    if (!profile || profile.services.length === 0 || !selectedServiceId) return null;
+    return (
+      profile.services.find(
+        (s) => s.id === selectedServiceId || s.activityId === selectedServiceId,
+      ) || null
+    );
+  }, [profile, selectedServiceId]);
 
   const scrollY = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    setApiProfile(null);
+    setIsFavorite(false);
+    setErrorState(null);
+    setSelectedServiceId(null);
+    setActivePhotoIndex(0);
+    setFailedPhotoUrls({});
+    setExpandedReviews(false);
+    setLoading(true);
+    scrollY.setValue(0);
+  }, [companionId, scrollY]);
+
+  const fetchProfileDetail = useCallback(
+    async (options?: { isPullRefresh?: boolean }) => {
+      const requestId = ++latestRequestIdRef.current;
+      if (!companionId) {
+        setApiProfile(null);
+        setErrorState({
+          message: 'No companion identifier was provided.',
+          isNotFound: true,
+        });
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+
+      if (options?.isPullRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading((prev) => prev || !apiProfile);
+      }
+      setErrorState(null);
+
+      try {
+        await discoveryApi.syncRemoteConfigAndMasterData(Boolean(options?.isPullRefresh)).catch(() => {});
+        const [detailRes, favsRes] = await Promise.allSettled([
+          discoveryApi.getCompanionDetail(companionId, { refresh: true }),
+          isAuthenticated ? discoveryApi.getFavorites() : Promise.resolve([]),
+        ]);
+
+        if (requestId !== latestRequestIdRef.current) return;
+
+        if (detailRes.status === 'fulfilled' && detailRes.value && detailRes.value.id) {
+          setApiProfile(detailRes.value);
+          setErrorState(null);
+        } else {
+          const reason = detailRes.status === 'rejected' ? detailRes.reason : null;
+          const details = extractErrorDetails(reason);
+          const isNotFound = details.statusCode === 404 || details.statusCode === 400;
+          setApiProfile(null);
+          setErrorState({
+            message: isNotFound
+              ? 'This companion profile is currently unavailable or not published.'
+              : details.displayText,
+            isNotFound,
+          });
+        }
+
+        if (favsRes.status === 'fulfilled' && Array.isArray(favsRes.value)) {
+          setIsFavorite(favsRes.value.some((f: any) => f?.id === companionId));
+        } else if (!isAuthenticated) {
+          setIsFavorite(false);
+        }
+      } catch (err) {
+        if (requestId !== latestRequestIdRef.current) return;
+        const details = extractErrorDetails(err);
+        setApiProfile(null);
+        setErrorState({
+          message: details.displayText,
+          isNotFound: details.statusCode === 404,
+        });
+      } finally {
+        if (requestId === latestRequestIdRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [companionId, isAuthenticated, apiProfile],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchProfileDetail();
+      return () => {
+        latestRequestIdRef.current += 1;
+      };
+    }, [companionId, isAuthenticated]),
+  );
+
+  useEffect(() => {
+    if (activePhotoIndex >= Math.max(1, visiblePhotos.length)) {
+      setActivePhotoIndex(0);
+    }
+  }, [visiblePhotos.length, activePhotoIndex]);
 
   useEffect(() => {
     photoScrollRef.current?.scrollTo({ x: activePhotoIndex * width, animated: false });
   }, [activePhotoIndex, width]);
 
   const handleToggleFavorite = async () => {
-    if (!companionId) return;
+    if (!companionId || favoriteLockRef.current) return;
+    if (!isAuthenticated) {
+      Alert.alert('Sign In Required', 'Please sign in to save companions to your favorites.');
+      return;
+    }
+
+    favoriteLockRef.current = true;
     const nextState = !isFavorite;
     setIsFavorite(nextState);
     try {
@@ -109,52 +216,125 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
       } else {
         await discoveryApi.removeFavorite(companionId);
       }
-    } catch {
+    } catch (err) {
       setIsFavorite(!nextState);
+      const details = extractErrorDetails(err);
+      Alert.alert('Favorites Update Failed', details.displayText);
+    } finally {
+      favoriteLockRef.current = false;
     }
   };
 
-  useEffect(() => {
-    let isMounted = true;
-    setLoading(true);
-    setApiProfile(null);
-    setActivePhotoIndex(0);
-    setFailedPhotos({});
-    const fetchDetail = async () => {
-      if (!companionId) {
-        setLoading(false);
-        return;
-      }
-      try {
-        const [dataRes, favsRes] = await Promise.allSettled([
-          discoveryApi.getCompanionDetail(companionId),
-          discoveryApi.getFavorites(),
-        ]);
-        if (isMounted && dataRes.status === 'fulfilled' && dataRes.value) {
-          setApiProfile(dataRes.value);
-        } else if (isMounted) {
-          // Never keep a previous profile visible after a blocked/removed profile returns 404.
-          setApiProfile(null);
-        }
-        if (isMounted && favsRes.status === 'fulfilled' && Array.isArray(favsRes.value)) {
-          setIsFavorite(favsRes.value.some((f: any) => f.id === companionId));
-        }
-      } catch {
-        // Fallback to mock profile
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
+  const handleRequestBooking = () => {
+    if (!companionId || !profile) return;
+    if (!profile.hasBookableRates) {
+      Alert.alert(
+        'Pricing Unavailable',
+        'This companion has not published valid bookable service rates yet.',
+      );
+      return;
+    }
 
-    fetchDetail();
-    return () => {
-      isMounted = false;
-    };
-  }, [companionId]);
+    navigation.navigate('BookingFlowStack', {
+      screen: 'BookingActivitySelectScreen',
+      params: {
+        companionId,
+        companionName: profile.name,
+        preselectedActivityId: selectedService?.activityId,
+        companionServices: profile.services.map((s) => ({
+          id: s.id,
+          activityId: s.activityId,
+          activity: s.activity,
+          hourlyRate: s.hourlyRate,
+          icon: s.icon,
+        })),
+        companionHourlyRate: profile.rawHourlyRate,
+      },
+    });
+  };
+
+  const handleShareProfile = async () => {
+    setShowMenuSheet(false);
+    if (!profile) return;
+    const summaryParts = [
+      `Check out ${profile.name} on CoBuddy`,
+      profile.city ? `Location: ${profile.city}` : '',
+      profile.hasBookableRates && profile.startingRate
+        ? `Rates from ₹${profile.startingRate.toLocaleString('en-IN')}/hr`
+        : '',
+    ].filter(Boolean);
+    try {
+      await Share.share({ message: summaryParts.join(' • ') });
+    } catch {
+      // System share cancelled
+    }
+  };
+
+  const handleReportProfile = () => {
+    setShowMenuSheet(false);
+    if (!companionId || !profile) return;
+    if (!isAuthenticated) {
+      Alert.alert('Sign In Required', 'Please sign in to report a safety concern.');
+      return;
+    }
+    (navigation as any).navigate('SafetySupportStack', {
+      screen: 'IncidentReportScreen',
+      params: {
+        companionId,
+        companionName: profile.name,
+      },
+    });
+  };
+
+  const handleBlockProfile = () => {
+    setShowMenuSheet(false);
+    if (!profile) return;
+    if (!isAuthenticated) {
+      Alert.alert('Sign In Required', 'Please sign in to block a companion.');
+      return;
+    }
+    setTimeout(() => {
+      Alert.alert(
+        t('blockUserTitle', 'Block User'),
+        t(
+          'blockUserConfirm',
+          "Are you sure you want to block {{name}}? You won't be able to request bookings or send messages to them.",
+          { name: profile.name },
+        ),
+        [
+          { text: t('cancel', 'Cancel'), style: 'cancel' },
+          {
+            text: t('block', 'Block'),
+            style: 'destructive',
+            onPress: async () => {
+              if (!companionId) {
+                Alert.alert(
+                  t('blockFailedTitle', 'Block failed'),
+                  t('blockFailedMessage', 'This profile is unavailable. Please return to Discover and try again.'),
+                );
+                return;
+              }
+              try {
+                await accountApi.blockUser(companionId);
+                clearDiscoveryScreenCache();
+                Alert.alert(
+                  t('blockedTitle', 'Blocked'),
+                  t('blockedMessage', '{{name}} has been blocked.', { name: profile.name }),
+                  [{ text: t('okBtn', 'OK'), onPress: () => smartGoBack('DiscoverTab') }],
+                );
+              } catch (err) {
+                Alert.alert(t('blockFailedTitle', 'Block failed'), extractErrorDetails(err).displayText);
+              }
+            },
+          },
+        ],
+      );
+    }, 250);
+  };
 
   const handleScroll = Animated.event(
     [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-    { useNativeDriver: false } // Need false for backgroundColor/opacity interpolation if used on non-transform
+    { useNativeDriver: false },
   );
 
   const headerOpacity = scrollY.interpolate({
@@ -163,352 +343,705 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
     extrapolate: 'clamp',
   });
 
-  const onMomentumScrollEnd = (event: import('react-native').NativeSyntheticEvent<import('react-native').NativeScrollEvent>) => {
-    const index = Math.max(0, Math.min((profile?.photos.length || 1) - 1, Math.round(event.nativeEvent.contentOffset.x / width)));
+  const onMomentumScrollEnd = (
+    event: import('react-native').NativeSyntheticEvent<import('react-native').NativeScrollEvent>,
+  ) => {
+    const count = Math.max(1, visiblePhotos.length);
+    const index = Math.max(
+      0,
+      Math.min(count - 1, Math.round(event.nativeEvent.contentOffset.x / Math.max(1, width))),
+    );
     setActivePhotoIndex(index);
   };
 
-  // Instant render — no fake skeleton blocking screen
-
-  if (loading) {
+  if (loading && !profile) {
     return (
-      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+      <View style={[styles.container, styles.centerState, { paddingTop: insets.top }]}>
+        <TouchableOpacity
+          style={[styles.iconCircle, { position: 'absolute', top: insets.top + 12, left: insets.left + 16 }]}
+          onPress={() => smartGoBack('DiscoverTab')}
+          accessibilityRole="button"
+          accessibilityLabel={t('a11yGoBack', 'Go back')}
+        >
+          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+        </TouchableOpacity>
         <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Text style={styles.stateMuted}>Loading companion profile…</Text>
       </View>
     );
   }
 
   if (!profile) {
+    const isNotFound = errorState?.isNotFound ?? true;
     return (
-      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
-        <Icon name="account-search-outline" size={64} color={theme.colors.textSecondary} style={{ marginBottom: 16 }} />
-        <Text style={[styles.heroName, { fontSize: 20, textAlign: 'center', marginBottom: 8 }]}>Companion Not Found</Text>
-        <Text style={{ color: theme.colors.textSecondary, textAlign: 'center', marginBottom: 24 }}>
-          This companion profile is currently unavailable or does not exist.
+      <View
+        style={[
+          styles.container,
+          styles.centerState,
+          { paddingHorizontal: 24, paddingTop: insets.top, paddingBottom: insets.bottom + 24 },
+        ]}
+      >
+        <View style={styles.errorIconCircle}>
+          <Icon
+            name={isNotFound ? 'account-search-outline' : 'wifi-alert'}
+            size={42}
+            color={isNotFound ? theme.colors.primary : theme.colors.error}
+          />
+        </View>
+        <Text style={styles.errorTitle}>
+          {isNotFound ? 'Companion Unavailable' : 'Could Not Load Profile'}
         </Text>
-        <TouchableOpacity
-          style={styles.requestBtn}
-          onPress={() => smartGoBack('DiscoverTab')}>
-          <Text style={styles.requestBtnText}>Go Back</Text>
-        </TouchableOpacity>
+        <Text style={styles.errorBody}>
+          {errorState?.message || 'This companion profile is currently unavailable or does not exist.'}
+        </Text>
+        <View style={styles.errorActionsRow}>
+          <TouchableOpacity
+            style={styles.secondaryActionBtn}
+            onPress={() => smartGoBack('DiscoverTab')}
+            accessibilityRole="button"
+            accessibilityLabel={t('a11yGoBack', 'Go back')}
+          >
+            <Text style={styles.secondaryActionText}>Go Back</Text>
+          </TouchableOpacity>
+          {!isNotFound && (
+            <TouchableOpacity
+              style={styles.requestBtn}
+              onPress={() => fetchProfileDetail()}
+              accessibilityRole="button"
+              accessibilityLabel="Retry loading companion profile"
+            >
+              <Text style={styles.requestBtnText}>Retry</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
     );
   }
 
+  const displayedReviewItems = expandedReviews
+    ? profile.reviews.items
+    : profile.reviews.items.slice(0, 3);
+  const footerRateValue = selectedService ? selectedService.hourlyRate : profile.startingRate;
+
   return (
     <View style={styles.container}>
-      
-      {/* Edge-to-Edge Hero Image */}
       <Animated.ScrollView
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         onScroll={handleScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 + insets.bottom }]}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => fetchProfileDetail({ isPullRefresh: true })}
+            tintColor={theme.colors.primary}
+            colors={[theme.colors.primary]}
+          />
+        }
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(bottomBarHeight + 28, 140 + insets.bottom) },
+        ]}
       >
-        <View style={styles.heroContainer} onLayout={event => setHeroHeight(event.nativeEvent.layout.height)}>
+        {/* Edge-to-Edge Hero */}
+        <View
+          style={styles.heroContainer}
+          onLayout={(event) => setHeroHeight(event.nativeEvent.layout.height)}
+        >
           <Animated.ScrollView
             ref={photoScrollRef}
             style={StyleSheet.absoluteFill}
-            horizontal 
-            pagingEnabled 
+            horizontal
+            pagingEnabled
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={onMomentumScrollEnd}
           >
-            {profile.photos.length === 0 ? (
+            {visiblePhotos.length === 0 ? (
               <View style={[styles.heroFallback, { width, height: heroHeight }]}>
                 <View style={styles.heroFallbackRing}>
-                  <Text style={styles.heroFallbackInitial}>{profile.name.charAt(0).toUpperCase()}</Text>
+                  <Text style={styles.heroFallbackInitial}>
+                    {profile.name.charAt(0).toUpperCase()}
+                  </Text>
                 </View>
+                <Text style={styles.heroFallbackCaption}>Verified Profile</Text>
               </View>
             ) : (
-              profile.photos.map((photo: string, index: number) =>
-                failedPhotos[index] ? (
-                  <View key={index} style={[styles.heroFallback, { width, height: heroHeight }]}>
-                    <View style={styles.heroFallbackRing}>
-                      <Text style={styles.heroFallbackInitial}>{profile.name.charAt(0).toUpperCase()}</Text>
-                    </View>
-                  </View>
-                ) : (
-                  <Image
-                    key={index}
-                    source={{ uri: photo }}
-                    onError={() => setFailedPhotos(prev => ({ ...prev, [index]: true }))}
-                    style={[styles.heroImage, { width, height: heroHeight }]}
-                  />
-                ),
-              )
+              visiblePhotos.map((photoUrl: string) => (
+                <Image
+                  key={photoUrl}
+                  source={{ uri: photoUrl }}
+                  onError={() =>
+                    setFailedPhotoUrls((prev) =>
+                      prev[photoUrl] ? prev : { ...prev, [photoUrl]: true },
+                    )
+                  }
+                  style={[styles.heroImage, { width, height: heroHeight }]}
+                />
+              ))
             )}
           </Animated.ScrollView>
-          
-          {/* Layered scrims for smooth top/bottom transition and high contrast */}
-          <View pointerEvents="none" style={styles.heroTopScrim} />
-          <View pointerEvents="none" style={styles.heroScrimUpper} />
-          <View pointerEvents="none" style={styles.heroScrimMid} />
-          <View style={[styles.heroOverlay, {
-            marginTop: heroPhotoHeight,
-            paddingLeft: insets.left + (compactLayout ? 16 : 24),
-            paddingRight: insets.right + (compactLayout ? 16 : 24),
-          }]}>
+
+          {visiblePhotos.length > 0 && (
+            <>
+              <View pointerEvents="none" style={styles.heroTopScrim} />
+              <View pointerEvents="none" style={styles.heroScrimUpper} />
+              <View pointerEvents="none" style={styles.heroScrimMid} />
+            </>
+          )}
+
+          <View
+            style={[
+              styles.heroOverlay,
+              {
+                marginTop: heroPhotoHeight,
+                paddingLeft: insets.left + (compactLayout ? 16 : 24),
+                paddingRight: insets.right + (compactLayout ? 16 : 24),
+              },
+            ]}
+          >
             <View style={styles.heroDetails}>
               <View style={styles.nameRow}>
-                <Text style={[styles.heroName, styles.profileName]}>
+                <Text style={[styles.heroName, styles.profileName]} numberOfLines={2}>
                   {profile.age ? `${profile.name}, ${profile.age}` : profile.name}
                 </Text>
-                <View style={styles.trustBadge}>
-                  <Icon name="shield-check" size={16} color={theme.colors.background} />
-                  <Text style={styles.trustScore}>{profile.trustScore}</Text>
-                </View>
+                {profile.trustScore !== null && (
+                  <View style={styles.trustBadge}>
+                    <Icon name="shield-check" size={15} color={theme.colors.background} />
+                    <Text style={styles.trustScore}>{profile.trustScore}</Text>
+                  </View>
+                )}
               </View>
-              {[profile.location, profile.distance].map(v => String(v || '').trim()).filter(Boolean).length > 0 && (
-                <Text style={styles.heroSubtitle}>
-                  {[profile.location, profile.distance].map(v => String(v || '').trim()).filter(Boolean).join(' • ')}
+
+              {Boolean(profile.tagline) && (
+                <Text style={styles.taglineText} numberOfLines={2}>
+                  {profile.tagline}
                 </Text>
               )}
-              
+
+              {[profile.location, profile.distance].filter(Boolean).length > 0 && (
+                <View style={styles.locationMetaRow}>
+                  <Icon name="map-marker-outline" size={15} color={theme.colors.primary} />
+                  <Text style={styles.heroSubtitle} numberOfLines={1}>
+                    {[profile.location, profile.distance].filter(Boolean).join(' • ')}
+                  </Text>
+                </View>
+              )}
+
               <View style={styles.metaRow}>
                 {Boolean(profile.pronouns) && (
                   <Text style={[styles.heroSubtitle, styles.pronouns]}>{profile.pronouns}</Text>
                 )}
                 <View style={styles.activeStatusRow}>
-                  <View style={styles.activeDot} />
-                  <Text style={styles.activeStatusText}>{profile.lastActive}</Text>
+                  <View
+                    style={[
+                      styles.activeDot,
+                      !profile.isOnline && { backgroundColor: theme.colors.textSecondary },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.activeStatusText,
+                      !profile.isOnline && { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    {profile.lastActive || (profile.isOnline ? 'Online' : 'Offline')}
+                  </Text>
                 </View>
               </View>
             </View>
           </View>
 
-          {profile.photos.length > 1 && (
-            <View style={[styles.paginationContainer, { left: insets.left + 24, right: insets.right + 24 }]} pointerEvents="none">
-              {profile.photos.map((_: string, i: number) => (
-                <View key={i} style={[styles.dot, activePhotoIndex === i && styles.paginationActiveDot]} />
+          {visiblePhotos.length > 1 && (
+            <View
+              style={[
+                styles.paginationContainer,
+                { left: insets.left + 24, right: insets.right + 24 },
+              ]}
+              pointerEvents="none"
+            >
+              {visiblePhotos.map((u: string, i: number) => (
+                <View
+                  key={u}
+                  style={[styles.dot, activePhotoIndex === i && styles.paginationActiveDot]}
+                />
               ))}
             </View>
           )}
         </View>
 
         {/* Content Body */}
-        <View style={[styles.contentBody, { paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }]}>
-          
+        <View
+          style={[
+            styles.contentBody,
+            { paddingLeft: insets.left + 16, paddingRight: insets.right + 16 },
+          ]}
+        >
           {/* Quick Stats Row */}
           <View style={[styles.statsRow, compactLayout && styles.stackedRow]}>
             <View style={styles.statItem}>
-              <Icon name="star" size={24} color={theme.colors.primary} />
-              <Text style={styles.statValue}>{profile.reviews.average}</Text>
-              <Text style={styles.statLabel}>{profile.reviews.count} {t('statReviews', 'Reviews')}</Text>
+              <Icon name="star" size={22} color={theme.colors.primary} />
+              <Text style={styles.statValue}>
+                {profile.reviews.count > 0 ? profile.reviews.average : 'New'}
+              </Text>
+              <Text style={styles.statLabel}>
+                {profile.reviews.count} {t('statReviews', 'Reviews')}
+              </Text>
             </View>
             <View style={[styles.statDivider, compactLayout && styles.stackedDivider]} />
             <View style={styles.statItem}>
-              <Icon name="check-decagram" size={24} color={theme.colors.success} />
+              <Icon name="check-decagram" size={22} color={theme.colors.success} />
               <Text style={styles.statValue}>{profile.completedSessions}</Text>
               <Text style={styles.statLabel}>{t('statSessions', 'Sessions')}</Text>
             </View>
             <View style={[styles.statDivider, compactLayout && styles.stackedDivider]} />
             <View style={styles.statItem}>
-              <Icon name="clock-fast" size={24} color={theme.colors.textSecondary} />
-              <Text style={styles.statValue}>{profile.responseTime}</Text>
-              <Text style={styles.statLabel}>{t('statResponse', 'Response')}</Text>
+              <Icon
+                name={profile.isOnline ? 'lightning-bolt' : 'clock-outline'}
+                size={22}
+                color={profile.isOnline ? theme.colors.primary : theme.colors.textSecondary}
+              />
+              <Text style={styles.statValue}>
+                {profile.responseRate !== null
+                  ? `${profile.responseRate}%`
+                  : profile.isOnline
+                    ? 'Active'
+                    : 'Away'}
+              </Text>
+              <Text style={styles.statLabel}>
+                {profile.responseRate !== null ? t('statResponse', 'Response') : 'Status'}
+              </Text>
             </View>
           </View>
 
           {/* About Card */}
           <View style={[styles.card, compactLayout && styles.compactCard]}>
-            <Text style={styles.cardTitle}>{t('aboutName', 'About {{name}}', { name: profile.name })}</Text>
-            <Text style={styles.bioText}>{profile.bio}</Text>
-            
-            <View style={styles.tagsContainer}>
-              {profile.languages.map(lang => (
-                <View key={lang} style={styles.tag}>
-                  <Icon name="translate" size={14} color={theme.colors.textSecondary} />
-                  <Text style={styles.tagText}>{lang}</Text>
-                </View>
-              ))}
-              {profile.hobbies.map(hobby => (
-                <View key={hobby} style={styles.tag}>
-                  <Icon name="heart-outline" size={14} color={theme.colors.textSecondary} />
-                  <Text style={styles.tagText}>{hobby}</Text>
-                </View>
-              ))}
-              {profile.personality.map(trait => (
-                <View key={trait} style={styles.tag}>
-                  <Icon name="account-star-outline" size={14} color={theme.colors.textSecondary} />
-                  <Text style={styles.tagText}>{trait}</Text>
-                </View>
-              ))}
-            </View>
+            <Text style={styles.cardTitle}>
+              {t('aboutName', 'About {{name}}', { name: profile.name })}
+            </Text>
+            {profile.bio ? (
+              <Text style={styles.bioText}>{profile.bio}</Text>
+            ) : (
+              <Text style={styles.emptySectionText}>Bio has not been added yet.</Text>
+            )}
+
+            {profile.languages.length + profile.hobbies.length + profile.personality.length > 0 && (
+              <View style={styles.tagsContainer}>
+                {profile.languages.map((lang) => (
+                  <View key={`lang-${lang}`} style={styles.tag}>
+                    <Icon name="translate" size={14} color={theme.colors.primary} />
+                    <Text style={styles.tagText}>{lang}</Text>
+                  </View>
+                ))}
+                {profile.hobbies.map((hobby) => (
+                  <View key={`hobby-${hobby}`} style={styles.tag}>
+                    <Icon name="star-four-points-outline" size={14} color={theme.colors.primary} />
+                    <Text style={styles.tagText}>{hobby}</Text>
+                  </View>
+                ))}
+                {profile.personality.map((trait) => (
+                  <View key={`trait-${trait}`} style={styles.tag}>
+                    <Icon name="account-star-outline" size={14} color={theme.colors.primary} />
+                    <Text style={styles.tagText}>{trait}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
 
           {/* Services & Pricing Card */}
           <View style={[styles.card, compactLayout && styles.compactCard]}>
             <Text style={styles.cardTitle}>{t('servicesPricing', 'Services & Pricing')}</Text>
-            {profile.pricing.map((p, idx) => (
-              <View key={idx} style={styles.pricingRow}>
-                <View style={styles.pricingLeft}>
-                  <View style={styles.pricingIconBox}>
-                    <Icon name={p.icon} size={20} color={theme.colors.primary} />
-                  </View>
-                  <Text style={styles.pricingActivity}>{p.activity}</Text>
-                </View>
-                <Text style={styles.pricingAmount}>{p.price}</Text>
+            {profile.services.length > 0 ? (
+              <>
+                <Text style={styles.cardHelperText}>
+                  Tap a service below to pre-select it for booking.
+                </Text>
+                {profile.services.map((service) => {
+                  const isSelected = selectedService?.activityId === service.activityId;
+                  return (
+                    <TouchableOpacity
+                      key={service.activityId}
+                      style={[
+                        styles.pricingRow,
+                        isSelected && styles.pricingRowSelected,
+                      ]}
+                      activeOpacity={0.75}
+                      onPress={() =>
+                        setSelectedServiceId((prev) =>
+                          prev === service.activityId ? null : service.activityId,
+                        )
+                      }
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
+                      accessibilityLabel={`${service.activity}, ${service.price}`}
+                    >
+                      <View style={styles.pricingLeft}>
+                        <View
+                          style={[
+                            styles.pricingIconBox,
+                            isSelected && styles.pricingIconBoxSelected,
+                          ]}
+                        >
+                          <Icon
+                            name={service.icon}
+                            size={19}
+                            color={isSelected ? theme.colors.background : theme.colors.primary}
+                          />
+                        </View>
+                        <View style={styles.pricingTextCol}>
+                          <Text style={styles.pricingActivity} numberOfLines={2}>
+                            {service.activity}
+                          </Text>
+                          {service.durationMinutes ? (
+                            <Text style={styles.pricingSubMeta}>
+                              {service.durationMinutes} min standard session
+                            </Text>
+                          ) : null}
+                        </View>
+                      </View>
+                      <View style={styles.pricingRightCol}>
+                        <Text style={styles.pricingAmount}>{service.price}</Text>
+                        {isSelected && (
+                          <Icon name="check-circle" size={16} color={theme.colors.primary} />
+                        )}
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </>
+            ) : profile.rawHourlyRate && profile.rawHourlyRate > 0 ? (
+              <View style={styles.emptyNoticeBox}>
+                <Icon name="tag-off-outline" size={18} color={theme.colors.textSecondary} />
+                <Text style={styles.emptySectionText}>
+                  Specific activity categories are not listed yet. Base rate recorded: ₹
+                  {profile.rawHourlyRate.toLocaleString('en-IN')}/hr.
+                </Text>
               </View>
-            ))}
-            <View style={styles.infoRow}>
-              <Icon name="map-marker-distance" size={18} color={theme.colors.textSecondary} />
-              <Text style={styles.infoText}>{profile.travelPreference}</Text>
-            </View>
+            ) : (
+              <View style={styles.emptyNoticeBox}>
+                <Icon name="currency-inr" size={18} color={theme.colors.textSecondary} />
+                <Text style={styles.emptySectionText}>
+                  Services and pricing are not published yet.
+                </Text>
+              </View>
+            )}
+
+            {Boolean(profile.travelPreference) && (
+              <View style={styles.infoRow}>
+                <Icon name="map-marker-distance" size={18} color={theme.colors.primary} />
+                <Text style={styles.infoText}>{profile.travelPreference}</Text>
+              </View>
+            )}
           </View>
 
-          {/* Availability & Rules Card */}
+          {/* Compact Availability & Booking Rules Card */}
           <View style={[styles.card, compactLayout && styles.compactCard]}>
             <Text style={styles.cardTitle}>{t('availabilityRules', 'Availability & Rules')}</Text>
-            <View style={[styles.infoRow, { marginBottom: 16 }]}>
-              <Icon name="calendar-clock" size={20} color={theme.colors.textSecondary} />
-              <Text style={[styles.infoText, { color: theme.colors.textPrimary, fontWeight: 'bold' }]}>
-                {profile.schedule}
-              </Text>
-            </View>
-            
-            {profile.rules.map((rule, idx) => (
-              <View key={idx} style={styles.ruleRow}>
-                <Icon name="check-circle-outline" size={18} color={theme.colors.textSecondary} />
-                <Text style={styles.ruleText}>{rule}</Text>
+
+            {profile.vacationMode.enabled ? (
+              <View style={styles.vacationBanner}>
+                <Icon name="beach" size={18} color={theme.colors.primary} />
+                <Text style={styles.vacationBannerText}>
+                  {profile.scheduleSummary || 'Companion is currently away on scheduled break.'}
+                </Text>
               </View>
-            ))}
+            ) : null}
 
-            <View style={[styles.ruleRow, { marginTop: 8 }]}>
-              <Icon name="information-outline" size={18} color={theme.colors.error} />
-              <Text style={[styles.ruleText, { color: theme.colors.error }]}>{profile.cancellationPolicy}</Text>
-            </View>
+            {profile.weeklySchedule.length > 0 ? (
+              <View style={styles.scheduleWrap}>
+                {profile.weeklySchedule.map((slot) => (
+                  <View
+                    key={`${slot.day}-${slot.times}`}
+                    style={[
+                      styles.scheduleRow,
+                      !slot.active && styles.scheduleRowInactive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.scheduleDay,
+                        !slot.active && styles.scheduleTextMuted,
+                      ]}
+                    >
+                      {slot.day}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.scheduleTime,
+                        !slot.active && styles.scheduleTextMuted,
+                      ]}
+                    >
+                      {slot.active ? slot.times : 'Unavailable'}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : profile.scheduleSummary ? (
+              <View style={styles.infoRowCompact}>
+                <Icon name="calendar-clock" size={18} color={theme.colors.primary} />
+                <Text style={styles.scheduleSummaryText}>{profile.scheduleSummary}</Text>
+              </View>
+            ) : (
+              <View style={styles.emptyNoticeBox}>
+                <Icon name="calendar-blank-outline" size={18} color={theme.colors.textSecondary} />
+                <Text style={styles.emptySectionText}>Availability not shared yet.</Text>
+              </View>
+            )}
+
+            {profile.rules.length > 0 && (
+              <View style={styles.rulesList}>
+                {profile.rules.map((rule, idx) => (
+                  <View key={`rule-${idx}`} style={styles.ruleRow}>
+                    <Icon name="check-circle-outline" size={18} color={theme.colors.primary} />
+                    <Text style={styles.ruleText}>{rule}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {Boolean(profile.cancellationPolicy) && (
+              <View style={[styles.ruleRow, styles.policyRow]}>
+                <Icon name="information-outline" size={18} color={theme.colors.primary} />
+                <Text style={styles.policyText}>{profile.cancellationPolicy}</Text>
+              </View>
+            )}
           </View>
 
-          {/* Verifications Card */}
-          <View style={[styles.card, compactLayout && styles.compactCard]}>
-            <Text style={styles.cardTitle}>{t('trustVerifications', 'Trust & Verifications')}</Text>
-            <Text style={styles.mutedText}>{t('memberSince', 'Member since')} {profile.memberSince}</Text>
-            <View style={styles.verificationList}>
-              {profile.verifications.map((v, idx) => (
-                <View key={idx} style={styles.verifyItem}>
-                  <Icon name={v.icon} size={20} color={v.color} />
-                  <Text style={styles.verifyLabel}>{t(VERIFICATION_LABEL_KEYS[v.label] || v.label, v.label)}</Text>
+          {/* Trust & Verifications Card */}
+          {(profile.verifications.length > 0 || Boolean(profile.memberSince)) && (
+            <View style={[styles.card, compactLayout && styles.compactCard]}>
+              <Text style={styles.cardTitle}>
+                {t('trustVerifications', 'Trust & Verifications')}
+              </Text>
+              {Boolean(profile.memberSince) && (
+                <Text style={styles.mutedText}>
+                  {t('memberSince', 'Member since')} {profile.memberSince}
+                </Text>
+              )}
+              {profile.verifications.length > 0 && (
+                <View style={styles.verificationList}>
+                  {profile.verifications.map((v) => (
+                    <View key={v.label} style={styles.verifyItem}>
+                      <Icon name={v.icon} size={20} color={v.color} />
+                      <Text style={styles.verifyLabel}>
+                        {t(VERIFICATION_LABEL_KEYS[v.label] || v.label, v.label)}
+                      </Text>
+                    </View>
+                  ))}
                 </View>
-              ))}
+              )}
             </View>
-          </View>
+          )}
 
           {/* Reviews Card */}
           <View style={[styles.card, compactLayout && styles.compactCard]}>
             <View style={styles.reviewHeader}>
-              <Text style={[styles.cardTitle, styles.reviewTitle]}>{t('reviewsCount', 'Reviews ({{count}})', { count: profile.reviews.count })}</Text>
-              <Text style={styles.reviewSeeAll}>{t('reviewSeeAll', 'See All')}</Text>
-            </View>
-            
-            <View style={[styles.reviewScoresGrid, compactLayout && styles.stackedRow]}>
-              <View style={styles.reviewScoreItem}>
-                <Text style={styles.reviewScoreLabel}>{t('punctuality', 'Punctuality')}</Text>
-                <Text style={styles.reviewScoreValue}>{profile.reviews.categories?.punctuality ?? 4.9}</Text>
-              </View>
-              <View style={styles.reviewScoreItem}>
-                <Text style={styles.reviewScoreLabel}>{t('communication', 'Communication')}</Text>
-                <Text style={styles.reviewScoreValue}>{profile.reviews.categories?.communication ?? 5.0}</Text>
-              </View>
-              <View style={styles.reviewScoreItem}>
-                <Text style={styles.reviewScoreLabel}>{t('behavior', 'Behavior')}</Text>
-                <Text style={styles.reviewScoreValue}>{profile.reviews.categories?.behavior ?? 4.8}</Text>
-              </View>
+              <Text style={[styles.cardTitle, styles.reviewTitle]}>
+                {t('reviewsCount', 'Reviews ({{count}})', { count: profile.reviews.count })}
+              </Text>
+              {profile.reviews.items.length > 3 && (
+                <TouchableOpacity
+                  onPress={() => setExpandedReviews((prev) => !prev)}
+                  accessibilityRole="button"
+                  accessibilityLabel={expandedReviews ? 'Show fewer reviews' : 'Show all reviews'}
+                >
+                  <Text style={styles.reviewSeeAll}>
+                    {expandedReviews ? 'Show Less' : t('reviewSeeAll', 'See All')}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
 
-            {(profile.reviews.items || []).map((rev, idx) => (
-              <View key={rev.id} style={[styles.reviewBox, idx === (profile.reviews.items?.length || 1) - 1 && { borderBottomWidth: 0, paddingBottom: 0 }]}>
-                <View style={styles.reviewAuthorRow}>
-                  <View style={styles.reviewAvatar}>
-                    <Text style={styles.reviewAvatarText}>{rev.author.charAt(0)}</Text>
+            {profile.reviews.count === 0 || displayedReviewItems.length === 0 ? (
+              <Text style={styles.emptySectionText}>
+                No customer reviews yet. Verified reviews appear here after completed sessions.
+              </Text>
+            ) : (
+              displayedReviewItems.map((rev, idx) => (
+                <View
+                  key={rev.id}
+                  style={[
+                    styles.reviewBox,
+                    idx === displayedReviewItems.length - 1 && {
+                      borderBottomWidth: 0,
+                      paddingBottom: 0,
+                    },
+                  ]}
+                >
+                  <View style={styles.reviewAuthorRow}>
+                    <View style={styles.reviewAvatar}>
+                      <Text style={styles.reviewAvatarText}>{rev.author.charAt(0)}</Text>
+                    </View>
+                    <View style={styles.reviewAuthorDetails}>
+                      <Text style={styles.reviewAuthor}>{rev.author}</Text>
+                      <Text style={styles.reviewDate}>
+                        {[rev.date, rev.activity].filter(Boolean).join(' • ')}
+                      </Text>
+                    </View>
+                    {typeof rev.rating === 'number' && (
+                      <View style={styles.reviewRatingPill}>
+                        <Icon name="star" size={13} color={theme.colors.primary} />
+                        <Text style={styles.reviewRatingText}>{rev.rating}</Text>
+                      </View>
+                    )}
                   </View>
-                  <View style={styles.reviewAuthorDetails}>
-                    <Text style={styles.reviewAuthor}>{rev.author}</Text>
-                    <Text style={styles.reviewDate}>{[rev.date, rev.activity].filter(Boolean).join(' • ')}</Text>
-                  </View>
+
+                  {rev.text ? <Text style={styles.reviewText}>{rev.text}</Text> : null}
+
+                  {rev.highlights.length > 0 && (
+                    <View style={styles.reviewHighlightRow}>
+                      {rev.highlights.map((tag) => (
+                        <View key={`${rev.id}-${tag}`} style={styles.reviewHighlightChip}>
+                          <Text style={styles.reviewHighlightText}>{tag}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
                 </View>
-                <Text style={styles.reviewText}>{rev.text}</Text>
-              </View>
-            ))}
+              ))
+            )}
           </View>
         </View>
       </Animated.ScrollView>
 
-      {/* Glassmorphism Sticky Header */}
-      <Animated.View pointerEvents="none" style={[styles.stickyHeader, {
-        height: insets.top + headerContentHeight,
-        paddingTop: insets.top,
-        paddingLeft: insets.left + 76,
-        paddingRight: insets.right + 132,
-        opacity: headerOpacity,
-      }]}>
-        <Text style={styles.stickyHeaderTitle} numberOfLines={1} ellipsizeMode="tail">{profile.name}</Text>
+      {/* Sticky Header */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.stickyHeader,
+          {
+            height: insets.top + headerContentHeight,
+            paddingTop: insets.top,
+            paddingLeft: insets.left + 72,
+            paddingRight: insets.right + 124,
+            opacity: headerOpacity,
+          },
+        ]}
+      >
+        <Text style={styles.stickyHeaderTitle} numberOfLines={1} ellipsizeMode="tail">
+          {profile.name}
+        </Text>
       </Animated.View>
 
       {/* Floating Header Actions */}
-      <View style={[styles.floatingActions, {
-        top: insets.top + (headerContentHeight - 44) / 2,
-        left: insets.left + 16,
-        right: insets.right + 16,
-      }]} pointerEvents="box-none">
-        <TouchableOpacity style={styles.iconCircle} onPress={() => smartGoBack('DiscoverTab')} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
+      <View
+        style={[
+          styles.floatingActions,
+          {
+            top: insets.top + Math.max(6, (headerContentHeight - 44) / 2),
+            left: insets.left + 16,
+            right: insets.right + 16,
+          },
+        ]}
+        pointerEvents="box-none"
+      >
+        <TouchableOpacity
+          style={styles.iconCircle}
+          onPress={() => smartGoBack('DiscoverTab')}
+          accessibilityRole="button"
+          accessibilityLabel={t('a11yGoBack', 'Go back')}
+        >
           <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
-        
+
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          <TouchableOpacity style={styles.iconCircle} onPress={handleToggleFavorite} accessibilityRole="button" accessibilityLabel={t('a11yLike', 'Like')}>
-            <Icon name={isFavorite ? "heart" : "heart-outline"} size={22} color={isFavorite ? theme.colors.error : theme.colors.textPrimary} />
+          <TouchableOpacity
+            style={styles.iconCircle}
+            onPress={handleToggleFavorite}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isFavorite }}
+            accessibilityLabel={
+              isFavorite ? 'Remove from favorites' : t('a11yLike', 'Save to favorites')
+            }
+          >
+            <Icon
+              name={isFavorite ? 'heart' : 'heart-outline'}
+              size={22}
+              color={isFavorite ? theme.colors.error : theme.colors.textPrimary}
+            />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.iconCircle} onPress={() => setShowMenuSheet(true)} accessibilityRole="button" accessibilityLabel={t('a11yMoreOptions', 'More options')}>
+          <TouchableOpacity
+            style={styles.iconCircle}
+            onPress={() => setShowMenuSheet(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('a11yMoreOptions', 'More options')}
+          >
             <Icon name="dots-vertical" size={22} color={theme.colors.textPrimary} />
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Premium Bottom Action Bar */}
-      <View style={[styles.bottomBar, compactLayout && styles.stackedRow, {
-        paddingBottom: Math.max(insets.bottom + 14, 24),
-        paddingLeft: insets.left + 16,
-        paddingRight: insets.right + 16,
-      }]}>
+      {/* Bottom Sticky Booking Bar */}
+      <View
+        onLayout={(e) => setBottomBarHeight(e.nativeEvent.layout.height)}
+        style={[
+          styles.bottomBar,
+          compactLayout && styles.stackedRow,
+          {
+            paddingBottom: Math.max(insets.bottom + 14, 20),
+            paddingLeft: insets.left + 16,
+            paddingRight: insets.right + 16,
+          },
+        ]}
+      >
         <View style={styles.bottomBarLeft}>
-          <Text style={styles.bottomPriceLabel}>{t('starts_from', 'Starts from')}</Text>
-          <Text style={styles.bottomPriceValue}>₹{Math.round(Number((profile as any)?.hourlyRate) || 750).toLocaleString('en-IN')} <Text style={styles.bottomPriceUnit}>{t('hr', '/ hr')}</Text></Text>
+          {profile.hasBookableRates && footerRateValue ? (
+            <>
+              <Text style={styles.bottomPriceLabel} numberOfLines={1}>
+                {selectedService ? selectedService.activity : t('starts_from', 'Starts from')}
+              </Text>
+              <Text style={styles.bottomPriceValue} numberOfLines={1}>
+                ₹{footerRateValue.toLocaleString('en-IN')}{' '}
+                <Text style={styles.bottomPriceUnit}>{t('hr', '/ hr')}</Text>
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.bottomPriceLabel}>Booking Rate</Text>
+              <Text style={styles.bottomUnavailableText}>Pricing unavailable</Text>
+            </>
+          )}
         </View>
-        
-        <TouchableOpacity 
-          style={[styles.requestBtn, styles.footerRequestBtn]}
-          onPress={() => navigation.navigate('BookingFlowStack', {
-                screen: 'BookingActivitySelectScreen',
-                params: { companionId, companionName: profile.name },
-              })} accessibilityRole="button" accessibilityLabel={t('a11yRequestBooking', 'Request Booking')}
+
+        <TouchableOpacity
+          style={[
+            styles.requestBtn,
+            styles.footerRequestBtn,
+            !profile.hasBookableRates && styles.requestBtnDisabled,
+          ]}
+          disabled={!profile.hasBookableRates}
+          onPress={handleRequestBooking}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !profile.hasBookableRates }}
+          accessibilityLabel={t('a11yRequestBooking', 'Request Booking')}
         >
-          <Text style={styles.requestBtnText}>{t('btn_request', 'Request Booking')}</Text>
+          <Text
+            style={[
+              styles.requestBtnText,
+              !profile.hasBookableRates && styles.requestBtnTextDisabled,
+            ]}
+          >
+            {t('btn_request', 'Request Booking')}
+          </Text>
         </TouchableOpacity>
       </View>
 
-      {/* Options Bottom Sheet */}
+      {/* Options Sheet */}
       <AppBottomSheet
         visible={showMenuSheet}
         onClose={() => setShowMenuSheet(false)}
         title={t('title.Options', 'Options')}
-        style={{ maxHeight: height - insets.top - 16, paddingLeft: insets.left + 20, paddingRight: insets.right + 20 }}
+        style={{
+          maxHeight: height - insets.top - 16,
+          paddingLeft: insets.left + 20,
+          paddingRight: insets.right + 20,
+        }}
       >
         <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
           <TouchableOpacity
             style={styles.sheetRow}
             activeOpacity={0.7}
-            onPress={async () => {
-              setShowMenuSheet(false);
-              try {
-                await Share.share({
-                  message: `Check out ${profile.name}'s profile on CoBuddy!`,
-                });
-              } catch {
-                // Ignored
-              }
-            }}
+            onPress={handleShareProfile}
             accessibilityRole="button"
             accessibilityLabel={t('a11yShareProfile', 'Share Profile')}
           >
@@ -521,74 +1054,36 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
           <TouchableOpacity
             style={styles.sheetRow}
             activeOpacity={0.7}
-            onPress={() => {
-              setShowMenuSheet(false);
-              (navigation as any).navigate('SafetySupportStack', {
-                screen: 'IncidentReportScreen',
-                params: {
-                  companionId,
-                  companionName: profile.name,
-                },
-              });
-            }}
+            onPress={handleReportProfile}
             accessibilityRole="button"
             accessibilityLabel={t('a11yReportName', 'Report {{name}}', { name: profile.name })}
           >
             <View style={styles.sheetIconWrap}>
               <Icon name="flag-outline" size={20} color={theme.colors.textPrimary} />
             </View>
-            <Text style={styles.sheetRowText}>{t('reportName', 'Report {{name}}', { name: profile.name })}</Text>
+            <Text style={styles.sheetRowText}>
+              {t('reportName', 'Report {{name}}', { name: profile.name })}
+            </Text>
           </TouchableOpacity>
 
           <View style={styles.sheetDivider} />
 
-          <TouchableOpacity 
-            style={styles.sheetRow} 
+          <TouchableOpacity
+            style={styles.sheetRow}
             activeOpacity={0.7}
-            onPress={() => {
-              setShowMenuSheet(false);
-              setTimeout(() => {
-                  Alert.alert(
-                    t('blockUserTitle', 'Block User'),
-                    t('blockUserConfirm', "Are you sure you want to block {{name}}? You won't be able to request bookings or send messages to them.", { name: profile.name }),
-                    [
-                      { text: t('cancel', 'Cancel'), style: "cancel" },
-                      { 
-                        text: t('block', 'Block'), 
-                        style: "destructive",
-                        onPress: async () => {
-                          if (!companionId) {
-                            Alert.alert(t('blockFailedTitle', 'Block failed'), t('blockFailedMessage', 'This profile is unavailable. Please return to Discover and try again.'));
-                            return;
-                          }
-                          try {
-                            await accountApi.blockUser(companionId);
-                            Alert.alert(
-                              t('blockedTitle', 'Blocked'),
-                              t('blockedMessage', '{{name}} has been blocked.', { name: profile.name }),
-                              [{ text: t('okBtn', 'OK'), onPress: () => smartGoBack('DiscoverTab') }],
-                            );
-                          } catch {
-                            Alert.alert(
-                              t('blockFailedTitle', 'Block failed'),
-                              t('blockFailedMessage', 'We could not block this profile. Check your connection and try again.'),
-                            );
-                          }
-                        }
-                      }
-                    ]
-                  );
-              }, 300);
-            }} accessibilityRole="button" accessibilityLabel={t('a11yBlockName', 'Block {{name}}', { name: profile.name })}
+            onPress={handleBlockProfile}
+            accessibilityRole="button"
+            accessibilityLabel={t('a11yBlockName', 'Block {{name}}', { name: profile.name })}
           >
-            <View style={[styles.sheetIconWrap, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}>
+            <View style={[styles.sheetIconWrap, { backgroundColor: 'rgba(239, 68, 68, 0.12)' }]}>
               <Icon name="block-helper" size={20} color={theme.colors.error} />
             </View>
-            <Text style={[styles.sheetRowText, { color: theme.colors.error }]}>{t('blockName', 'Block {{name}}', { name: profile.name })}</Text>
+            <Text style={[styles.sheetRowText, { color: theme.colors.error }]}>
+              {t('blockName', 'Block {{name}}', { name: profile.name })}
+            </Text>
           </TouchableOpacity>
         </ScrollView>
       </AppBottomSheet>
-
     </View>
   );
 };
@@ -596,27 +1091,71 @@ export const CompanionProfileScreen = ({ route }: { route: RouteProp<RootStackPa
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.background, // Fixed to use V2 theme
+    backgroundColor: theme.colors.background,
   },
-  headerBar: {
-    height: 56,
+  centerState: {
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    alignItems: 'center',
+    gap: 12,
   },
-  backBtn: {
-    width: 40,
-    height: 40,
+  stateMuted: {
+    color: theme.colors.textSecondary,
+    fontSize: 15,
+    marginTop: 8,
+  },
+  errorIconCircle: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: 'rgba(212, 175, 55, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 175, 55, 0.25)',
     justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  errorTitle: {
+    color: theme.colors.textPrimary,
+    fontSize: 21,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  errorBody: {
+    color: theme.colors.textSecondary,
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: 'center',
+    maxWidth: 320,
+    marginBottom: 8,
+  },
+  errorActionsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 8,
+  },
+  secondaryActionBtn: {
+    height: 48,
+    paddingHorizontal: 22,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  secondaryActionText: {
+    color: theme.colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '700',
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 120,
+    paddingBottom: 140,
   },
   heroContainer: {
     width: '100%',
-    minHeight: 360,
+    minHeight: 350,
     position: 'relative',
     overflow: 'hidden',
     backgroundColor: '#101326',
@@ -629,11 +1168,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-start',
     paddingTop: 88,
+    gap: 12,
   },
   heroFallbackRing: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
+    width: 108,
+    height: 108,
+    borderRadius: 54,
     backgroundColor: 'rgba(212, 175, 55, 0.14)',
     borderWidth: 2,
     borderColor: theme.colors.primary,
@@ -641,29 +1181,36 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   heroFallbackInitial: {
-    fontSize: 44,
+    fontSize: 42,
     fontWeight: '800',
     color: theme.colors.primary,
+  },
+  heroFallbackCaption: {
+    fontSize: 12,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: 'rgba(212, 175, 55, 0.8)',
+    fontWeight: '700',
   },
   heroTopScrim: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    height: 112,
+    height: 110,
     backgroundColor: 'rgba(11, 13, 26, 0.56)',
   },
   heroScrimUpper: {
     position: 'absolute',
-    bottom: 190,
+    bottom: 185,
     left: 0,
     right: 0,
-    height: 110,
+    height: 105,
     backgroundColor: 'rgba(11, 13, 26, 0.45)',
   },
   heroScrimMid: {
     position: 'absolute',
-    bottom: 110,
+    bottom: 100,
     left: 0,
     right: 0,
     height: 130,
@@ -672,23 +1219,44 @@ const styles = StyleSheet.create({
   heroOverlay: {
     position: 'relative',
     width: '100%',
-    minHeight: 175,
+    minHeight: 165,
     backgroundColor: 'rgba(11, 13, 26, 0.94)',
     justifyContent: 'flex-end',
-    paddingTop: 24,
-    paddingBottom: 24,
+    paddingTop: 22,
+    paddingBottom: 26,
   },
   heroDetails: {
-    marginBottom: 16,
+    gap: 6,
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 6,
+    gap: 10,
   },
   profileName: {
+    flexShrink: 1,
+  },
+  heroName: {
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#FFF',
+    letterSpacing: 0.3,
+  },
+  taglineText: {
+    color: 'rgba(212, 175, 55, 0.92)',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  locationMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  heroSubtitle: {
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 15,
+    fontWeight: '500',
     flexShrink: 1,
   },
   pronouns: {
@@ -696,79 +1264,11 @@ const styles = StyleSheet.create({
     opacity: 0.85,
     marginRight: 10,
   },
-  stackedRow: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: 12,
-  },
-  stackedDivider: {
-    width: '100%',
-    height: 1,
-  },
-  compactCard: {
-    padding: 16,
-  },
-  reviewTitle: {
-    flex: 1,
-    marginBottom: 0,
-    marginRight: 12,
-  },
-  reviewAuthorDetails: {
-    flex: 1,
-  },
-  footerRequestBtn: {
-    flexShrink: 0,
-  },
-  sheetScroll: {
-    maxHeight: 420,
-  },
-  heroName: {
-    fontSize: 34,
-    fontWeight: '800',
-    color: '#FFF',
-    letterSpacing: 0.5,
-    textShadowColor: 'rgba(0,0,0,0.5)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 6,
-  },
-  trustBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 16,
-    marginLeft: 12,
-    shadowColor: theme.colors.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  trustScore: {
-    color: theme.colors.background,
-    fontWeight: 'bold',
-    fontSize: 13,
-    marginLeft: 4,
-    letterSpacing: 0.5,
-  },
-  heroSubtitle: {
-    color: 'rgba(255,255,255,0.95)',
-    fontSize: 16,
-    fontWeight: '500',
-    letterSpacing: 0.3,
-  },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 8,
-  },
-  dotSeparator: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.5)',
-    marginHorizontal: 8,
+    marginTop: 4,
+    flexWrap: 'wrap',
   },
   activeStatusRow: {
     flexDirection: 'row',
@@ -783,126 +1283,170 @@ const styles = StyleSheet.create({
   },
   activeStatusText: {
     color: theme.colors.success,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
+  },
+  trustBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 16,
+  },
+  trustScore: {
+    color: theme.colors.background,
+    fontWeight: 'bold',
+    fontSize: 13,
+    marginLeft: 4,
   },
   paginationContainer: {
     position: 'absolute',
-    bottom: 16,
+    bottom: 12,
     flexDirection: 'row',
-    alignSelf: 'center',
+    justifyContent: 'center',
     gap: 6,
   },
   dot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.4)',
+    backgroundColor: 'rgba(255,255,255,0.35)',
   },
   paginationActiveDot: {
-    backgroundColor: '#FFF',
+    backgroundColor: theme.colors.primary,
     width: 20,
   },
   contentBody: {
     padding: 16,
-    marginTop: -20, // More overlap for depth
+    marginTop: -16,
   },
   statsRow: {
     flexDirection: 'row',
     backgroundColor: theme.colors.surface,
     borderRadius: 20,
-    padding: 18,
+    padding: 16,
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.15)', // Subtle gold border
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
+    borderColor: 'rgba(212, 175, 55, 0.2)',
     elevation: 6,
+  },
+  stackedRow: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 12,
+  },
+  stackedDivider: {
+    width: '100%',
+    height: 1,
   },
   statItem: {
     alignItems: 'center',
     flex: 1,
+    paddingHorizontal: 4,
   },
   statDivider: {
     width: 1,
-    height: 44,
+    height: 40,
     backgroundColor: 'rgba(255,255,255,0.1)',
   },
   statValue: {
-    fontSize: 19,
+    fontSize: 18,
     fontWeight: '800',
     color: theme.colors.textPrimary,
-    marginTop: 6,
-    letterSpacing: 0.5,
+    marginTop: 5,
+    textAlign: 'center',
   },
   statLabel: {
-    fontSize: 12,
+    fontSize: 11,
     color: theme.colors.textSecondary,
-    marginTop: 4,
+    marginTop: 3,
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 0.8,
     fontWeight: '600',
+    textAlign: 'center',
   },
   card: {
     backgroundColor: theme.colors.surface,
     borderRadius: 20,
-    padding: 24,
-    marginBottom: 20,
+    padding: 20,
+    marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.08)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
+    borderColor: 'rgba(212, 175, 55, 0.14)',
     elevation: 4,
   },
+  compactCard: {
+    padding: 16,
+  },
   cardTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
     color: theme.colors.textPrimary,
-    marginBottom: 16,
-    letterSpacing: 0.5,
+    marginBottom: 12,
+  },
+  cardHelperText: {
+    color: theme.colors.textSecondary,
+    fontSize: 12,
+    marginBottom: 10,
   },
   bioText: {
     fontSize: 15,
-    lineHeight: 24,
-    color: 'rgba(255,255,255,0.8)',
-    marginBottom: 20,
+    lineHeight: 23,
+    color: 'rgba(255,255,255,0.86)',
+    marginBottom: 14,
+  },
+  emptySectionText: {
+    color: theme.colors.textSecondary,
+    fontSize: 14,
+    lineHeight: 20,
+    flexShrink: 1,
+  },
+  emptyNoticeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(255,255,255,0.03)',
+    padding: 12,
+    borderRadius: 12,
   },
   tagsContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 8,
   },
   tag: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(212, 175, 55, 0.06)', // Very faint gold
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
+    backgroundColor: 'rgba(212, 175, 55, 0.08)',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.15)',
+    borderColor: 'rgba(212, 175, 55, 0.2)',
     gap: 6,
   },
   tagText: {
     color: theme.colors.textPrimary,
     fontSize: 13,
     fontWeight: '500',
-    letterSpacing: 0.3,
   },
   pricingRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: 'rgba(255,255,255,0.02)',
+    marginBottom: 10,
+  },
+  pricingRowSelected: {
+    borderColor: theme.colors.primary,
+    backgroundColor: 'rgba(212, 175, 55, 0.09)',
   },
   pricingLeft: {
     flexDirection: 'row',
@@ -914,103 +1458,174 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(212, 175, 55, 0.1)',
+    backgroundColor: 'rgba(212, 175, 55, 0.12)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
     flexShrink: 0,
   },
+  pricingIconBoxSelected: {
+    backgroundColor: theme.colors.primary,
+  },
+  pricingTextCol: {
+    flex: 1,
+  },
   pricingActivity: {
-    fontSize: 16,
+    fontSize: 15,
     color: theme.colors.textPrimary,
-    fontWeight: '500',
-    flexShrink: 1,
+    fontWeight: '600',
+  },
+  pricingSubMeta: {
+    fontSize: 12,
+    color: theme.colors.textSecondary,
+    marginTop: 2,
+  },
+  pricingRightCol: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
   },
   pricingAmount: {
-    fontSize: 16,
-    fontWeight: 'bold',
+    fontSize: 15,
+    fontWeight: '800',
     color: theme.colors.primary,
-    flexShrink: 0,
   },
   infoRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 16,
+    alignItems: 'flex-start',
+    marginTop: 10,
     gap: 8,
+  },
+  infoRowCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 8,
   },
   infoText: {
     color: theme.colors.textSecondary,
     fontSize: 14,
+    lineHeight: 20,
+    flex: 1,
+  },
+  vacationBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(212, 175, 55, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 175, 55, 0.35)',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  vacationBannerText: {
+    color: theme.colors.primary,
+    fontSize: 13,
+    fontWeight: '600',
+    flex: 1,
+  },
+  scheduleWrap: {
+    gap: 8,
+    marginBottom: 12,
+  },
+  scheduleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.03)',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  scheduleRowInactive: {
+    opacity: 0.55,
+  },
+  scheduleDay: {
+    color: theme.colors.textPrimary,
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  scheduleTime: {
+    color: theme.colors.primary,
+    fontWeight: '600',
+    fontSize: 13,
+  },
+  scheduleTextMuted: {
+    color: theme.colors.textSecondary,
+  },
+  scheduleSummaryText: {
+    color: theme.colors.textPrimary,
+    fontSize: 14,
+    fontWeight: '600',
+    flex: 1,
+  },
+  rulesList: {
+    marginTop: 10,
+    gap: 10,
   },
   ruleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-    gap: 12,
+    alignItems: 'flex-start',
+    gap: 10,
   },
   ruleText: {
     color: theme.colors.textSecondary,
-    fontSize: 15,
+    fontSize: 14,
+    lineHeight: 20,
+    flex: 1,
+  },
+  policyRow: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.06)',
+  },
+  policyText: {
+    color: theme.colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 19,
+    flex: 1,
   },
   mutedText: {
     color: theme.colors.textSecondary,
-    fontSize: 14,
-    marginBottom: 16,
-    marginTop: -8,
+    fontSize: 13,
+    marginBottom: 12,
   },
   verificationList: {
-    gap: 12,
+    gap: 10,
   },
   verifyItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   verifyLabel: {
     color: theme.colors.textPrimary,
-    fontSize: 15,
+    fontSize: 14,
+    fontWeight: '500',
   },
   reviewHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 12,
+  },
+  reviewTitle: {
+    flex: 1,
+    marginBottom: 0,
+    marginRight: 12,
   },
   reviewSeeAll: {
     color: theme.colors.primary,
     fontWeight: '700',
     fontSize: 14,
-    letterSpacing: 0.5,
-  },
-  reviewScoresGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 24,
-    backgroundColor: 'rgba(212, 175, 55, 0.04)',
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.1)',
-  },
-  reviewScoreItem: {
-    alignItems: 'center',
-  },
-  reviewScoreLabel: {
-    color: theme.colors.textSecondary,
-    fontSize: 12,
-    marginBottom: 6,
-    fontWeight: '500',
-    letterSpacing: 0.5,
-  },
-  reviewScoreValue: {
-    color: theme.colors.primary,
-    fontSize: 18,
-    fontWeight: '800',
   },
   reviewBox: {
-    paddingVertical: 20,
+    paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
+    borderBottomColor: 'rgba(255,255,255,0.06)',
   },
   reviewAuthorRow: {
     flexDirection: 'row',
@@ -1018,36 +1633,70 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   reviewAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.colors.border,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(212, 175, 55, 0.14)',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: 10,
   },
   reviewAvatarText: {
-    color: theme.colors.textPrimary,
-    fontSize: 16,
+    color: theme.colors.primary,
+    fontSize: 15,
     fontWeight: 'bold',
+  },
+  reviewAuthorDetails: {
+    flex: 1,
   },
   reviewAuthor: {
     color: theme.colors.textPrimary,
-    fontWeight: 'bold',
-    fontSize: 15,
+    fontWeight: '700',
+    fontSize: 14,
   },
   reviewDate: {
     color: theme.colors.textSecondary,
     fontSize: 12,
     marginTop: 2,
   },
+  reviewRatingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(212, 175, 55, 0.12)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  reviewRatingText: {
+    color: theme.colors.primary,
+    fontWeight: '700',
+    fontSize: 12,
+  },
   reviewText: {
     color: theme.colors.textSecondary,
     fontSize: 14,
-    lineHeight: 22,
+    lineHeight: 21,
   },
-  
-  // Sheet Styles
+  reviewHighlightRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+  },
+  reviewHighlightChip: {
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  reviewHighlightText: {
+    color: theme.colors.textSecondary,
+    fontSize: 12,
+  },
+  sheetScroll: {
+    maxHeight: 420,
+  },
   sheetContent: {
     paddingBottom: 24,
   },
@@ -1060,7 +1709,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 16,
@@ -1075,7 +1724,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.border,
     marginVertical: 8,
   },
-
   stickyHeader: {
     position: 'absolute',
     top: 0,
@@ -1090,7 +1738,7 @@ const styles = StyleSheet.create({
   },
   stickyHeaderTitle: {
     color: theme.colors.textPrimary,
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: 'bold',
   },
   floatingActions: {
@@ -1106,9 +1754,9 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(11, 13, 26, 0.8)',
+    backgroundColor: 'rgba(11, 13, 26, 0.84)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
+    borderColor: 'rgba(212, 175, 55, 0.25)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1119,15 +1767,10 @@ const styles = StyleSheet.create({
     right: 0,
     backgroundColor: theme.colors.surface,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(212, 175, 55, 0.2)', // Gold accent border
+    borderTopColor: 'rgba(212, 175, 55, 0.28)',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
+    paddingTop: 14,
     elevation: 24,
   },
   bottomBarLeft: {
@@ -1136,39 +1779,51 @@ const styles = StyleSheet.create({
   },
   bottomPriceLabel: {
     color: theme.colors.textSecondary,
-    fontSize: 13,
-    fontWeight: '500',
-    letterSpacing: 0.5,
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.4,
     textTransform: 'uppercase',
   },
   bottomPriceValue: {
     color: theme.colors.primary,
-    fontSize: 26,
+    fontSize: 22,
     fontWeight: '800',
     marginTop: 2,
   },
   bottomPriceUnit: {
-    fontSize: 15,
+    fontSize: 14,
     color: theme.colors.textSecondary,
     fontWeight: '500',
   },
+  bottomUnavailableText: {
+    color: theme.colors.textSecondary,
+    fontSize: 15,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  footerRequestBtn: {
+    flexShrink: 0,
+  },
   requestBtn: {
     backgroundColor: theme.colors.primary,
-    paddingHorizontal: 32,
-    height: 52, // Slightly taller for premium feel
-    borderRadius: 26,
+    paddingHorizontal: 26,
+    height: 50,
+    borderRadius: 25,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: theme.colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 8,
+    elevation: 6,
+  },
+  requestBtnDisabled: {
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    elevation: 0,
   },
   requestBtnText: {
     color: theme.colors.background,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '800',
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
+  },
+  requestBtnTextDisabled: {
+    color: 'rgba(255,255,255,0.45)',
   },
 });

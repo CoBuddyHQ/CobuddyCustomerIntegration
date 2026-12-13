@@ -73,8 +73,6 @@ export const AppPermissionsScreen = () => {
       microphone: false,
       photos: false,
       notifications: Platform.OS === 'android' && Number(Platform.Version) < 33,
-      contacts: false,
-      calendar: false,
   });
 
   const getAndroidPermission = useCallback((key: keyof typeof permissions): any => {
@@ -90,10 +88,6 @@ export const AppPermissionsScreen = () => {
               return Number(Platform.Version) >= 33 ? P.READ_MEDIA_IMAGES : P.READ_EXTERNAL_STORAGE;
           case 'notifications':
               return Number(Platform.Version) >= 33 ? P.POST_NOTIFICATIONS : null;
-          case 'calendar':
-              return P.READ_CALENDAR;
-          case 'contacts':
-              return P.READ_CONTACTS;
           default:
               return null;
       }
@@ -101,7 +95,8 @@ export const AppPermissionsScreen = () => {
 
   const refreshPermissions = useCallback(async () => {
       if (Platform.OS !== 'android') return;
-      const keys: (keyof typeof permissions)[] = ['location', 'camera', 'microphone', 'photos', 'notifications', 'contacts', 'calendar'];
+      const P = PermissionsAndroid.PERMISSIONS as Record<string, any>;
+      const keys: (keyof typeof permissions)[] = ['location', 'camera', 'microphone', 'photos', 'notifications'];
       const entries = await Promise.all(
           keys.map(async (key) => {
               const perm = getAndroidPermission(key);
@@ -109,7 +104,10 @@ export const AppPermissionsScreen = () => {
                   return [key, key === 'notifications' && Number(Platform.Version) < 33] as const;
               }
               try {
-                  const granted = await PermissionsAndroid.check(perm);
+                  let granted = await PermissionsAndroid.check(perm);
+                  if (!granted && key === 'photos' && Number(Platform.Version) >= 34 && P.READ_MEDIA_VISUAL_USER_SELECTED) {
+                      granted = await PermissionsAndroid.check(P.READ_MEDIA_VISUAL_USER_SELECTED);
+                  }
                   return [key, granted] as const;
               } catch {
                   return [key, false] as const;
@@ -246,24 +244,6 @@ export const AppPermissionsScreen = () => {
             description={t('desc.Microphone', 'Used for voice messages and in-app secure calls.')}
             isGranted={permissions.microphone}
             onToggle={(val) => handleToggle('microphone', val)}
-        />
-
-        <Text style={styles.sectionTitle}>{t('optional', 'OPTIONAL')}</Text>
-
-        <PermissionItem 
-            icon="calendar-sync-outline"
-            title={t('title.CalendarSync', 'Calendar Sync')}
-            description={t('desc.CalendarSync', 'Automatically add upcoming bookings to your device calendar.')}
-            isGranted={permissions.calendar}
-            onToggle={(val) => handleToggle('calendar', val)}
-        />
-
-        <PermissionItem 
-            icon="contacts-outline"
-            title={t('title.Contacts', 'Contacts')}
-            description={t('desc.Contacts', 'Easily invite friends or set up trusted contacts for safety.')}
-            isGranted={permissions.contacts}
-            onToggle={(val) => handleToggle('contacts', val)}
         />
 
         <View style={styles.footerNote}>

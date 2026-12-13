@@ -14,6 +14,7 @@ import { validateOTP } from '../../utils/validation';
 import { useTranslation } from 'react-i18next';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
+import { useAccountStatusStore } from '../../store/slices/accountStatusStore';
 
 const OTP_EXPIRY = 30;
 
@@ -64,7 +65,8 @@ export const OTPVerificationScreen = () => {
       // Navigation is handled automatically by RootNavigator reacting to
       // isAuthenticated / isOnboardingComplete changes in authStore
       await verifyOtp(phone, otp);
-    } catch {
+    } catch (err: any) {
+      useAccountStatusStore.getState().captureAuthBlockFromError(err, phone);
       // Error is set in authStore, show it and shake
       shake();
       setOtp('');

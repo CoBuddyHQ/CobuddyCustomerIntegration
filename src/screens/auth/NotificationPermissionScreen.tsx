@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   Platform,
   Linking,
   ActivityIndicator,
+  AppState,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -28,16 +29,43 @@ export const NotificationPermissionScreen = () => {
   const { t } = useTranslation(['onboarding']);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const awaitingSettingsReturn = useRef(false);
+
   React.useEffect(() => {
     FlowTracker.saveActiveScreen('NotificationPermissionScreen');
-  }, []);
+    const sub = AppState?.addEventListener?.('change', async (state) => {
+      if (
+        state === 'active' &&
+        awaitingSettingsReturn.current &&
+        Platform.OS === 'android' &&
+        Number(Platform.Version) >= 33
+      ) {
+        awaitingSettingsReturn.current = false;
+        const granted = await PermissionsAndroid.check(
+          PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+        ).catch(() => false);
+        if (granted) {
+          await notificationsApi.updateNotificationPermission({ enabled: true }).catch(() => {});
+          navigation.navigate('BasicProfileSetupScreen');
+        }
+      }
+    });
+    return () => sub?.remove?.();
+  }, [navigation]);
 
   const handleEnableNotifications = async () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
       if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
-        const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+        const perm = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
+        const alreadyGranted = await PermissionsAndroid.check(perm).catch(() => false);
+        if (alreadyGranted) {
+          await notificationsApi.updateNotificationPermission({ enabled: true }).catch(() => {});
+          navigation.navigate('BasicProfileSetupScreen');
+          return;
+        }
+        const result = await PermissionsAndroid.request(perm);
         const isGranted = result === PermissionsAndroid.RESULTS.GRANTED;
         if (result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
           Alert.alert(
@@ -58,6 +86,7 @@ export const NotificationPermissionScreen = () => {
               {
                 text: t('common.openSettings', 'Open Settings'),
                 onPress: () => {
+                  awaitingSettingsReturn.current = true;
                   Linking.openSettings().catch(() => {});
                 },
               },
@@ -65,7 +94,25 @@ export const NotificationPermissionScreen = () => {
           );
           return;
         }
-        await notificationsApi.updateNotificationPermission({ enabled: isGranted }).catch(() => {});
+        if (!isGranted) {
+          Alert.alert(
+            t('notification.permissionDeniedTitle', 'Notifications Off'),
+            t('notification.permissionDeniedBody', 'Notifications were denied. Try again or continue without push alerts.'),
+            [
+              { text: t('common.retry', 'Try Again'), onPress: handleEnableNotifications },
+              {
+                text: t('common.skip', 'Continue Anyway'),
+                style: 'cancel',
+                onPress: () => {
+                  notificationsApi.updateNotificationPermission({ enabled: false }).catch(() => {});
+                  navigation.navigate('BasicProfileSetupScreen');
+                },
+              },
+            ],
+          );
+          return;
+        }
+        await notificationsApi.updateNotificationPermission({ enabled: true }).catch(() => {});
       } else {
         await notificationsApi.updateNotificationPermission({ enabled: true }).catch(() => {});
       }

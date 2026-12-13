@@ -495,7 +495,26 @@ class CustomerCallManager {
 
     switch (signal.event) {
       case 'call_initiate': {
-        if (this.handledCallIds.has(signal.callId)) return;
+        if (this.handledCallIds.has(signal.callId) || !targetId) return;
+        const activeCustomerId = (() => {
+          try {
+            return require('../../store/slices/authStore').useAuthStore?.getState?.()?.customer?.id || null;
+          } catch {
+            return null;
+          }
+        })();
+        const targetRecipient = signal.recipientId || signal.customerId;
+        if (targetRecipient && activeCustomerId && targetRecipient !== activeCustomerId) {
+          return;
+        }
+        if (
+          signal.expiresAt &&
+          Number.isFinite(Date.parse(String(signal.expiresAt))) &&
+          Date.parse(String(signal.expiresAt)) <= Date.now()
+        ) {
+          this.handledCallIds.add(signal.callId);
+          return;
+        }
         const alreadyBusy =
           this.state.callId &&
           this.state.callId !== signal.callId &&
@@ -536,6 +555,23 @@ class CustomerCallManager {
             bookingId: signal.bookingId,
           }).catch(() => {});
         }
+        this.ringTimeout = setTimeout(() => {
+          if (this.state.callId === signal.callId && this.state.status === 'ringing_in') {
+            this.handledCallIds.add(signal.callId);
+            this.cleanupRtc();
+            chatApi.sendCallSignal(targetId, {
+              callId: signal.callId,
+              event: 'call_missed',
+              bookingId: signal.bookingId,
+            }).catch(() => {});
+            this.emitState({
+              status: 'ended',
+              callId: null,
+              isPeerRinging: false,
+              endReason: 'Missed call',
+            });
+          }
+        }, 45000);
         this.navHandler?.('IncomingCallScreen', {
           callId: signal.callId,
           callerName: signal.fromName || 'Companion',
@@ -611,6 +647,9 @@ class CustomerCallManager {
 
       case 'call_busy':
       case 'call_decline':
+      case 'call_missed':
+      case 'call_expired':
+      case 'call_cancel':
       case 'call_end': {
         if (this.state.callId !== signal.callId) return;
         this.handledCallIds.add(signal.callId);
@@ -619,6 +658,8 @@ class CustomerCallManager {
             ? 'Companion is busy on another call'
             : signal.event === 'call_decline'
             ? 'Call declined'
+            : signal.event === 'call_missed' || signal.event === 'call_expired'
+            ? 'Missed call'
             : signal.data?.reason || 'Call ended';
         this.cleanupRtc();
         this.emitState({

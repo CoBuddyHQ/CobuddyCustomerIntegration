@@ -97,17 +97,7 @@ export const SettingsHubScreen = () => {
     { id: 'delete', icon: 'delete-forever-outline', title: t('items.delete.title', 'Delete Account'), sub: t('items.delete.sub', 'Permanently remove all data'), route: 'DeleteAccountScreen' },
   ];
 
-  // NOTE: kept intentionally (not to be removed by automated fix passes) — will be removed manually before final handoff.
-  const DEV_TEST_SCREENS: DevTestItem[] = [
-    { id: 'susp', title: t('items.susp.title', 'Suspended Screen'), route: 'AccountSuspendedScreen' },
-    { id: 'rev', title: t('items.rev.title', 'Under Review Screen'), route: 'AccountUnderManualReviewScreen' },
-    { id: 'react', title: t('items.react.title', 'Reactivation Request'), route: 'AccountReactivationRequestScreen' },
-    { id: 'pol', title: t('items.pol.title', 'Policy Violation'), route: 'PolicyViolationNoticeScreen' },
-    { id: 'deact', title: t('items.deact.title', 'Deactivated Screen'), route: 'AccountDeactivatedScreen' },
-    { id: 'net', title: t('items.net.title', 'Network Error'), route: 'NetworkErrorScreen' },
-    { id: 'force', title: t('items.force.title', 'Force Update'), route: 'ForceUpdateScreen' },
-    { id: 'maint', title: t('items.maint.title', 'Maintenance Mode'), route: 'MaintenanceModeScreen' },
-  ];
+  // Production settings only — status screens are opened strictly by verified backend state or events.
 
     const { smartGoBack } = useSmartNavigation();
 
@@ -199,37 +189,6 @@ export const SettingsHubScreen = () => {
           </View>
         ))}
 
-        {/* DEV ZONE FOR TESTING SYSTEM SCREENS — kept intentionally, remove manually before final handoff */}
-        {__DEV__ ? (
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, {color: theme.colors.warning}]}>{t('devZone', 'DEV ZONE (TEMPORARY)')}</Text>
-          <View style={[styles.card, {borderColor: 'rgba(245, 158, 11, 0.2)'}]}>
-            {DEV_TEST_SCREENS.map((item, index) => (
-              <TouchableOpacity
-                key={item.id}
-                style={[styles.row, index !== DEV_TEST_SCREENS.length - 1 && {borderBottomWidth: 1, borderBottomColor: 'rgba(245, 158, 11, 0.1)'}]}
-                activeOpacity={0.7}
-                onPress={() => {
-                  if (item.route === 'NetworkErrorScreen' || item.route === 'ForceUpdateScreen' || item.route === 'MaintenanceModeScreen') {
-                    navigation.navigate(item.route as never);
-                  } else {
-                    navigation.navigate('SystemStateStack', { screen: item.route as never });
-                  }
-                }} accessibilityRole="button" accessibilityLabel={item.title}
-              >
-                <View style={[styles.iconWrap, {backgroundColor: 'rgba(245, 158, 11, 0.1)'}]}>
-                  <Icon name="test-tube" size={22} color={theme.colors.warning} />
-                </View>
-                <View style={styles.meta}>
-                  <Text style={[styles.title, {color: theme.colors.warning}]}>{item.title}</Text>
-                </View>
-                <Icon name="chevron-right" size={20} color={theme.colors.warning} />
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        ) : null}
         {/* Danger Zone */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, {color: theme.colors.error}]}>{t('dangerZone', 'DANGER ZONE')}</Text>

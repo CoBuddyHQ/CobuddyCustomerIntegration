@@ -65,12 +65,53 @@ export interface ProfileCompletion {
   completed: string[];
 }
 
+export interface AcceptedPolicyPayload {
+  policyId?: string;
+  docKey?: string;
+  version?: string;
+}
+
 export interface LegalConsentRequest {
   tosAccepted?: boolean;
   privacyAccepted?: boolean;
   communityGuidelinesAccepted?: boolean;
   safetyAgreementAccepted?: boolean;
   allAccepted?: boolean;
+  acceptedPolicies?: AcceptedPolicyPayload[];
+  idempotencyKey?: string;
+}
+
+export interface LegalConsentResponse {
+  success: boolean;
+  alreadyAccepted?: boolean;
+  adminAuditSynced?: boolean;
+  requestId?: string | null;
+  acceptedPolicies?: AcceptedPolicyPayload[];
+  message: string;
+  onboardingStep: string;
+  customer?: CustomerProfile;
+}
+
+export interface LegalConsentStatusResponse {
+  customerId: string;
+  tosAccepted: boolean;
+  tosAcceptedAt?: string | null;
+  privacyAccepted: boolean;
+  privacyAcceptedAt?: string | null;
+  communityGuidelinesAccepted: boolean;
+  communityGuidelinesAcceptedAt?: string | null;
+  safetyAgreementAccepted: boolean;
+  safetyAgreementAcceptedAt?: string | null;
+  allAccepted: boolean;
+  onboardingStep: string;
+  isOnboardingComplete: boolean;
+  publishedPolicies?: Array<{
+    id: string;
+    docKey: string;
+    version: string;
+    title: string;
+    updatedAt?: string;
+  }>;
 }
 
 export interface OnboardingProgressResponse {
@@ -80,9 +121,15 @@ export interface OnboardingProgressResponse {
   customer?: CustomerProfile;
 }
 
+// ─── Get persisted legal consent status ──────────────────────────────────────
+export const getLegalConsentStatus = async (): Promise<LegalConsentStatusResponse> => {
+  const res = await apiClient.get<LegalConsentStatusResponse>('/profile/legal-consent');
+  return res.data;
+};
+
 // ─── Submit legal consent ─────────────────────────────────────────────────────
-export const submitLegalConsent = async (data: LegalConsentRequest): Promise<{ success: boolean; message: string; onboardingStep: string }> => {
-  const res = await apiClient.post<{ success: boolean; message: string; onboardingStep: string }>('/profile/legal-consent', data);
+export const submitLegalConsent = async (data: LegalConsentRequest): Promise<LegalConsentResponse> => {
+  const res = await apiClient.post<LegalConsentResponse>('/profile/legal-consent', data);
   return res.data;
 };
 
@@ -117,13 +164,27 @@ export const getProfileCompletion = async (): Promise<ProfileCompletion> => {
 };
 
 // ─── Upload profile photo ─────────────────────────────────────────────────────
-export const uploadProfilePhoto = async (localUri: string, mimeType: string = 'image/jpeg'): Promise<{ photoUrl: string }> => {
+export const uploadProfilePhoto = async (
+  localUri: string,
+  mimeType: string = 'image/jpeg',
+  onProgress?: (percent: number) => void,
+  fileName?: string,
+): Promise<{ photoUrl: string }> => {
   const formData = new FormData();
-  const filename = localUri.split('/').pop() || 'photo.jpg';
-  formData.append('file', { uri: localUri, name: filename, type: mimeType } as unknown as Blob);
+  const resolvedName = fileName || localUri.split('/').pop() || 'photo.jpg';
+  formData.append('file', { uri: localUri, name: resolvedName, type: mimeType } as unknown as Blob);
   const res = await apiClient.post<{ photoUrl: string }>('/profile/photo', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress: (evt) => {
+      if (!onProgress) return;
+      const total = evt.total || 0;
+      if (total > 0) {
+        const pct = Math.min(100, Math.max(1, Math.round((evt.loaded / total) * 100)));
+        onProgress(pct);
+      }
+    },
   });
+  if (onProgress) onProgress(100);
   return res.data;
 };
 

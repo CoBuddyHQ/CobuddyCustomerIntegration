@@ -228,7 +228,7 @@ export const FlowTracker = {
         screenName = 'DocumentVerificationScreen';
       } else if (!selfieSubmitted) {
         screenName = 'SelfieCaptureScreen';
-      } else if (!livenessSubmitted) {
+      } else if ((kycData as any).currentStep === 'LIVENESS' && !livenessSubmitted) {
         screenName = 'LivenessDetectionScreen';
       } else {
         screenName = 'VerificationPendingScreen';
@@ -242,7 +242,12 @@ export const FlowTracker = {
           screenName = 'DocumentVerificationScreen';
         } else if (lastScreen === 'SelfieCaptureScreen' && documentSubmitted && !selfieSubmitted) {
           screenName = 'SelfieCaptureScreen';
-        } else if (lastScreen === 'LivenessDetectionScreen' && selfieSubmitted && !livenessSubmitted) {
+        } else if (
+          lastScreen === 'LivenessDetectionScreen' &&
+          (kycData as any).currentStep === 'LIVENESS' &&
+          selfieSubmitted &&
+          !livenessSubmitted
+        ) {
           screenName = 'LivenessDetectionScreen';
         }
       }

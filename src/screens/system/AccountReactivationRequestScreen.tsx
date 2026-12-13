@@ -1,34 +1,56 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StatusBar, ActivityIndicator } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, StatusBar, ActivityIndicator, TextInput, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
-import { RootStackParamList } from '../../types/navigation';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { accountApi } from '../../services/api';
+import { useAccountStatusStore } from '../../store/slices/accountStatusStore';
+import { useAuthStore } from '../../store/slices/authStore';
+import { extractErrorMessage } from '../../utils/errorHandler';
 
 export const AccountReactivationRequestScreen = () => {
   const { t } = useTranslation('system.reactivationReq');
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const latestAppeal = useAccountStatusStore((s) => s.latestAppeal);
+  const accountStatus = useAccountStatusStore((s) => s.accountStatus);
+  const appealEligible = useAccountStatusStore((s) => s.appealEligible);
+  const submitAppeal = useAccountStatusStore((s) => s.submitAppeal);
+  const refreshStatus = useAccountStatusStore((s) => s.refreshStatus);
+  const clearAccountStatus = useAccountStatusStore((s) => s.clearAccountStatus);
+  const logout = useAuthStore((s) => s.logout);
+
+  const [reason, setReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const [statusMessage, setStatusMessage] = useState('No reactivation request has been submitted.');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const submitLockRef = useRef(false);
+
+  useEffect(() => {
+    void refreshStatus();
+  }, [refreshStatus]);
+
+  const hasPendingAppeal =
+    Boolean(latestAppeal) &&
+    ['OPEN', 'REVIEWING', 'PENDING'].includes(String(latestAppeal?.status || '').toUpperCase());
 
   const submitRequest = async () => {
-    if (isSubmitting) return;
+    if (submitLockRef.current || isSubmitting || hasPendingAppeal) return;
+    const trimmed = reason.trim();
+    if (trimmed.length < 5) {
+      setErrorMsg('Please explain why your account should be reviewed (at least 5 characters).');
+      return;
+    }
+    submitLockRef.current = true;
     setIsSubmitting(true);
-    setStatusMessage('');
+    setErrorMsg(null);
     try {
-      const result = await accountApi.submitReactivationRequest({});
-      if (!result?.message) throw new Error('The Customer Backend did not confirm the request.');
-      setIsSubmitted(true);
-      setStatusMessage(result.message);
-    } catch {
-      setIsSubmitted(false);
-      setStatusMessage(t('requestUnavailable', 'The Customer Backend did not confirm a reactivation request. No request has been marked as submitted.'));
+      await submitAppeal(trimmed);
+    } catch (err: any) {
+      setErrorMsg(
+        err?.response?.data?.message ||
+          extractErrorMessage(err) ||
+          t('requestUnavailable', 'Could not submit reactivation request. No request was recorded.'),
+      );
     } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -36,34 +58,98 @@ export const AccountReactivationRequestScreen = () => {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
-      
-      <View style={styles.content}>
+
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.iconContainer}>
-          <Icon name={isSubmitted ? 'account-check-outline' : 'account-clock-outline'} size={72} color={isSubmitted ? theme.colors.success : theme.colors.warning} />
+          <Icon
+            name={hasPendingAppeal ? 'account-clock-outline' : 'shield-edit-outline'}
+            size={72}
+            color={hasPendingAppeal ? theme.colors.warning : theme.colors.primary}
+          />
         </View>
-        
-        <Text style={styles.title}>{isSubmitted ? t('title', 'Request recorded') : t('requestTitle', 'Reactivation request')}</Text>
-        <Text style={styles.message}>
-          {statusMessage || (isSubmitting
-            ? t('requestSending', 'Submitting request to the Customer Backend…')
-            : t('requestPrompt', 'Submit a reactivation request. Response timing is not guaranteed.'))}
+
+        <Text style={styles.title}>
+          {hasPendingAppeal
+            ? t('title', 'Appeal Pending Review')
+            : t('requestTitle', 'Reactivation & Appeal Request')}
         </Text>
+        <Text style={styles.message}>
+          {hasPendingAppeal
+            ? `Reference ${latestAppeal?.referenceCode || ''} has been submitted and is currently ${latestAppeal?.status || 'OPEN'}. Your account will remain restricted until Trust & Safety approves the review.`
+            : appealEligible
+              ? t('requestPrompt', 'Provide context for our Trust & Safety team to review your account.')
+              : `Your account status (${accountStatus}) is not currently eligible for appeal submission.`}
+        </Text>
+
+        {hasPendingAppeal && latestAppeal?.reviewNote ? (
+          <Text style={[styles.message, { marginTop: 8, color: theme.colors.primary }]}>
+            {`Reviewer note: ${latestAppeal.reviewNote}`}
+          </Text>
+        ) : null}
+
+        {!hasPendingAppeal && appealEligible ? (
+          <View style={{ width: '100%', marginTop: 20 }}>
+            <TextInput
+              value={reason}
+              onChangeText={(txt) => {
+                setReason(txt);
+                if (errorMsg) setErrorMsg(null);
+              }}
+              placeholder="Explain what happened and why your account should be reactivated..."
+              placeholderTextColor={theme.colors.textSecondary}
+              multiline
+              numberOfLines={4}
+              editable={!isSubmitting}
+              style={{
+                width: '100%',
+                minHeight: 110,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.surface,
+                color: theme.colors.textPrimary,
+                padding: 14,
+                textAlignVertical: 'top',
+                fontSize: 14,
+              }}
+            />
+          </View>
+        ) : null}
+
+        {errorMsg ? (
+          <Text style={{ color: theme.colors.error, fontSize: 13, textAlign: 'center', marginTop: 12 }}>
+            {errorMsg}
+          </Text>
+        ) : null}
         {isSubmitting ? <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 16 }} /> : null}
-      </View>
+      </ScrollView>
 
       <View style={styles.footer}>
-        <TouchableOpacity 
-          style={styles.primaryButton}
-          disabled={isSubmitting}
-          onPress={() => {
-            if (isSubmitted) navigation.navigate('AuthStack');
-            else submitRequest();
+        {!hasPendingAppeal && appealEligible ? (
+          <TouchableOpacity
+            style={styles.primaryButton}
+            disabled={isSubmitting}
+            onPress={() => void submitRequest()}
+            accessibilityRole="button"
+            accessibilityLabel={t('a11ySubmitRequest', 'Submit reactivation request')}
+          >
+            <Text style={styles.primaryButtonText}>
+              {isSubmitting ? t('requestSending', 'Submitting…') : t('submitBtn', 'Submit Reactivation Appeal')}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+
+        <TouchableOpacity
+          style={[styles.primaryButton, { marginTop: 12, backgroundColor: 'transparent', borderWidth: 1, borderColor: theme.colors.border }]}
+          onPress={async () => {
+            await clearAccountStatus();
+            await logout().catch(() => {});
           }}
           accessibilityRole="button"
-          accessibilityLabel={isSubmitted ? t('a11yReturnToLogin', 'Return to Login') : t('a11ySubmitRequest', 'Submit reactivation request')}
+          accessibilityLabel={t('a11yReturnToLogin', 'Return to Login')}
         >
-          <Text style={styles.primaryButtonText}>
-            {isSubmitting ? t('requestSending', 'Submitting…') : isSubmitted ? t('loginBtn', 'Return to Login') : t('submitBtn', 'Submit reactivation request')}
+          <Text style={[styles.primaryButtonText, { color: theme.colors.textPrimary }]}>
+            {t('loginBtn', 'Return to Login')}
           </Text>
         </TouchableOpacity>
       </View>

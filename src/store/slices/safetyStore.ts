@@ -24,6 +24,7 @@ export interface SafetyState {
   removeTrustedContact: (id: string) => void;
   updateTrustedContact: (id: string, updates: Partial<TrustedContact>) => void;
   updateLocation: (lat: number, lng: number) => void;
+  reset: () => void;
 }
 
 export const useSafetyStore = create<SafetyState>((set) => ({
@@ -42,4 +43,11 @@ export const useSafetyStore = create<SafetyState>((set) => ({
     trustedContacts: state.trustedContacts.map(c => c.id === id ? { ...c, ...updates } : c)
   })),
   updateLocation: (lat, lng) => set({ lastKnownLocation: { lat, lng } }),
+  reset: () => set({
+    isSOSActive: false,
+    activeSosId: null,
+    isSessionActive: false,
+    trustedContacts: [],
+    lastKnownLocation: null,
+  }),
 }));

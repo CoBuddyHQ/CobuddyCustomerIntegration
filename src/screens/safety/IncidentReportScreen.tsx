@@ -1,15 +1,18 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, StatusBar, KeyboardAvoidingView, Platform, Alert, Image, ScrollView as RNScrollView } from 'react-native';
+import React, { useState, useRef } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, StatusBar, KeyboardAvoidingView, Platform, Alert, Image, ScrollView as RNScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { useRoute, RouteProp } from '@react-navigation/native';
+import { useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useAdminValues } from '../../config/adminValues';
 import { safetyApi } from '../../services/api';
+import apiClient from '../../services/api/apiClient';
+import { resolveChatMediaUrl } from '../../utils/chatMedia';
+import { pickMedia } from '../../utils/mediaPicker';
+import { extractErrorDetails } from '../../utils/errorHandler';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
-import { RootStackParamList } from '../../types/navigation';
 
 export const IncidentReportScreen = () => { 
   const { t } = useTranslation('safety.report');
@@ -29,13 +32,44 @@ export const IncidentReportScreen = () => {
   const [bookingRef, setBookingRef] = useState(companionName ? `Companion: ${companionName}` : '');
   const [description, setDescription] = useState('');
   const [evidenceUris, setEvidenceUris] = useState<string[]>([]);
+  const [isUploadingEvidence, setIsUploadingEvidence] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitLockRef = useRef(false);
+
+  const uploadEvidenceAsset = async (source: 'gallery' | 'camera') => {
+    setSubmitError(null);
+    setIsUploadingEvidence(true);
+    try {
+      const picked = await pickMedia(source);
+      if (!picked?.uri) return;
+      const formData = new FormData();
+      formData.append('file', {
+        uri: picked.uri,
+        name: picked.name || `incident_${Date.now()}.jpg`,
+        type: picked.type || 'image/jpeg',
+      } as any);
+      const res = await apiClient.post<{ url?: string; filename?: string }>('/uploads', formData);
+      const uploadedPath =
+        res?.data?.url || (res?.data?.filename ? `/uploads/public/${res.data.filename}` : null);
+      if (!uploadedPath) {
+        throw new Error('Server did not return an uploaded evidence URL.');
+      }
+      setEvidenceUris((prev) => [...prev, uploadedPath]);
+    } catch (err) {
+      setSubmitError(extractErrorDetails(err).displayText);
+    } finally {
+      setIsUploadingEvidence(false);
+    }
+  };
 
   const handleAddEvidence = () => {
-    Alert.alert(
-      'Evidence upload unavailable',
-      'A secure evidence picker is not installed in this app build. No image was attached.',
-    );
+    if (isUploadingEvidence || isSubmitting) return;
+    Alert.alert('Attach Evidence', 'Select an image source to upload evidence:', [
+      { text: 'Choose from Gallery', onPress: () => uploadEvidenceAsset('gallery') },
+      { text: 'Take Photo', onPress: () => uploadEvidenceAsset('camera') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   };
 
   const handleRemoveEvidence = (index: number) => {
@@ -43,11 +77,14 @@ export const IncidentReportScreen = () => {
   };
 
   const handleSubmit = async () => {
-    if (!selectedType || !description.trim()) {
-      Alert.alert(t('alertTitleIncomplete', 'Incomplete'), t('alertMsgPleaseselectanincide', 'Please select an incident type and provide details.'));
+    if (submitLockRef.current || isUploadingEvidence) return;
+    setSubmitError(null);
+    if (!selectedType || description.trim().length < 5) {
+      setSubmitError('Please select an incident type and enter at least 5 characters explaining what happened.');
       return;
     }
-    
+
+    submitLockRef.current = true;
     setIsSubmitting(true);
     try {
       await safetyApi.createIncidentReport({
@@ -66,12 +103,11 @@ export const IncidentReportScreen = () => {
         [{ text: t('okBtn', 'OK'), onPress: () => smartGoBack() }],
       );
     } catch (err) {
-      console.warn('Report submission failed:', err);
-      Alert.alert(
-        'Report not submitted',
-        'Could not submit report at this time. Please check your connection and try again.',
-      );
+      const details = extractErrorDetails(err);
+      setSubmitError(details.displayText);
+      Alert.alert('Report not submitted', details.displayText);
     } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -172,7 +208,7 @@ export const IncidentReportScreen = () => {
               <RNScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
                 {evidenceUris.map((uri, index) => (
                   <View key={index} style={styles.thumbnailContainer}>
-                    <Image source={{ uri }} style={styles.thumbnail} />
+                    <Image source={{ uri: resolveChatMediaUrl(uri, String(apiClient.defaults.baseURL || '')) || uri }} style={styles.thumbnail} />
                     <TouchableOpacity 
                       style={styles.removeThumbnailBtn} 
                       onPress={() => handleRemoveEvidence(index)}
@@ -189,15 +225,22 @@ export const IncidentReportScreen = () => {
             <TouchableOpacity 
               style={styles.attachmentBtn}
               onPress={handleAddEvidence}
+              disabled={isUploadingEvidence || isSubmitting}
               activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yUploadEvidence', 'Upload Evidence')}
             >
-              <Icon 
-                name="camera-plus" 
-                size={24} 
-                color={theme.colors.textSecondary} 
-              />
+              {isUploadingEvidence ? (
+                <ActivityIndicator color={theme.colors.primary} />
+              ) : (
+                <Icon 
+                  name="camera-plus" 
+                  size={24} 
+                  color={theme.colors.textSecondary} 
+                />
+              )}
               <Text style={styles.attachmentText}>
-                {t('uploadScreenshots', 'Upload Screenshots or Audio')}
+                {isUploadingEvidence
+                  ? 'Uploading evidence...'
+                  : t('uploadScreenshots', 'Upload Screenshots or Photos')}
               </Text>
             </TouchableOpacity>
             <Text style={styles.helperText}>{t('maxFile', 'Max file size: 10MB')}</Text>
@@ -207,10 +250,15 @@ export const IncidentReportScreen = () => {
       </KeyboardAvoidingView>
 
       <View style={styles.footer}>
+        {submitError ? (
+          <Text accessibilityRole="alert" style={{ color: theme.colors.error, fontSize: 13, marginBottom: 8, textAlign: 'center' }}>
+            {submitError}
+          </Text>
+        ) : null}
         <TouchableOpacity 
-          style={[styles.submitBtn, (!selectedType || !description || isSubmitting) && styles.submitBtnDisabled]}
+          style={[styles.submitBtn, (!selectedType || description.trim().length < 5 || isSubmitting || isUploadingEvidence) && styles.submitBtnDisabled]}
           onPress={handleSubmit}
-          disabled={isSubmitting}
+          disabled={isSubmitting || isUploadingEvidence}
           activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('a11ySubmitConfidentialReport', 'Submit Confidential Report')}
         >
           <Icon name="alert-octagon" size={20} color={theme.colors.background} />

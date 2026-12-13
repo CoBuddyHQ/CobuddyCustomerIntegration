@@ -297,6 +297,7 @@ export const adminValues = {
     termsUrl: 'https://cobuddy.club/terms',
     privacyUrl: 'https://cobuddy.club/privacy',
   },
+  configLoaded: false,
   appConfig: {
     maintenanceMode: false,
     maintenanceMessage: 'We are currently performing scheduled maintenance. Please check back shortly.',
@@ -304,6 +305,7 @@ export const adminValues = {
     minVersionIos: '1.0.0',
     forceUpdateAndroid: false,
     minVersionAndroid: '1.0.0',
+    storeUrlAndroid: 'https://play.google.com/store/apps/details?id=com.cobuddycustomer',
     maxDailyBookingsPerUser: 5,
   },
   features: {
@@ -688,19 +690,22 @@ export function updateAdminValues(bundle: any) {
       minVersionIos: appCfg.minVersionIos || '1.0.0',
       forceUpdateAndroid: Boolean(appCfg.forceUpdateAndroid ?? appCfg.forceUpdate ?? false),
       minVersionAndroid: appCfg.minVersionAndroid || appCfg.minAppVersion || '1.0.0',
+      storeUrlAndroid: appCfg.storeUrlAndroid || adminValues.appConfig.storeUrlAndroid,
       maxDailyBookingsPerUser: Number(appCfg.maxDailyBookingsPerUser ?? 5),
     };
-  } else if ('isMaintenanceMode' in bundle || 'forceUpdateAndroid' in bundle) {
+  } else if ('isMaintenanceMode' in bundle || 'forceUpdateAndroid' in bundle || 'maintenanceMode' in bundle || 'minAppVersion' in bundle || 'minVersionAndroid' in bundle) {
     adminValues.appConfig = {
-      maintenanceMode: Boolean(bundle.isMaintenanceMode),
+      maintenanceMode: Boolean(bundle.isMaintenanceMode ?? bundle.maintenanceMode ?? false),
       maintenanceMessage: bundle.maintenanceMessage || adminValues.appConfig.maintenanceMessage,
       forceUpdateIos: Boolean(bundle.forceUpdateIos ?? false),
       minVersionIos: bundle.minVersionIos || '1.0.0',
       forceUpdateAndroid: Boolean(bundle.forceUpdateAndroid ?? bundle.forceUpdate ?? false),
       minVersionAndroid: bundle.minVersionAndroid || bundle.minAppVersion || '1.0.0',
+      storeUrlAndroid: bundle.storeUrlAndroid || adminValues.appConfig.storeUrlAndroid,
       maxDailyBookingsPerUser: Number(bundle.maxDailyBookingsPerUser ?? 5),
     };
   }
+  adminValues.configLoaded = true;
 
   if (src.cancellationRefundTiers?.tier1 && src.cancellationRefundTiers?.tier2 && src.cancellationRefundTiers?.tier3) {
     adminValues.cancellationRefundTiers = src.cancellationRefundTiers;

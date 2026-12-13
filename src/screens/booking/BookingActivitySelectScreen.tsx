@@ -23,12 +23,20 @@ export const BookingActivitySelectScreen = () => {
   const { t } = useTranslation('booking.activitySelect');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<any>();
-  const { companionId, companionName } = route.params || {};
+  const {
+    companionId,
+    companionName,
+    preselectedActivityId,
+    companionServices,
+    companionHourlyRate,
+  } = route.params || {};
   const { smartGoBack } = useSmartNavigation();
   const { setDraftBooking, clearDraftBooking } = useBookingStore();
 
   const [activitiesList, setActivitiesList] = React.useState<ActivityOption[]>([]);
-  const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
+  const [selectedActivityId, setSelectedActivityId] = useState<string | null>(
+    preselectedActivityId || null,
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const isMounted = React.useRef(false);
@@ -41,10 +49,46 @@ export const BookingActivitySelectScreen = () => {
   const loadActivities = React.useCallback(async () => {
     setIsLoading(true);
     setLoadError(false);
-    setSelectedActivityId(null);
     try {
       const data = await discoveryApi.getActivities();
-      if (isMounted.current) setActivitiesList(data);
+      const baseList = Array.isArray(data) ? data : [];
+      const offeredList: ActivityOption[] = Array.isArray(companionServices)
+        ? companionServices.map((s: any) => ({
+            id: s.activityId || s.id,
+            name: s.activity,
+            defaultTitle: s.activity,
+            icon: s.icon || 'star-outline',
+            price: s.hourlyRate ? `₹${Math.round(Number(s.hourlyRate)).toLocaleString('en-IN')}/hr` : undefined,
+          }))
+        : [];
+      const merged: ActivityOption[] = offeredList.length > 0 ? [...offeredList] : [];
+      const seenIds = new Set(merged.map((m) => m.id));
+      for (const act of baseList) {
+        if (seenIds.has(act.id)) continue;
+        // If companion publishes offered services, list those first; keep remaining platform activities secondary only when companionServices is absent
+        if (offeredList.length === 0) {
+          seenIds.add(act.id);
+          merged.push({
+            ...act,
+            price:
+              typeof companionHourlyRate === 'number' && companionHourlyRate > 0 && typeof (act as any).multiplier === 'number'
+                ? `₹${Math.round(companionHourlyRate * Number((act as any).multiplier)).toLocaleString('en-IN')}/hr`
+                : act.price,
+          });
+        }
+      }
+      if (isMounted.current) {
+        setActivitiesList(merged);
+        if (preselectedActivityId && merged.some((a) => a.id === preselectedActivityId)) {
+          setSelectedActivityId(preselectedActivityId);
+        } else if (merged.length > 0) {
+          setSelectedActivityId((prev) =>
+            prev && merged.some((a) => a.id === prev) ? prev : merged[0].id,
+          );
+        } else {
+          setSelectedActivityId(null);
+        }
+      }
     } catch {
       if (isMounted.current) {
         setActivitiesList([]);
@@ -53,7 +97,7 @@ export const BookingActivitySelectScreen = () => {
     } finally {
       if (isMounted.current) setIsLoading(false);
     }
-  }, []);
+  }, [companionServices, companionHourlyRate, preselectedActivityId]);
 
   React.useEffect(() => {
     loadActivities();
@@ -73,6 +117,7 @@ export const BookingActivitySelectScreen = () => {
       activity: selectedActivity,
       companionId,
       companionName,
+      companionHourlyRate,
     });
   };
 
@@ -141,6 +186,11 @@ export const BookingActivitySelectScreen = () => {
                     </Text>
                   ) : null}
                 </View>
+                {activity.price ? (
+                  <Text style={[styles.cardTitle, { color: theme.colors.primary, marginBottom: 0 }]}>
+                    {activity.price}
+                  </Text>
+                ) : null}
               </TouchableOpacity>
             );
           })}

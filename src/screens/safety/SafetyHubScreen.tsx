@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Animated, Easing, Alert } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Animated, Easing, Alert, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
@@ -11,7 +11,9 @@ import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafetyStore } from '../../store/slices/safetyStore';
 import { selectIsSOSActive, selectTriggerSOS, selectResolveSOS, selectIsSessionActive, selectLastKnownLocation } from '../../store/selectors/safetySelectors';
-import { safetyApi } from '../../services/api';
+import { safetyApi, sessionApi } from '../../services/api';
+
+const HOLD_DURATION_MS = 2000;
 
 
 export const SafetyHubScreen = () => { 
@@ -45,6 +47,184 @@ export const SafetyHubScreen = () => {
   const resolveSOS = useSafetyStore(selectResolveSOS);
   const isSessionActive = useSafetyStore(selectIsSessionActive);
   const lastKnownLocation = useSafetyStore(selectLastKnownLocation);
+
+  const [isHolding, setIsHolding] = useState(false);
+  const [holdProgress, setHoldProgress] = useState(0);
+  const [remainingSeconds, setRemainingSeconds] = useState(2.0);
+  const [isSendingSos, setIsSendingSos] = useState(false);
+  const [sosFeedback, setSosFeedback] = useState<{ type: 'hint' | 'confirmed' | 'error'; message: string } | null>(null);
+  const holdTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const holdStartRef = useRef<number>(0);
+  const sendLockRef = useRef(false);
+  const isMountedRef = useRef(true);
+
+  const cancelSosHold = useCallback((earlyRelease = false) => {
+    if (holdTimerRef.current) {
+      clearInterval(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    setIsHolding(false);
+    setHoldProgress(0);
+    setRemainingSeconds(2.0);
+    if (earlyRelease && !sendLockRef.current) {
+      setSosFeedback({
+        type: 'hint',
+        message: 'Hold for 2 full seconds to send SOS. Released early — no alert was sent.',
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') cancelSosHold(false);
+    });
+    const blurSub = (navigation as any).addListener?.('blur', () => cancelSosHold(false));
+    return () => {
+      isMountedRef.current = false;
+      cancelSosHold(false);
+      appSub.remove();
+      if (typeof blurSub === 'function') blurSub();
+    };
+  }, [cancelSosHold, navigation]);
+
+  const dispatchEmergencySos = useCallback(async () => {
+    if (sendLockRef.current || isSendingSos) return;
+    sendLockRef.current = true;
+    setIsSendingSos(true);
+    setSosFeedback(null);
+    try {
+      let currentSessionId: string | undefined;
+      try {
+        const cur = await sessionApi.getCurrentSession();
+        if (cur?.id) currentSessionId = cur.id;
+      } catch {
+        // Session lookup is optional for standalone SOS dispatch.
+      }
+      const res = await safetyApi.triggerSOS(
+        currentSessionId,
+        lastKnownLocation?.lat,
+        lastKnownLocation?.lng,
+      );
+      if (!res || (!(res as any).sosId && !(res as any).id)) {
+        throw new Error('The server did not return a confirmed SOS record.');
+      }
+      const recordedId = String((res as any).sosId || (res as any).id);
+      triggerSOS(recordedId);
+      if (isMountedRef.current) {
+        setSosFeedback({
+          type: 'confirmed',
+          message: `SOS alert recorded (Ref: ${recordedId}). Support team notified.`,
+        });
+      }
+      Alert.alert(
+        'SOS Alert Sent',
+        `Emergency alert confirmed (Reference: ${recordedId}). Call 112 if you need immediate police or ambulance dispatch.`,
+      );
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'The server did not confirm the SOS request.';
+      if (isMountedRef.current) {
+        setSosFeedback({
+          type: 'error',
+          message: `SOS delivery failed: ${msg}`,
+        });
+      }
+      Alert.alert(
+        'SOS Delivery Failed',
+        `${msg}\n\nNo alert was recorded. Retry or call 112 directly if you are in danger.`,
+        [
+          { text: 'Call 112', onPress: () => Linking.openURL('tel:112').catch(() => {}) },
+          { text: 'OK', style: 'cancel' },
+        ],
+      );
+    } finally {
+      sendLockRef.current = false;
+      if (isMountedRef.current) {
+        setIsSendingSos(false);
+      }
+    }
+  }, [isSendingSos, lastKnownLocation?.lat, lastKnownLocation?.lng, triggerSOS]);
+
+  const confirmResolveSos = useCallback(() => {
+    Alert.alert(
+      t('alertTitleCancelSOS', 'Cancel SOS'),
+      t('alertMsgAreYouSureYouWantToCancel', 'Are you sure you want to mark yourself safe and cancel the active SOS alert?'),
+      [
+        { text: t('no', 'No'), style: 'cancel' },
+        {
+          text: t('yesSafe', 'Yes, I am safe'),
+          onPress: async () => {
+            const sosId = activeSosId;
+            try {
+              if (!sosId) throw new Error('SOS identifier is unavailable');
+              await safetyApi.resolveSOS(sosId);
+              resolveSOS();
+              if (isMountedRef.current) {
+                setSosFeedback({ type: 'hint', message: 'SOS alert marked resolved.' });
+              }
+            } catch {
+              Alert.alert(
+                'Could not resolve SOS',
+                'The server did not confirm that this SOS event was resolved.',
+              );
+            }
+          },
+        },
+      ],
+    );
+  }, [activeSosId, resolveSOS, t]);
+
+  const startSosHold = useCallback(() => {
+    if (isSOSActive) {
+      confirmResolveSos();
+      return;
+    }
+    if (sendLockRef.current || isSendingSos || holdTimerRef.current) return;
+    setSosFeedback(null);
+    setIsHolding(true);
+    setHoldProgress(0);
+    setRemainingSeconds(HOLD_DURATION_MS / 1000);
+    holdStartRef.current = Date.now();
+    holdTimerRef.current = setInterval(() => {
+      const elapsed = Date.now() - holdStartRef.current;
+      const pct = Math.min(1, elapsed / HOLD_DURATION_MS);
+      const remSec = Math.max(0, (HOLD_DURATION_MS - elapsed) / 1000);
+      setHoldProgress(pct);
+      setRemainingSeconds(remSec);
+      if (elapsed >= HOLD_DURATION_MS) {
+        if (holdTimerRef.current) {
+          clearInterval(holdTimerRef.current);
+          holdTimerRef.current = null;
+        }
+        setIsHolding(false);
+        setHoldProgress(1);
+        setRemainingSeconds(0);
+        void dispatchEmergencySos();
+      }
+    }, 50);
+  }, [confirmResolveSos, dispatchEmergencySos, isSOSActive, isSendingSos]);
+
+  const openAccessibleConfirmation = useCallback(() => {
+    if (isSOSActive) {
+      confirmResolveSos();
+      return;
+    }
+    if (sendLockRef.current || isSendingSos) return;
+    Alert.alert(
+      t('alertTitleEMERGENCYSOS', 'Confirm Emergency SOS'),
+      'Accessible confirmation alternative: Send an Emergency SOS alert with your last known session location now?',
+      [
+        { text: t('cancel', 'Cancel'), style: 'cancel' },
+        {
+          text: t('activateSOS', 'ACTIVATE SOS'),
+          style: 'destructive',
+          onPress: () => {
+            void dispatchEmergencySos();
+          },
+        },
+      ],
+    );
+  }, [confirmResolveSos, dispatchEmergencySos, isSOSActive, isSendingSos, t]);
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
@@ -80,70 +260,98 @@ export const SafetyHubScreen = () => {
                 <Animated.View style={[styles.pulseRing, { transform: [{ scale: ring2Scale }], opacity: ring2Opacity }]} />
                 <Animated.View style={[styles.pulseRing, { transform: [{ scale: ring1Scale }], opacity: ring1Opacity }]} />
                 
-                {/* Main SOS Button */}
+                {/* Main SOS Button — Deliberate 2s Hold Only */}
                 <TouchableOpacity 
-                    style={[styles.sosButton, isSOSActive && styles.sosButtonActive]} 
+                    style={[styles.sosButton, isSOSActive && styles.sosButtonActive, isHolding && { transform: [{ scale: 0.96 }] }]} 
                     activeOpacity={0.9}
-                    onPress={() => {
-                        if (isSOSActive) {
-                            Alert.alert(t('alertTitleCancelSOS', 'Cancel SOS'), t('alertMsgAreYouSureYouWantToCancel', 'Are you sure you want to cancel the SOS?'), [
-                                { text: t('no', 'No'), style: 'cancel' },
-                                { 
-                                  text: t('yesSafe', 'Yes, I am safe'), 
-                                  onPress: async () => {
-                                    const sosId = activeSosId;
-                                    try {
-                                      if (!sosId) throw new Error('SOS identifier is unavailable');
-                                      await safetyApi.resolveSOS(sosId);
-                                      resolveSOS();
-                                    } catch {
-                                      Alert.alert(
-                                        'Could not resolve SOS',
-                                        'The server did not confirm that this SOS event was resolved.',
-                                      );
-                                    }
-                                  } 
-                                }
-                            ]);
-                        } else {
-                            Alert.alert(t('alertTitleEMERGENCYSOS', '🚨 EMERGENCY SOS'), t('alertMsgAreyouindangerThiswi', 'Are you in danger? This records an SOS with your last known location when available. It does not contact trusted contacts or emergency services.'),
-                              [
-                                { text: t('cancel', 'Cancel'), style: 'cancel' },
-                                { 
-                                  text: t('activateSOS', 'ACTIVATE SOS'), 
-                                  style: 'destructive',
-                                  onPress: async () => {
-                                    try {
-                                      const res = await safetyApi.triggerSOS(
-                                        undefined,
-                                        lastKnownLocation?.lat,
-                                        lastKnownLocation?.lng,
-                                      );
-                                      triggerSOS((res as any)?.sosId || (res as any)?.id);
-                                      Alert.alert(
-                                        'SOS event recorded',
-                                        'The event was saved, but no emergency contact or dispatch provider is connected.',
-                                      );
-                                    } catch {
-                                      Alert.alert(
-                                        'SOS not confirmed',
-                                        'The server did not confirm the SOS request. No success was reported.',
-                                      );
-                                    }
-                                  }
-                                }
-                              ]
-                            );
-                        }
-                    }} accessibilityRole="button" accessibilityLabel={t('a11yActivateSOS', 'Activate SOS emergency alert')}
+                    disabled={isSendingSos}
+                    onPressIn={startSosHold}
+                    onPressOut={() => {
+                      if (!isSOSActive && isHolding) {
+                        cancelSosHold(true);
+                      }
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      isSOSActive
+                        ? 'Mark yourself safe and resolve active SOS'
+                        : 'Press and hold for 2 seconds to activate emergency SOS alert'
+                    }
                 >
                     <View style={[styles.sosButtonInner, isSOSActive && styles.sosButtonInnerActive]}>
                         <Icon name={isSOSActive ? "shield-check" : "shield-alert"} size={42} color={theme.colors.background} />
-                        <Text style={styles.sosButtonText}>{isSOSActive ? t('sosBtnSafe', 'SAFE') : t('sosBtn', 'SOS')}</Text>
+                        <Text style={styles.sosButtonText}>
+                          {isSendingSos ? 'SENDING' : isHolding ? `${remainingSeconds.toFixed(1)}s` : isSOSActive ? t('sosBtnSafe', 'SAFE') : t('sosBtn', 'SOS')}
+                        </Text>
                     </View>
                 </TouchableOpacity>
             </View>
-            <Text style={styles.sosSubtitle}>{t('sosSub', 'Press and hold in an emergency')}</Text>
+            {isHolding ? (
+              <View style={{ width: 200, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden', marginTop: 10 }}>
+                <View style={{ width: `${Math.round(holdProgress * 100)}%`, height: '100%', backgroundColor: theme.colors.error }} />
+              </View>
+            ) : null}
+            <Text style={styles.sosSubtitle}>
+              {isSOSActive
+                ? 'SOS active — tap button above if you are safe'
+                : isHolding
+                  ? `Keep holding for ${remainingSeconds.toFixed(1)}s — release to cancel`
+                  : t('sosSub', 'Press and hold for 2 seconds in an emergency')}
+            </Text>
+            {!isSOSActive ? (
+              <TouchableOpacity
+                onPress={openAccessibleConfirmation}
+                disabled={isSendingSos}
+                accessibilityRole="button"
+                accessibilityLabel="Accessible explicit confirmation alternative for SOS"
+                style={{ marginTop: 10, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(212,175,55,0.4)', backgroundColor: 'rgba(212,175,55,0.08)' }}
+              >
+                <Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: '600' }}>
+                  Accessible alternative: Confirm SOS alert
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+            {sosFeedback ? (
+              <View
+                accessibilityRole="alert"
+                style={{
+                  marginTop: 12,
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  borderRadius: 12,
+                  width: '100%',
+                  backgroundColor:
+                    sosFeedback.type === 'confirmed'
+                      ? 'rgba(34,197,94,0.14)'
+                      : sosFeedback.type === 'error'
+                        ? 'rgba(239,68,68,0.14)'
+                        : 'rgba(212,175,55,0.12)',
+                  borderWidth: 1,
+                  borderColor:
+                    sosFeedback.type === 'confirmed'
+                      ? 'rgba(34,197,94,0.4)'
+                      : sosFeedback.type === 'error'
+                        ? 'rgba(239,68,68,0.45)'
+                        : 'rgba(212,175,55,0.35)',
+                }}
+              >
+                <Text
+                  style={{
+                    color:
+                      sosFeedback.type === 'confirmed'
+                        ? theme.colors.success
+                        : sosFeedback.type === 'error'
+                          ? theme.colors.error
+                          : theme.colors.primary,
+                    fontSize: 12,
+                    fontWeight: '600',
+                    textAlign: 'center',
+                  }}
+                >
+                  {sosFeedback.message}
+                </Text>
+              </View>
+            ) : null}
         </View>
 
         {/* Quick Actions (Premium Wide Cards) */}

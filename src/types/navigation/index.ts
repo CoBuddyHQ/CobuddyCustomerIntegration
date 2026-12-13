@@ -32,9 +32,27 @@ export type RootStackParamList = {
   NotificationPermissionScreen: undefined;
   BasicProfileSetupScreen: undefined;
   LocationSelectionScreen: undefined;
-  BookingActivitySelectScreen: { companionId?: string; companionName?: string } | undefined;
-  BookingVenueSelectScreen: { activity?: import('./booking.types').BookingActivity; companionId?: string; companionName?: string } | undefined;
-  BookingTimeSelectScreen: { activity?: import('./booking.types').BookingActivity; venue?: import('./booking.types').BookingVenue; companionId?: string; companionName?: string } | undefined;
+  BookingActivitySelectScreen: {
+    companionId?: string;
+    companionName?: string;
+    preselectedActivityId?: string;
+    companionServices?: Array<{ id: string; activityId: string; activity: string; hourlyRate: number; icon: string }>;
+    companionHourlyRate?: number | null;
+  } | undefined;
+  BookingVenueSelectScreen: {
+    activity?: import('./booking.types').BookingActivity;
+    companionId?: string;
+    companionName?: string;
+    companionCity?: string | null;
+    companionHourlyRate?: number | null;
+  } | undefined;
+  BookingTimeSelectScreen: {
+    activity?: import('./booking.types').BookingActivity;
+    venue?: import('./booking.types').BookingVenue;
+    companionId?: string;
+    companionName?: string;
+    companionHourlyRate?: number | null;
+  } | undefined;
   BookingSummaryScreen: { activity?: import('./booking.types').BookingActivity; venue?: import('./booking.types').BookingVenue; date?: string; time?: string; duration?: number; bookingId?: string; companionId?: string; companionName?: string; } | undefined;
   BookingSuccessScreen: undefined;
   BookingRequestSentScreen: { bookingId?: string; companionName?: string; date?: string; time?: string; venue?: string; amount?: string; companionRequestStatus?: 'sent' | 'unavailable'; } | undefined;

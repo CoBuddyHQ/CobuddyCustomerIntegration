@@ -41,6 +41,7 @@ export interface BookingState {
   cancelBooking: (id: string) => void;
   clearActiveBooking: () => void;
   updateSessionStatus: (id: string, status: SessionStatus) => void;
+  reset: () => void;
 }
 
 export const useBookingStore = create<BookingState>((set) => ({
@@ -73,4 +74,5 @@ export const useBookingStore = create<BookingState>((set) => ({
     activeBooking: state.activeBooking?.id === id ? { ...state.activeBooking, sessionStatus: status } : state.activeBooking,
     bookingHistory: state.bookingHistory.map(b => b.id === id ? { ...b, sessionStatus: status } : b)
   })),
+  reset: () => set({ activeBooking: null, draftBooking: null, bookingHistory: [], isLoading: false }),
 }));

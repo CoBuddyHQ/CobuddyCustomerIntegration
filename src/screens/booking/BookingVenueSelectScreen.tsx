@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
+  ActivityIndicator,
   View,
   Text,
   StyleSheet,
@@ -18,6 +19,7 @@ import { useAdminValues } from '../../config/adminValues';
 import { selectSetDraftBooking } from '../../store/selectors/bookingSelectors';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { extractErrorDetails } from '../../utils/errorHandler';
 import { getVenues, syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 
 function resolveVenueIcon(placeType?: string): string {
@@ -39,9 +41,11 @@ export const BookingVenueSelectScreen = () => {
   const setDraftBooking = useBookingStore(selectSetDraftBooking);
   const admin = useAdminValues();
 
-  const { activity, companionId, companionName } = route.params || {};
+  const { activity, companionId, companionName, companionHourlyRate } = route.params || {};
 
   const [venues, setVenues] = useState<any[]>([]);
+  const [isLoadingVenues, setIsLoadingVenues] = useState(true);
+  const [venuesError, setVenuesError] = useState<string | null>(null);
   const [selectedVenueId, setSelectedVenueId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPlaceType, setSelectedPlaceType] = useState<string | null>(null);
@@ -49,17 +53,26 @@ export const BookingVenueSelectScreen = () => {
   useFocusEffect(
     React.useCallback(() => {
       let isMounted = true;
+      setIsLoadingVenues(true);
+      setVenuesError(null);
       syncRemoteConfigAndMasterData(true).catch(() => {});
-      getVenues().then((remoteVenues) => {
-        if (isMounted && Array.isArray(remoteVenues)) {
-          const formatted = remoteVenues.map((v) => ({
-            ...v,
-            type: (v.placeType || 'cafe').toLowerCase(),
-            icon: resolveVenueIcon(v.placeType),
-          }));
-          setVenues(formatted);
-        }
-      }).catch(() => {});
+      getVenues()
+        .then((remoteVenues) => {
+          if (isMounted && Array.isArray(remoteVenues)) {
+            const formatted = remoteVenues.map((v) => ({
+              ...v,
+              type: (v.placeType || 'cafe').toLowerCase(),
+              icon: resolveVenueIcon(v.placeType),
+            }));
+            setVenues(formatted);
+          }
+        })
+        .catch((err) => {
+          if (isMounted) setVenuesError(extractErrorDetails(err).displayText);
+        })
+        .finally(() => {
+          if (isMounted) setIsLoadingVenues(false);
+        });
       return () => { isMounted = false; };
     }, [])
   );
@@ -93,6 +106,7 @@ export const BookingVenueSelectScreen = () => {
       venue: venue,
       companionId,
       companionName,
+      companionHourlyRate,
     });
   };
 
@@ -120,11 +134,6 @@ export const BookingVenueSelectScreen = () => {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {filteredVenues.length === 0 && (
-          <Text accessibilityRole="alert" style={{ color: theme.colors.textSecondary, marginBottom: 12 }}>
-            Verified venue listings are unavailable for this selection.
-          </Text>
-        )}
         <Text style={styles.title}>{t('title', 'Where do you want to meet?')}</Text>
         <Text style={styles.subtitle}>{t('subtitle', 'Select a safe public venue for {{activity}}.', { activity: activity?.defaultTitle || t('thisSession', 'this session') })}</Text>
 
@@ -172,6 +181,20 @@ export const BookingVenueSelectScreen = () => {
         <Text style={styles.sectionTitle}>{t('sectionTitle', 'Curated Safe Venues')}</Text>
 
         <View style={styles.listContainer}>
+          {isLoadingVenues && venues.length === 0 ? (
+            <View style={{ paddingVertical: 24, alignItems: 'center', gap: 8 }}>
+              <ActivityIndicator color={theme.colors.primary} />
+              <Text style={{ color: theme.colors.textSecondary }}>Loading verified venues...</Text>
+            </View>
+          ) : venuesError && venues.length === 0 ? (
+            <Text accessibilityRole="alert" style={{ color: theme.colors.error, marginBottom: 12 }}>
+              {venuesError}
+            </Text>
+          ) : filteredVenues.length === 0 ? (
+            <Text accessibilityRole="alert" style={{ color: theme.colors.textSecondary, marginBottom: 12 }}>
+              Verified venue listings are unavailable for this selection.
+            </Text>
+          ) : null}
           {filteredVenues.map((venue) => {
             const isSelected = selectedVenueId === venue.id;
             return (

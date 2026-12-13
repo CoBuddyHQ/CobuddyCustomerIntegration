@@ -179,7 +179,7 @@ export const AppLockScreen = () => {
 
         <View style={styles.footerNote}>
             <Icon name="shield-check-outline" size={16} color={theme.colors.textSecondary} />
-            <Text style={styles.footerText}>{t('cobuddyNeverStoresYourBiometric', 'CoBuddy never stores your biometric data. It is securely handled by your device\'s OS.')}</Text>
+            <Text style={styles.footerText}>{t('cobuddyNeverStoresYourBiometric', 'Auto-lock timeout and hide-screen preview are stored locally on this device only. Your biometric credentials stay on your device.')}</Text>
         </View>
 
       </ScrollView>

@@ -3,11 +3,11 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Status
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useRoute, useFocusEffect, RouteProp } from '@react-navigation/native';
-import { launchImageLibrary } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { supportApi, apiClient } from '../../services/api';
+import { pickMedia } from '../../utils/mediaPicker';
 import { extractErrorMessage } from '../../utils/errorHandler';
 import { RootStackParamList } from '../../types/navigation';
 
@@ -61,20 +61,21 @@ export const SupportTicketDetailScreen = () => {
   const handleAttachPhoto = async () => {
     if (isSending) return;
     try {
-      const result = await launchImageLibrary({ mediaType: 'photo', quality: 0.8 });
-      if (result.didCancel || !result.assets?.[0]?.uri) return;
-      const asset = result.assets[0];
+      const asset = await pickMedia('gallery', { mediaType: 'photo', quality: 0.8 });
+      if (!asset?.uri) return;
       setIsSending(true);
       const formData = new FormData();
       formData.append('file', {
         uri: asset.uri,
-        name: asset.fileName || `ticket_${Date.now()}.jpg`,
+        name: asset.name || `ticket_${Date.now()}.jpg`,
         type: asset.type || 'image/jpeg',
       } as any);
-      const uploadRes = await apiClient.post<any>('/uploads', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      const fileUrl = uploadRes?.data?.url || uploadRes?.data?.filename || asset.fileName || 'Attachment uploaded';
+      const uploadRes = await apiClient.post<any>('/uploads', formData);
+      const fileUrl =
+        uploadRes?.data?.url ||
+        (uploadRes?.data?.filename ? `/uploads/public/${uploadRes.data.filename}` : null) ||
+        asset.name ||
+        'Attachment uploaded';
       const attachMsg = `📎 Attached photo: ${fileUrl}`;
       await supportApi.replyToTicket(ticketId, attachMsg);
       await loadTicket(false);

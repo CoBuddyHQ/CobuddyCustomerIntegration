@@ -6,6 +6,8 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { bookingApi, Booking as BookingApiType } from '../../services/api';
+import { formatPublicBookingId } from '../../utils/bookingPresentation';
+import { ResumeSessionBanner } from '../../components/session/ResumeSessionBanner';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -50,7 +52,8 @@ export const BookingsListScreen = () => {
   const displayList = apiBookings.map(b => {
     const rawTime = b.time || '18:00';
     const formattedTime = rawTime.includes('T') ? rawTime.split('T')[1].replace(/(:00)$/, '') : rawTime;
-    const refId = (b as any).bookingRef || (b.id?.length > 12 ? 'CB-' + b.id.slice(0, 8).toUpperCase() : b.id);
+    const publicRef = formatPublicBookingId((b as any).bookingRef);
+    const refId = publicRef || 'Pending';
     const st = (b.status as string)?.toLowerCase();
 
     let displayStatus = 'Awaiting Reply';
@@ -169,6 +172,8 @@ export const BookingsListScreen = () => {
         <Text style={styles.headerSubtitle}>{t('headerSubtitle', 'Manage your upcoming and past meetups.')}</Text>
       </View>
 
+      <ResumeSessionBanner />
+
       {/* Premium Segmented Tabs */}
       <View style={styles.tabWrapper}>
         <View style={styles.tabContainer}>
@@ -231,7 +236,9 @@ export const BookingsListScreen = () => {
             >
               {/* Top Section: ID & Status */}
               <View style={styles.cardTopRow}>
-                <Text style={styles.bookingId} numberOfLines={1} ellipsizeMode="middle">{booking.displayId}</Text>
+                <Text style={styles.bookingId} numberOfLines={1} ellipsizeMode="middle">
+                  Booking ID: {booking.displayId}
+                </Text>
                 {renderStatusBadge(booking.displayStatus)}
               </View>
 
