@@ -34,7 +34,7 @@ jobs:
 
   beta:
     needs: validate
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (vars.COBUDDY_AUTO_BETA == 'true' || contains(github.event.head_commit.message, '[build apk]')))
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     permissions:
       contents: write
     runs-on: ubuntu-latest
