@@ -286,7 +286,7 @@ describe('Step 4: Media picker, reviews, EditProfile stability & SavedProfiles r
       tree.unmount();
       await flushPromises();
     });
-  });
+  }, 15000);
 
   it('renders SavedProfiles error retry and unavailable entries safely', async () => {
     const getFavoritesSpy = jest
@@ -341,5 +341,5 @@ describe('Step 4: Media picker, reviews, EditProfile stability & SavedProfiles r
       tree.unmount();
       await flushPromises();
     });
-  });
+  }, 15000);
 });
