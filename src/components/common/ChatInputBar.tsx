@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { 
   View, Text, StyleSheet, TouchableOpacity, 
-  TextInput, Modal, Platform, Alert, ActivityIndicator
+  TextInput, Modal, Platform, Alert, ActivityIndicator, Image
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
@@ -11,6 +11,16 @@ import { theme } from '../../theme';
 import apiClient from '../../services/api/apiClient';
 import { profileApi, bookingApi } from '../../services/api';
 import { extractErrorMessage } from '../../utils/errorHandler';
+import { requestPickerPermission } from '../../utils/mediaPicker';
+
+interface PendingMediaPreview {
+  uri: string;
+  name: string;
+  mimeType: string;
+  fallbackLabel: string;
+  status: 'uploading' | 'failed';
+  errorMessage?: string;
+}
 
 interface ChatInputBarProps {
   onSend: (text: string, attachmentUrl?: string, attachmentType?: string) => void;
@@ -22,11 +32,58 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
   const [inputText, setInputText] = useState('');
   const [isAttachmentMenuVisible, setAttachmentMenuVisible] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [pendingMedia, setPendingMedia] = useState<PendingMediaPreview | null>(null);
+  const lastSendRef = useRef<{ text: string; at: number }>({ text: '', at: 0 });
 
   const handleSend = (text: string) => {
-    if (!text.trim() || isUploading) return;
-    onSend(text.trim());
+    const clean = text.trim();
+    if (!clean || isUploading) return;
+    const now = Date.now();
+    // Synchronous double-tap guard so rapid taps or enter-key bounce never fire duplicate sends
+    if (lastSendRef.current.text === clean && now - lastSendRef.current.at < 500) {
+      return;
+    }
+    lastSendRef.current = { text: clean, at: now };
     setInputText('');
+    onSend(clean);
+  };
+
+  const performUpload = async (media: PendingMediaPreview) => {
+    setIsUploading(true);
+    setPendingMedia({ ...media, status: 'uploading', errorMessage: undefined });
+    try {
+      const formData = new FormData();
+      formData.append('file', {
+        uri: media.uri,
+        name: media.name,
+        type: media.mimeType,
+      } as unknown as Blob);
+      // Do NOT set bare Content-Type header — customerApiClient removes it so RN XHR injects boundary
+      const res = await apiClient.post<{ url?: string; filename?: string }>('/uploads', formData);
+      const fileUrl =
+        res?.data?.url ||
+        (res?.data?.filename ? `/uploads/public/${res.data.filename}` : undefined);
+      if (!fileUrl) {
+        throw new Error('Server did not return uploaded file URL');
+      }
+      const attachmentType = media.mimeType.startsWith('video/')
+        ? 'video'
+        : media.mimeType.startsWith('image/')
+          ? 'image'
+          : 'file';
+      const caption = inputText.trim();
+      if (caption) {
+        setInputText('');
+      }
+      setPendingMedia(null);
+      onSend(caption || media.fallbackLabel, fileUrl, attachmentType);
+    } catch (err) {
+      const errMsg = extractErrorMessage(err);
+      setPendingMedia({ ...media, status: 'failed', errorMessage: errMsg });
+      Alert.alert('Upload Failed', errMsg);
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   const handleUploadAsset = async (
@@ -36,45 +93,37 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
     setAttachmentMenuVisible(false);
     if (isUploading) return;
     try {
+      const permissionMode = mode === 'camera' ? 'camera' : 'gallery';
+      const hasPermission = await requestPickerPermission(permissionMode);
+      if (!hasPermission) return;
+
       const pickerRes =
         mode === 'camera'
-          ? await launchCamera({ mediaType: 'photo', quality: 0.8 })
+          ? await launchCamera({ mediaType: 'photo', quality: 0.8, maxWidth: 1600, maxHeight: 1600 })
           : await launchImageLibrary({
               mediaType: mode === 'media' ? 'mixed' : 'photo',
               quality: 0.8,
+              maxWidth: 1600,
+              maxHeight: 1600,
             });
       if (pickerRes.didCancel || !pickerRes.assets?.[0]?.uri) return;
-      const asset = pickerRes.assets[0];
-      setIsUploading(true);
-      const formData = new FormData();
-      const mimeType = asset.type || 'image/jpeg';
-      const defaultExt = mimeType.includes('video') ? 'mp4' : 'jpg';
-      formData.append('file', {
-        uri: asset.uri,
-        name: asset.fileName || `chat_${Date.now()}.${defaultExt}`,
-        type: mimeType,
-      } as unknown as Blob);
-      const res = await apiClient.post<{ url?: string; filename?: string }>(
-        '/uploads',
-        formData,
-        { headers: { 'Content-Type': 'multipart/form-data' } },
-      );
-      const fileUrl =
-        res?.data?.url ||
-        (res?.data?.filename ? `/uploads/public/${res.data.filename}` : undefined);
-      if (!fileUrl) {
-        Alert.alert('Upload Failed', 'Could not upload file. Please try again.');
+      if (pickerRes.errorCode) {
+        Alert.alert('Media Error', pickerRes.errorMessage || 'Unable to access selected file.');
         return;
       }
-      const attachmentType = mimeType.startsWith('video/')
-        ? 'video'
-        : mimeType.startsWith('image/')
-          ? 'image'
-          : 'file';
-      onSend(fallbackLabel, fileUrl, attachmentType);
+      const asset = pickerRes.assets[0];
+      const mimeType = asset.type || 'image/jpeg';
+      const defaultExt = mimeType.includes('video') ? 'mp4' : mimeType.includes('png') ? 'png' : 'jpg';
+      const media: PendingMediaPreview = {
+        uri: asset.uri!,
+        name: asset.fileName || `chat_${Date.now()}.${defaultExt}`,
+        mimeType,
+        fallbackLabel,
+        status: 'uploading',
+      };
+      await performUpload(media);
     } catch (err) {
       Alert.alert('Upload Failed', extractErrorMessage(err));
-    } finally {
       setIsUploading(false);
     }
   };
@@ -124,6 +173,42 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
   return (
     <>
       <SafeAreaView edges={['bottom']} style={styles.inputSafeArea}>
+        {pendingMedia && (
+          <View style={styles.pendingBanner}>
+            <Image source={{ uri: pendingMedia.uri }} style={styles.pendingThumb} resizeMode="cover" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.pendingTitle} numberOfLines={1}>
+                {pendingMedia.status === 'uploading' ? 'Uploading photo...' : 'Upload failed'}
+              </Text>
+              <Text style={styles.pendingSub} numberOfLines={1}>
+                {pendingMedia.status === 'uploading'
+                  ? 'Please wait while we send your image'
+                  : pendingMedia.errorMessage || 'Tap retry to upload again'}
+              </Text>
+            </View>
+            {pendingMedia.status === 'uploading' ? (
+              <ActivityIndicator size="small" color={theme.colors.primary} />
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <TouchableOpacity
+                  style={styles.retryPill}
+                  onPress={() => void performUpload(pendingMedia)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Retry upload"
+                >
+                  <Text style={styles.retryPillText}>Retry</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setPendingMedia(null)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancel failed upload"
+                >
+                  <Icon name="close" size={18} color={theme.colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        )}
         <View style={styles.inputContainer}>
           <TouchableOpacity 
             style={styles.attachBtn}
@@ -140,7 +225,6 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
             value={inputText}
             onChangeText={setInputText}
             multiline
-            onSubmitEditing={() => handleSend(inputText)}
           />
           {isUploading ? (
             <View style={styles.attachBtn}>
@@ -221,6 +305,31 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
 
 const styles = StyleSheet.create({
   inputSafeArea: { backgroundColor: theme.colors.surface },
+  pendingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: 'rgba(212,175,55,0.08)',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: theme.colors.border,
+  },
+  pendingThumb: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    backgroundColor: theme.colors.background,
+  },
+  pendingTitle: { fontSize: 12, fontWeight: '700', color: theme.colors.textPrimary },
+  pendingSub: { fontSize: 11, color: theme.colors.textSecondary },
+  retryPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    backgroundColor: theme.colors.primary,
+  },
+  retryPillText: { fontSize: 11, fontWeight: '700', color: theme.colors.background },
   inputContainer: { 
     flexDirection: 'row', alignItems: 'center', 
     paddingHorizontal: 8, paddingVertical: 10, 

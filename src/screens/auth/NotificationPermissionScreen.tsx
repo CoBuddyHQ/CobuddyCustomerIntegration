@@ -8,6 +8,8 @@ import {
   ScrollView,
   PermissionsAndroid,
   Platform,
+  Linking,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -19,7 +21,6 @@ import { NOTIFICATION_BENEFITS } from '../../constants/uiConstants';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { notificationsApi } from '../../services/api';
-import { showApiError } from '../../utils/errorHandler';
 import { FlowTracker } from '../../services/flowTracker';
 
 export const NotificationPermissionScreen = () => {
@@ -38,16 +39,37 @@ export const NotificationPermissionScreen = () => {
       if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {
         const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
         const isGranted = result === PermissionsAndroid.RESULTS.GRANTED;
-        await notificationsApi.updateNotificationPermission({ enabled: isGranted });
+        if (result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+          Alert.alert(
+            t('notification.permissionBlockedTitle', 'Notifications Disabled'),
+            t(
+              'notification.permissionBlockedBody',
+              'Enable notifications in Settings so you never miss incoming bookings, chat replies, or voice calls.',
+            ),
+            [
+              {
+                text: t('common.skip', 'Continue Anyway'),
+                style: 'cancel',
+                onPress: () => {
+                  notificationsApi.updateNotificationPermission({ enabled: false }).catch(() => {});
+                  navigation.navigate('BasicProfileSetupScreen');
+                },
+              },
+              {
+                text: t('common.openSettings', 'Open Settings'),
+                onPress: () => {
+                  Linking.openSettings().catch(() => {});
+                },
+              },
+            ],
+          );
+          return;
+        }
+        await notificationsApi.updateNotificationPermission({ enabled: isGranted }).catch(() => {});
       } else {
-        await notificationsApi.updateNotificationPermission({ enabled: true });
+        await notificationsApi.updateNotificationPermission({ enabled: true }).catch(() => {});
       }
       navigation.navigate('BasicProfileSetupScreen');
-    } catch (e: any) {
-      showApiError(e, {
-        title: 'Notification Request Failed',
-        onRetry: handleEnableNotifications,
-      });
     } finally {
       setIsSubmitting(false);
     }
@@ -57,13 +79,8 @@ export const NotificationPermissionScreen = () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      await notificationsApi.skipNotificationPermission();
+      await notificationsApi.skipNotificationPermission().catch(() => {});
       navigation.navigate('BasicProfileSetupScreen');
-    } catch (e: any) {
-      showApiError(e, {
-        title: 'Action Failed',
-        onRetry: handleSkipNotifications,
-      });
     } finally {
       setIsSubmitting(false);
     }
@@ -135,9 +152,13 @@ export const NotificationPermissionScreen = () => {
           onPress={handleEnableNotifications}
           disabled={isSubmitting}
           activeOpacity={0.88} accessibilityRole="button" accessibilityLabel={t('notification.a11yEnable', 'Enable notifications')}>
-          <Icon name="bell-ring-outline" size={20} color={theme.colors.background} />
+          {isSubmitting ? (
+            <ActivityIndicator size="small" color={theme.colors.background} />
+          ) : (
+            <Icon name="bell-ring-outline" size={20} color={theme.colors.background} />
+          )}
           <Text style={styles.ctaPrimaryText}>
-            {isSubmitting ? 'Configuring Notifications...' : t('notification.btn_allow')}
+            {isSubmitting ? 'Configuring Notifications...' : t('notification.btn_allow', 'Allow Notifications')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -167,7 +188,13 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     gap: 28,
   },
-  iconHeroWrap: { alignItems: 'center', justifyContent: 'center', marginTop: 16 },
+  iconHeroWrap: {
+    width: 164,
+    height: 164,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+  },
   iconGlowOuter: {
     position: 'absolute',
     width: 160, height: 160, borderRadius: 80,
@@ -190,7 +217,7 @@ const styles = StyleSheet.create({
   },
   notifChip: {
     position: 'absolute',
-    bottom: -14, right: -24,
+    bottom: 6, right: 0,
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: theme.colors.surface, borderRadius: 12,
     paddingHorizontal: 12, paddingVertical: 6,

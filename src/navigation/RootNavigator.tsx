@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { SplashScreen } from '../screens/auth/SplashScreen';
 import { ForceUpdateScreen } from '../screens/system/ForceUpdateScreen';
@@ -41,9 +42,28 @@ export const RootNavigator = () => {
   useEffect(() => {
     if (!isHydrated) return;
     if (isAuthenticated) {
-      void chatSocketService.connectGlobal((signal) => {
-        void customerCallManager.handleInboundSignal(signal);
+      void chatSocketService.connectGlobal(
+        (signal) => {
+          void customerCallManager.handleInboundSignal(signal);
+        },
+        () => {
+          void customerCallManager.checkPendingCall();
+        },
+      );
+      void customerCallManager.checkPendingCall();
+      const sub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') {
+          void customerCallManager.checkPendingCall();
+        }
       });
+      const pollTimer = setInterval(() => {
+        void customerCallManager.checkPendingCall();
+      }, 8000);
+      (pollTimer as any)?.unref?.();
+      return () => {
+        sub.remove();
+        clearInterval(pollTimer);
+      };
     } else {
       chatSocketService.disconnectAll();
     }

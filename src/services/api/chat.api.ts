@@ -112,3 +112,14 @@ export const sendCallSignal = async (
   );
   return res.data;
 };
+
+// ─── WebRTC ICE/TURN servers & missed-call recovery ──────────────────────────
+export const getIceServers = async (): Promise<{ iceServers?: any[] }> => {
+  const res = await apiClient.get<{ iceServers?: any[] }>('/chat/calls/ice-servers');
+  return res.data || {};
+};
+
+export const getPendingIncomingCall = async (): Promise<{ pendingCall?: any }> => {
+  const res = await apiClient.get<{ pendingCall?: any }>('/chat/calls/pending');
+  return res.data || {};
+};

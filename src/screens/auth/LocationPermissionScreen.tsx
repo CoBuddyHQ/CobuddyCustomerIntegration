@@ -19,7 +19,6 @@ import { LOCATION_BENEFITS } from '../../constants/uiConstants';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { profileApi } from '../../services/api';
-import { showApiError } from '../../utils/errorHandler';
 import { FlowTracker } from '../../services/flowTracker';
 
 export const LocationPermissionScreen = () => {
@@ -44,7 +43,7 @@ export const LocationPermissionScreen = () => {
           granted[coarse] === PermissionsAndroid.RESULTS.GRANTED;
 
         if (isGranted) {
-          await profileApi.updateLocation({ permissionGranted: true });
+          await profileApi.updateLocation({ permissionGranted: true }).catch(() => {});
           navigation.navigate('NotificationPermissionScreen');
         } else {
           Alert.alert(
@@ -57,14 +56,9 @@ export const LocationPermissionScreen = () => {
           );
         }
       } else {
-        await profileApi.updateLocation({ permissionGranted: true });
+        await profileApi.updateLocation({ permissionGranted: true }).catch(() => {});
         navigation.navigate('NotificationPermissionScreen');
       }
-    } catch (e: any) {
-      showApiError(e, {
-        title: 'Location Request Failed',
-        onRetry: handleAllowLocation,
-      });
     } finally {
       setIsSubmitting(false);
     }
@@ -74,13 +68,8 @@ export const LocationPermissionScreen = () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      await profileApi.skipLocation();
+      await profileApi.skipLocation().catch(() => {});
       navigation.navigate('NotificationPermissionScreen');
-    } catch (e: any) {
-      showApiError(e, {
-        title: 'Action Failed',
-        onRetry: handleSkipLocation,
-      });
     } finally {
       setIsSubmitting(false);
     }
@@ -146,10 +135,10 @@ export const LocationPermissionScreen = () => {
           style={[styles.ctaPrimary, isSubmitting && { opacity: 0.8 }]}
           onPress={handleAllowLocation}
           disabled={isSubmitting}
-          activeOpacity={0.88} accessibilityRole="button" accessibilityLabel={t('location.a11yAllowLocation', 'Location unavailable')}>
+          activeOpacity={0.88} accessibilityRole="button" accessibilityLabel={t('location.a11yAllowLocation', 'Allow location access')}>
           <Icon name="crosshairs-gps" size={20} color={theme.colors.background} />
           <Text style={styles.ctaPrimaryText}>
-            {t('location.unavailable', 'Location unavailable in this build')}
+            {isSubmitting ? 'Requesting Location...' : t('location.btn_allow', 'Allow Location Access')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -179,7 +168,7 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     gap: 28,
   },
-  iconHeroWrap: { alignItems: 'center', justifyContent: 'center', marginTop: 16 },
+  iconHeroWrap: { width: 164, height: 164, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   iconGlowOuter: {
     position: 'absolute',
     width: 160, height: 160, borderRadius: 80,

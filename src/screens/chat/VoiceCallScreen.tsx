@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { useRoute, RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
@@ -11,6 +11,7 @@ import { RootStackParamList } from '../../types/navigation';
 
 export const VoiceCallScreen = () => { 
   const { t } = useTranslation('chat.voiceCall');
+  const navigation = useNavigation<any>();
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'VoiceCallScreen'>>();
   const companionName = route.params?.companionName || 'Companion';
@@ -71,14 +72,34 @@ export const VoiceCallScreen = () => {
   const isSpeaker = callState.isSpeaker;
   const statusLabel =
     callState.status === 'connected'
-      ? formatDuration(callDuration)
+      ? callState.iceState === 'disconnected'
+        ? 'Reconnecting audio...'
+        : formatDuration(callDuration)
       : callState.status === 'ringing_out'
-      ? 'Calling companion...'
+      ? callState.isPeerRinging
+        ? 'Ringing...'
+        : 'Calling companion...'
       : callState.status === 'connecting'
       ? 'Connecting audio...'
       : callState.status === 'ended'
       ? callState.endReason || 'Call ended'
       : 'Connecting...';
+
+  const handleOpenChat = () => {
+    navigation.navigate('MainTabNavigator', {
+      screen: 'ChatTab',
+      params: {
+        screen: 'CompanionChatScreen',
+        initial: false,
+        params: {
+          companionName,
+          companionId: companionId || callState.companionId,
+          bookingId: bookingId || callState.bookingId,
+          conversationId: conversationId || callState.conversationId,
+        },
+      },
+    });
+  };
 
   return (
     <SafeAreaView style={styles.root}>
@@ -112,9 +133,14 @@ export const VoiceCallScreen = () => {
             <Text style={[styles.controlLabel, isMuted && { color: theme.colors.background }]}>{t('controlMute', 'Mute')}</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.controlBtn} accessibilityRole="button" accessibilityLabel={t('a11yKeypad', 'Keypad')}>
-            <Icon name="dialpad" size={28} color={theme.colors.textPrimary} />
-            <Text style={styles.controlLabel}>{t('controlKeypad', 'Keypad')}</Text>
+          <TouchableOpacity
+            style={styles.controlBtn}
+            onPress={handleOpenChat}
+            accessibilityRole="button"
+            accessibilityLabel={t('a11yChatInstead', 'Switch to chat')}
+          >
+            <Icon name="chat-outline" size={28} color={theme.colors.textPrimary} />
+            <Text style={styles.controlLabel}>{t('controlChat', 'Chat')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity 

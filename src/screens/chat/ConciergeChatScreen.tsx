@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { 
   View, Text, StyleSheet, TouchableOpacity, ScrollView, 
-  StatusBar, KeyboardAvoidingView, Platform, ActivityIndicator
+  StatusBar, KeyboardAvoidingView, Platform, ActivityIndicator, Image, Modal, Alert
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -11,16 +11,22 @@ import { theme } from '../../theme';
 import { ChatInputBar } from '../../components/common/ChatInputBar';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
-import { isFeatureEnabled } from '../../config/featureFlags';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { chatApi } from '../../services/api';
+import { CUSTOMER_BASE_URL } from '../../services/api/customerApiClient';
 import { chatSocketService } from '../../services/socket/chatSocket.service';
+import { extractLegacyAttachment, resolveChatMediaUrl } from '../../utils/chatMedia';
 
 interface DisplayMessage {
   id: string;
+  clientMessageId?: string;
   text: string;
+  attachmentUrl?: string;
+  attachmentType?: string;
   sender: 'user' | 'bot';
   senderName?: string;
+  pending?: boolean;
+  failed?: boolean;
   time: string;
 }
 
@@ -39,6 +45,8 @@ export const ConciergeChatScreen = () => {
 
   const [conversationId, setConversationId] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [messages, setMessages] = useState<DisplayMessage[]>([
     {
       id: 'welcome-1',
@@ -57,16 +65,46 @@ export const ConciergeChatScreen = () => {
   ]);
 
   const mapMessage = useCallback((m: any): DisplayMessage => {
-    const isCustomer = m.senderType === 'customer';
+    const isCustomer = m.senderType === 'customer' || m.sender === 'user';
+    const { rawUrl, cleanText } = extractLegacyAttachment(m.attachmentUrl, m.text);
+    const resolvedUrl = resolveChatMediaUrl(rawUrl, CUSTOMER_BASE_URL) || undefined;
     return {
-      id: m.id || String(Date.now() + Math.random()),
-      text: m.text || '',
+      id: m.id || m.clientMessageId || String(Date.now() + Math.random()),
+      clientMessageId: m.clientMessageId,
+      text: cleanText,
+      attachmentUrl: resolvedUrl,
+      attachmentType: m.attachmentType,
       sender: isCustomer ? 'user' : 'bot',
       senderName: m.senderName || (isCustomer ? 'You' : 'CoBuddy Support'),
-      time: m.createdAt
+      pending: Boolean(m.pending),
+      failed: Boolean(m.failed),
+      time: m.time || (m.createdAt
         ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })),
     };
+  }, []);
+
+  const mergeConciergeMessages = useCallback((prev: DisplayMessage[], incoming: DisplayMessage[]) => {
+    const next = [...prev];
+    for (const item of incoming) {
+      const idx = next.findIndex(
+        (msg) =>
+          msg.id === item.id ||
+          (item.clientMessageId && (msg.clientMessageId === item.clientMessageId || msg.id === item.clientMessageId)),
+      );
+      if (idx >= 0) {
+        next[idx] = {
+          ...next[idx],
+          ...item,
+          attachmentUrl: item.attachmentUrl || next[idx].attachmentUrl,
+          pending: false,
+          failed: false,
+        };
+      } else {
+        next.push(item);
+      }
+    }
+    return next;
   }, []);
 
   const loadMessages = useCallback(async (convId: string) => {
@@ -75,16 +113,23 @@ export const ConciergeChatScreen = () => {
       if (res?.data && res.data.length > 0) {
         const mapped = res.data.map(mapMessage);
         setMessages((prev) => {
-          const existingIds = new Set(mapped.map((item) => item.id));
-          const pending = prev.filter((item) => item.id.startsWith('temp-') && !existingIds.has(item.id));
-          return [...mapped, ...pending];
+          const pendingOrFailed = prev.filter(
+            (item) =>
+              (item.pending || item.failed) &&
+              !mapped.some(
+                (srv) =>
+                  srv.id === item.id ||
+                  (item.clientMessageId && srv.clientMessageId === item.clientMessageId),
+              ),
+          );
+          return mergeConciergeMessages(mapped, pendingOrFailed);
         });
         setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 150);
       }
     } catch (err) {
       console.warn('Failed to load concierge messages:', err);
     }
-  }, [mapMessage]);
+  }, [mapMessage, mergeConciergeMessages]);
 
   // Initialize conversation and socket subscription
   useEffect(() => {
@@ -140,7 +185,7 @@ export const ConciergeChatScreen = () => {
     };
   }, [loadMessages, mapMessage]);
 
-  const handleSend = async (text: string, attachmentUrl?: string, attachmentType?: string) => {
+  const handleSend = async (text: string, attachmentUrl?: string, attachmentType?: string, existingClientMessageId?: string) => {
     if (!text.trim() && !attachmentUrl) return;
 
     let activeConvId = conversationId;
@@ -156,35 +201,82 @@ export const ConciergeChatScreen = () => {
       }
     }
 
-    const clientMessageId = 'temp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-    const cleanText = text.trim() || '[Attachment]';
+    const clientMessageId = existingClientMessageId || ('temp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6));
+    const { cleanText } = extractLegacyAttachment(attachmentUrl, text);
     const optimisticMsg: DisplayMessage = {
       id: clientMessageId,
-      text: cleanText,
+      clientMessageId,
+      text: cleanText || (attachmentUrl ? '' : text.trim()),
+      attachmentUrl: resolveChatMediaUrl(attachmentUrl, CUSTOMER_BASE_URL) || undefined,
+      attachmentType,
       sender: 'user',
       senderName: 'You',
+      pending: true,
+      failed: false,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
-    setMessages((prev) => [...prev, optimisticMsg]);
+    setMessages((prev) => mergeConciergeMessages(prev, [optimisticMsg]));
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
 
     if (activeConvId) {
       try {
-        const saved = await chatApi.sendMessage(activeConvId, cleanText, attachmentUrl, attachmentType, clientMessageId);
+        const saved = await chatApi.sendMessage(
+          activeConvId,
+          cleanText || (attachmentUrl ? '[Attachment]' : ''),
+          attachmentUrl,
+          attachmentType,
+          clientMessageId,
+        );
         if (saved?.id) {
-          const formatted = mapMessage(saved);
-          setMessages((prev) => {
-            if (prev.some((m) => m.id === formatted.id && m.id !== clientMessageId)) {
-              return prev.filter((m) => m.id !== clientMessageId);
-            }
-            return prev.map((m) => (m.id === clientMessageId ? formatted : m));
+          const formatted = mapMessage({
+            ...saved,
+            clientMessageId: (saved as any).clientMessageId || clientMessageId,
+            attachmentUrl: saved.attachmentUrl || attachmentUrl,
+            attachmentType: saved.attachmentType || attachmentType,
+            pending: false,
           });
+          setMessages((prev) => mergeConciergeMessages(prev, [formatted]));
         }
       } catch (err) {
         console.warn('Failed to send concierge message:', err);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === clientMessageId || m.clientMessageId === clientMessageId
+              ? { ...m, pending: false, failed: true }
+              : m,
+          ),
+        );
       }
+    } else {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === clientMessageId || m.clientMessageId === clientMessageId
+            ? { ...m, pending: false, failed: true }
+            : m,
+        ),
+      );
     }
+  };
+
+  const handleRequestSupportCallback = () => {
+    Alert.alert(
+      t('callbackTitle', 'CoBuddy Concierge Support'),
+      t('callbackBody', 'Need urgent human assistance? Request a support callback or call our 24/7 safety & booking desk.'),
+      [
+        { text: t('common.cancel', 'Cancel'), style: 'cancel' },
+        {
+          text: t('requestCallback', 'Request Callback'),
+          onPress: () => {
+            void handleSend('Please arrange an urgent support callback for my account.');
+          },
+        },
+        {
+          text: t('openSafetyHub', 'Emergency / SOS'),
+          onPress: () => navigation.navigate('SafetySupportStack', { screen: 'SafetyHubScreen' }),
+        },
+      ],
+    );
   };
 
   return (
@@ -213,15 +305,13 @@ export const ConciergeChatScreen = () => {
               </View>
             </View>
           </View>
-          {isFeatureEnabled('ENABLE_VOICE_CALL') && (
-            <TouchableOpacity 
-              style={styles.callBtn}
-              onPress={() => navigation.navigate('VoiceCallScreen', { companionName: 'CoBuddy Concierge' })}
-              activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yCall', 'Call')}
-            >
-              <Icon name="phone" size={20} color={theme.colors.textPrimary} />
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity 
+            style={styles.callBtn}
+            onPress={handleRequestSupportCallback}
+            activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11ySupportCallback', 'Support callback options')}
+          >
+            <Icon name="headset" size={20} color={theme.colors.textPrimary} />
+          </TouchableOpacity>
         </View>
       </SafeAreaView>
 
@@ -230,6 +320,7 @@ export const ConciergeChatScreen = () => {
         ref={scrollRef}
         contentContainerStyle={styles.chatArea} 
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
       >
         <View style={styles.dateChip}>
@@ -241,6 +332,10 @@ export const ConciergeChatScreen = () => {
         )}
 
         {messages.map((msg, idx) => {
+          const imageKey = `${msg.id}-${idx}`;
+          const showImage = Boolean(msg.attachmentUrl) && msg.attachmentType !== 'video';
+          const imageFailed = Boolean(failedImages[imageKey]);
+
           if (msg.sender === 'bot') {
             return (
               <View key={`${msg.id}-${idx}`} style={styles.messageRowBot}>
@@ -251,7 +346,27 @@ export const ConciergeChatScreen = () => {
                   {msg.senderName && (
                     <Text style={styles.senderHeader}>{msg.senderName}</Text>
                   )}
-                  <Text style={styles.botText}>{msg.text}</Text>
+                  {showImage && msg.attachmentUrl ? (
+                    imageFailed ? (
+                      <TouchableOpacity
+                        style={styles.imageErrorBox}
+                        onPress={() => setFailedImages((prev) => ({ ...prev, [imageKey]: false }))}
+                      >
+                        <Icon name="image-broken-variant" size={24} color={theme.colors.textSecondary} />
+                        <Text style={styles.imageErrorText}>Image failed to load · Tap to retry</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <TouchableOpacity activeOpacity={0.9} onPress={() => setPreviewImageUrl(msg.attachmentUrl!)}>
+                        <Image
+                          source={{ uri: msg.attachmentUrl }}
+                          style={styles.attachmentImage}
+                          resizeMode="cover"
+                          onError={() => setFailedImages((prev) => ({ ...prev, [imageKey]: true }))}
+                        />
+                      </TouchableOpacity>
+                    )
+                  ) : null}
+                  {msg.text ? <Text style={styles.botText}>{msg.text}</Text> : null}
                   <Text style={styles.msgTime}>{msg.time}</Text>
                 </View>
               </View>
@@ -259,15 +374,68 @@ export const ConciergeChatScreen = () => {
           } else {
             return (
               <View key={`${msg.id}-${idx}`} style={styles.messageRowUser}>
-                <View style={styles.userBubble}>
-                  <Text style={styles.userText}>{msg.text}</Text>
-                  <Text style={[styles.msgTime, { alignSelf: 'flex-start', color: 'rgba(20,20,15,0.6)' }]}>{msg.time}</Text>
+                <View style={[styles.userBubble, msg.failed && { opacity: 0.78 }]}>
+                  {showImage && msg.attachmentUrl ? (
+                    imageFailed ? (
+                      <TouchableOpacity
+                        style={[styles.imageErrorBox, { backgroundColor: 'rgba(0,0,0,0.16)' }]}
+                        onPress={() => setFailedImages((prev) => ({ ...prev, [imageKey]: false }))}
+                      >
+                        <Icon name="image-broken-variant" size={24} color={theme.colors.background} />
+                        <Text style={[styles.imageErrorText, { color: theme.colors.background }]}>Tap to reload image</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <TouchableOpacity activeOpacity={0.9} onPress={() => setPreviewImageUrl(msg.attachmentUrl!)}>
+                        <Image
+                          source={{ uri: msg.attachmentUrl }}
+                          style={styles.attachmentImage}
+                          resizeMode="cover"
+                          onError={() => setFailedImages((prev) => ({ ...prev, [imageKey]: true }))}
+                        />
+                      </TouchableOpacity>
+                    )
+                  ) : null}
+                  {msg.text ? <Text style={styles.userText}>{msg.text}</Text> : null}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 4 }}>
+                    <Text style={[styles.msgTime, { marginTop: 0, alignSelf: 'flex-start', color: 'rgba(20,20,15,0.6)' }]}>{msg.time}</Text>
+                    {msg.pending ? (
+                      <Text style={{ fontSize: 10, color: 'rgba(20,20,15,0.65)', fontWeight: '600' }}>Sending...</Text>
+                    ) : msg.failed ? (
+                      <TouchableOpacity
+                        onPress={() => void handleSend(msg.text, msg.attachmentUrl, msg.attachmentType, msg.clientMessageId || msg.id)}
+                      >
+                        <Text style={{ fontSize: 10, color: '#7F1D1D', fontWeight: '700' }}>Failed · Retry</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
                 </View>
               </View>
             );
           }
         })}
       </ScrollView>
+
+      {/* ── Fullscreen Attachment Preview Modal ── */}
+      <Modal
+        visible={Boolean(previewImageUrl)}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setPreviewImageUrl(null)}
+      >
+        <View style={styles.previewOverlay}>
+          <TouchableOpacity
+            style={styles.previewCloseBtn}
+            onPress={() => setPreviewImageUrl(null)}
+            accessibilityRole="button"
+            accessibilityLabel="Close image preview"
+          >
+            <Icon name="close" size={24} color="#FFF" />
+          </TouchableOpacity>
+          {previewImageUrl ? (
+            <Image source={{ uri: previewImageUrl }} style={styles.previewImage} resizeMode="contain" />
+          ) : null}
+        </View>
+      </Modal>
 
       {/* ── Fixed Quick Actions (Above Text Input) ── */}
       <View style={styles.quickActionsWrapper}>
@@ -327,6 +495,39 @@ const styles = StyleSheet.create({
   userText: { color: theme.colors.background, fontSize: 14, lineHeight: 20, fontWeight: '500' },
 
   msgTime: { color: theme.colors.textSecondary, fontSize: 10, marginTop: 4, alignSelf: 'flex-end' },
+  attachmentImage: { width: 200, height: 150, borderRadius: 12, marginBottom: 6 },
+  imageErrorBox: {
+    width: 200,
+    height: 110,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    marginBottom: 6,
+    gap: 6,
+  },
+  imageErrorText: { fontSize: 11, color: theme.colors.textSecondary, textAlign: 'center', fontWeight: '600' },
+  previewOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.92)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  previewCloseBtn: {
+    position: 'absolute',
+    top: 48,
+    right: 20,
+    zIndex: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewImage: { width: '100%', height: '80%' },
 
   // Fixed above input
   quickActionsWrapper: {

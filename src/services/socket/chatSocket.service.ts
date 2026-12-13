@@ -9,6 +9,8 @@ class ChatSocketService {
   private currentConversationId: string | null = null;
   private onMessageHandler: ((msg: any) => void) | null = null;
   private onCallSignalHandler: ((signal: any) => void) | null = null;
+  private onConnectHandler: (() => void) | null = null;
+  private seenMessageKeys = new Set<string>();
 
   private async ensureSocket(): Promise<Socket | null> {
     if (this.socket) {
@@ -34,6 +36,7 @@ class ChatSocketService {
       if (this.currentConversationId) {
         this.socket?.emit('join_conversation', { conversationId: this.currentConversationId });
       }
+      this.onConnectHandler?.();
     });
 
     const handleIncomingMessage = (msg: any) => {
@@ -42,6 +45,15 @@ class ChatSocketService {
         this.onMessageHandler &&
         (!msg.conversationId || msg.conversationId === this.currentConversationId)
       ) {
+        const key = msg.id ? `id:${msg.id}` : msg.clientMessageId ? `cid:${msg.clientMessageId}` : '';
+        if (key) {
+          if (this.seenMessageKeys.has(key)) return;
+          this.seenMessageKeys.add(key);
+          if (this.seenMessageKeys.size > 300) {
+            const oldest = this.seenMessageKeys.values().next().value;
+            if (oldest) this.seenMessageKeys.delete(oldest);
+          }
+        }
         this.onMessageHandler(msg);
       }
     };
@@ -58,9 +70,13 @@ class ChatSocketService {
     return this.socket;
   }
 
-  async connectGlobal(onCallSignal: (signal: any) => void) {
+  async connectGlobal(onCallSignal: (signal: any) => void, onConnect?: () => void) {
     this.onCallSignalHandler = onCallSignal;
-    await this.ensureSocket();
+    this.onConnectHandler = onConnect ?? null;
+    const sock = await this.ensureSocket();
+    if (sock?.connected) {
+      this.onConnectHandler?.();
+    }
   }
 
   async connect(conversationId: string, onMessage: (msg: any) => void) {

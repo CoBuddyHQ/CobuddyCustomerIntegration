@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { 
   View, Text, StyleSheet, TouchableOpacity, ScrollView, 
-  StatusBar, KeyboardAvoidingView, Platform, Modal, Alert, Image
+  StatusBar, KeyboardAvoidingView, Platform, Modal, Alert, Image, ActivityIndicator
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,7 @@ import { chatApi, sessionApi } from '../../services/api';
 import { CUSTOMER_BASE_URL } from '../../services/api/customerApiClient';
 import { extractErrorMessage } from '../../utils/errorHandler';
 import { chatSocketService } from '../../services/socket/chatSocket.service';
+import { extractLegacyAttachment, isAttachmentPlaceholderText, resolveChatMediaUrl } from '../../utils/chatMedia';
 import { RootStackParamList } from '../../types/navigation';
 import { isFeatureEnabled } from '../../config/featureFlags';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -38,29 +39,27 @@ export const CompanionChatScreen = () => {
   const [isOnline, setIsOnline] = useState<boolean>(initialIsOnline);
   const [isOptionsMenuVisible, setOptionsMenuVisible] = useState(false);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const [loadingImages, setLoadingImages] = useState<Record<string, boolean>>({});
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [imageRetryKeys, setImageRetryKeys] = useState<Record<string, number>>({});
   const scrollRef = useRef<ScrollView>(null);
 
   const [messages, setMessages] = useState<any[]>([]);
 
   const mapRemoteMsg = React.useCallback((m: any) => {
-    let rawUrl = m.attachmentUrl ? String(m.attachmentUrl).trim() : '';
-    let text = m.text || '';
-    if (!rawUrl && typeof text === 'string') {
-      const legacyMatch = text.match(/^\[Photo Attachment\]\s*(https?:\/\/\S+|\/\S+)$/i);
-      if (legacyMatch) {
-        rawUrl = legacyMatch[1];
-        text = '';
-      }
-    }
+    const { rawUrl, cleanText } = extractLegacyAttachment(m.attachmentUrl, m.text);
+    const resolvedUrl = resolveChatMediaUrl(rawUrl, CUSTOMER_BASE_URL) || undefined;
     return {
       id: m.id || m.clientMessageId || String(Date.now()),
       clientMessageId: m.clientMessageId,
       type: 'text',
-      text,
-      attachmentUrl: rawUrl || undefined,
+      text: cleanText,
+      attachmentUrl: resolvedUrl,
       attachmentType: m.attachmentType,
       sender: m.senderType === 'companion' ? 'them' : m.senderType === 'staff' ? 'staff' : 'me',
       pending: Boolean(m.pending),
+      failed: Boolean(m.failed),
+      createdAtMs: m.createdAt ? new Date(m.createdAt).getTime() : Date.now(),
       time: m.time || (m.createdAt
         ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         : 'Now'),
@@ -69,8 +68,7 @@ export const CompanionChatScreen = () => {
 
   const mergeMessages = React.useCallback((prev: any[], incoming: any[]) => {
     const next = [...prev];
-    for (const rawItem of incoming) {
-      const item = rawItem.type === 'system' ? rawItem : rawItem;
+    for (const item of incoming) {
       const idx = next.findIndex(
         (m) =>
           (item.id && m.id === item.id) ||
@@ -81,10 +79,29 @@ export const CompanionChatScreen = () => {
           ...next[idx],
           ...item,
           attachmentUrl: item.attachmentUrl || next[idx].attachmentUrl,
-          pending: false,
+          pending: Boolean(item.pending),
+          failed: Boolean(item.failed),
         };
       } else {
-        next.push(item);
+        // Fallback dedup if same sender + identical text/attachment arrive within 2s with missing/different clientMessageId
+        const nearDupIdx = next.findIndex(
+          (m) =>
+            m.sender === item.sender &&
+            (m.text || '') === (item.text || '') &&
+            (m.attachmentUrl || '') === (item.attachmentUrl || '') &&
+            Math.abs((m.createdAtMs || 0) - (item.createdAtMs || 0)) < 2000,
+        );
+        if (nearDupIdx >= 0) {
+          next[nearDupIdx] = {
+            ...next[nearDupIdx],
+            ...item,
+            id: item.id && !String(item.id).startsWith('cust_') ? item.id : next[nearDupIdx].id,
+            pending: Boolean(item.pending),
+            failed: Boolean(item.failed),
+          };
+        } else {
+          next.push(item);
+        }
       }
     }
     return next;
@@ -208,7 +225,12 @@ export const CompanionChatScreen = () => {
     };
   }, [companionId, bookingId, paramConversationId, mapRemoteMsg, mergeMessages]);
 
-  const handleSend = async (text: string, attachmentUrl?: string, attachmentType?: string) => {
+  const handleSend = async (
+    text: string,
+    attachmentUrl?: string,
+    attachmentType?: string,
+    existingClientId?: string,
+  ) => {
     if (!text.trim() && !attachmentUrl) return;
 
     let activeConvId = activeConvIdRef.current || conversationId;
@@ -235,17 +257,22 @@ export const CompanionChatScreen = () => {
       }
     }
 
-    const clientMessageId = `cust_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const cleanText = text.trim() || (attachmentUrl ? '[Attachment]' : '');
+    const clientMessageId = existingClientId || `cust_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const rawClean = text.trim();
+    const displayClean = attachmentUrl && isAttachmentPlaceholderText(rawClean) ? '' : rawClean;
+    const payloadText = rawClean || (attachmentUrl ? '[Attachment]' : '');
+    const resolvedAttachment = resolveChatMediaUrl(attachmentUrl, CUSTOMER_BASE_URL) || undefined;
     const newMsg = {
       id: clientMessageId,
       clientMessageId,
       type: 'text',
-      text: cleanText,
-      attachmentUrl,
+      text: displayClean,
+      attachmentUrl: resolvedAttachment,
       attachmentType,
       sender: 'me',
       pending: true,
+      failed: false,
+      createdAtMs: Date.now(),
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
@@ -255,7 +282,7 @@ export const CompanionChatScreen = () => {
     try {
       const saved = await chatApi.sendMessage(
         activeConvId,
-        cleanText,
+        payloadText,
         attachmentUrl,
         attachmentType,
         clientMessageId,
@@ -267,12 +294,19 @@ export const CompanionChatScreen = () => {
           attachmentUrl: saved.attachmentUrl || attachmentUrl,
           attachmentType: saved.attachmentType || attachmentType,
           pending: false,
+          failed: false,
         });
         setMessages(prev => mergeMessages(prev, [mappedSaved]));
       }
     } catch (e: any) {
       console.warn('Message send failed:', e);
-      setMessages(prev => prev.filter(m => m.id !== clientMessageId && m.clientMessageId !== clientMessageId));
+      setMessages(prev =>
+        prev.map(m =>
+          m.id === clientMessageId || m.clientMessageId === clientMessageId
+            ? { ...m, pending: false, failed: true }
+            : m,
+        ),
+      );
       Alert.alert('Message not sent', extractErrorMessage(e));
     }
   };
@@ -373,24 +407,73 @@ export const CompanionChatScreen = () => {
           }
 
           const isMe = msg.sender === 'me';
-          const origin = CUSTOMER_BASE_URL.replace(/\/api\/v1\/?$/, '');
-          const resolvedAttachment = msg.attachmentUrl
-            ? (msg.attachmentUrl.startsWith('http')
-                ? msg.attachmentUrl
-                : `${origin}${msg.attachmentUrl.startsWith('/') ? '' : '/'}${msg.attachmentUrl}`)
-            : null;
+          const resolvedAttachment = resolveChatMediaUrl(msg.attachmentUrl, CUSTOMER_BASE_URL);
+          const imageKey = `${msg.id || 'msg'}-${index}`;
+          const retryCount = imageRetryKeys[imageKey] || 0;
+          const imgFailed = Boolean(failedImages[imageKey]);
+          const imgLoading = Boolean(loadingImages[imageKey]);
+          const displayText =
+            msg.text && !(resolvedAttachment && isAttachmentPlaceholderText(msg.text))
+              ? msg.text
+              : '';
           return (
             <View key={`${msg.id || 'msg'}-${index}`} style={[styles.messageRow, isMe ? styles.messageRowMe : styles.messageRowThem]}>
-              <View style={[styles.bubble, isMe ? styles.bubbleMe : styles.bubbleThem]}>
+              <View style={[styles.bubble, isMe ? styles.bubbleMe : styles.bubbleThem, msg.failed && { opacity: 0.8 }]}>
                 {resolvedAttachment && msg.attachmentType !== 'video' ? (
-                  <TouchableOpacity activeOpacity={0.9} onPress={() => setPreviewImageUrl(resolvedAttachment)}>
-                    <Image source={{ uri: resolvedAttachment }} style={styles.attachmentImage} resizeMode="cover" />
-                  </TouchableOpacity>
+                  imgFailed ? (
+                    <TouchableOpacity
+                      style={[styles.imageErrorBox, isMe && { backgroundColor: 'rgba(0,0,0,0.16)' }]}
+                      onPress={() => {
+                        setFailedImages((prev) => ({ ...prev, [imageKey]: false }));
+                        setImageRetryKeys((prev) => ({ ...prev, [imageKey]: retryCount + 1 }));
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Retry loading image"
+                    >
+                      <Icon name="image-refresh" size={24} color={isMe ? theme.colors.background : theme.colors.primary} />
+                      <Text style={[styles.imageErrorText, isMe && { color: theme.colors.background }]}>
+                        Photo failed to load · Tap to retry
+                      </Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity activeOpacity={0.9} onPress={() => setPreviewImageUrl(resolvedAttachment)}>
+                      <View style={styles.imageContainer}>
+                        <Image
+                          key={`${resolvedAttachment}-${retryCount}`}
+                          source={{ uri: resolvedAttachment }}
+                          style={styles.attachmentImage}
+                          resizeMode="cover"
+                          onLoadStart={() => setLoadingImages((prev) => ({ ...prev, [imageKey]: true }))}
+                          onLoadEnd={() => setLoadingImages((prev) => ({ ...prev, [imageKey]: false }))}
+                          onError={() => {
+                            setLoadingImages((prev) => ({ ...prev, [imageKey]: false }));
+                            setFailedImages((prev) => ({ ...prev, [imageKey]: true }));
+                          }}
+                        />
+                        {imgLoading ? (
+                          <View style={styles.imageLoadingOverlay}>
+                            <ActivityIndicator size="small" color="#FFF" />
+                          </View>
+                        ) : null}
+                      </View>
+                    </TouchableOpacity>
+                  )
                 ) : null}
-                {msg.text && !(resolvedAttachment && msg.text === '[Attachment]') ? (
-                  <Text style={[styles.bubbleText, isMe && { color: theme.colors.background }]}>{msg.text}</Text>
+                {displayText ? (
+                  <Text style={[styles.bubbleText, isMe && { color: theme.colors.background }]}>{displayText}</Text>
                 ) : null}
-                <Text style={[styles.msgTime, isMe && { color: 'rgba(0,0,0,0.5)' }]}>{msg.time}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, marginTop: 4 }}>
+                  {msg.pending ? (
+                    <Text style={[styles.msgTime, { marginTop: 0 }, isMe && { color: 'rgba(0,0,0,0.55)' }]}>Sending...</Text>
+                  ) : msg.failed ? (
+                    <TouchableOpacity
+                      onPress={() => void handleSend(msg.text || '[Attachment]', msg.attachmentUrl, msg.attachmentType, msg.clientMessageId || msg.id)}
+                    >
+                      <Text style={{ fontSize: 10, color: '#B91C1C', fontWeight: '700' }}>Failed · Retry</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  <Text style={[styles.msgTime, { marginTop: 0 }, isMe && { color: 'rgba(0,0,0,0.5)' }]}>{msg.time}</Text>
+                </View>
               </View>
             </View>
           );
@@ -533,7 +616,30 @@ const styles = StyleSheet.create({
   bubbleThem: { backgroundColor: theme.colors.surface, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: theme.colors.border },
   
   bubbleText: { color: theme.colors.textPrimary, fontSize: 15, lineHeight: 22 },
-  attachmentImage: { width: 200, height: 150, borderRadius: 12, marginBottom: 8 },
+  imageContainer: { position: 'relative', marginBottom: 6, borderRadius: 12, overflow: 'hidden' },
+  attachmentImage: { width: 210, height: 158, borderRadius: 12 },
+  imageLoadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(0,0,0,0.32)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  imageErrorBox: {
+    width: 210,
+    height: 112,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    marginBottom: 6,
+    gap: 6,
+  },
+  imageErrorText: { fontSize: 11, color: theme.colors.textSecondary, textAlign: 'center', fontWeight: '600' },
   msgTime: { color: theme.colors.textSecondary, fontSize: 10, marginTop: 6, alignSelf: 'flex-end' },
 
   // Options Menu Specific

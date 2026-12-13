@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +21,7 @@ export const IncomingCallScreen = () => {
   const bookingId = route.params?.bookingId;
   const conversationId = route.params?.conversationId;
   const handledRef = useRef(false);
+  const [isAccepting, setIsAccepting] = useState(false);
 
   // Pulse animation for the caller avatar
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -45,7 +46,9 @@ export const IncomingCallScreen = () => {
   }, [smartGoBack]);
 
   const handleAccept = async () => {
+    if (handledRef.current || isAccepting) return;
     handledRef.current = true;
+    setIsAccepting(true);
     await customerCallManager.acceptIncomingCall();
     navigation.replace('VoiceCallScreen', {
       companionName: callerName,

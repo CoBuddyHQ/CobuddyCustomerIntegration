@@ -10,6 +10,7 @@ import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { bookingApi, Booking as BookingApiType } from '../../services/api';
 import { formatBookingAmount, normalizePaymentState } from '../../utils/bookingPresentation';
+import { isFeatureEnabled } from '../../config/featureFlags';
 
 export const BookingDetailScreen = () => { 
   const { t } = useTranslation('bookings.detail');
@@ -204,6 +205,16 @@ export const BookingDetailScreen = () => {
     });
   };
 
+  const handleCall = () => {
+    if (!data) return;
+    const rootNav = (navigation.getParent() || navigation) as any;
+    rootNav.navigate('VoiceCallScreen', {
+      companionName: data.companionName,
+      companionId: data.companionId,
+      bookingId: data.id,
+    });
+  };
+
   const renderStepper = () => {
     if (!data) return null;
     if (isDeclined || data.status === 'Declined') {
@@ -285,9 +296,15 @@ export const BookingDetailScreen = () => {
               <Icon name="chat" size={18} color={theme.colors.primary} />
               <Text style={[styles.secondaryBtnText, { color: theme.colors.primary, marginLeft: 4 }]}>{t('message', 'Message')}</Text>
             </TouchableOpacity>
+            {isFeatureEnabled('ENABLE_VOICE_CALL') && (
+              <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: theme.colors.success }]} onPress={handleCall} accessibilityRole="button" accessibilityLabel={t('a11yCall', 'Voice Call')}>
+                <Icon name="phone" size={18} color={theme.colors.success} />
+                <Text style={[styles.secondaryBtnText, { color: theme.colors.success, marginLeft: 4 }]}>{t('call', 'Call')}</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity style={[styles.secondaryBtn, { flex: 1 }]} onPress={() => navigation.navigate('SafetySupportStack', { screen: 'SafetyHubScreen' })} accessibilityRole="button">
               <Icon name="shield-alert-outline" size={18} color={theme.colors.error} />
-              <Text style={[styles.secondaryBtnText, { color: theme.colors.error, marginLeft: 4 }]}>Emergency / SOS</Text>
+              <Text style={[styles.secondaryBtnText, { color: theme.colors.error, marginLeft: 4 }]}>SOS</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -336,6 +353,12 @@ export const BookingDetailScreen = () => {
               <Icon name="chat" size={18} color={theme.colors.primary} />
               <Text style={[styles.secondaryBtnText, { color: theme.colors.primary }]}>{t('message', 'Message')}</Text>
             </TouchableOpacity>
+            {isFeatureEnabled('ENABLE_VOICE_CALL') && (
+              <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, width: undefined, backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: theme.colors.success, flexDirection: 'row', gap: 6 }]} onPress={handleCall} accessibilityRole="button" accessibilityLabel={t('a11yCall', 'Voice Call')}>
+                <Icon name="phone" size={18} color={theme.colors.success} />
+                <Text style={[styles.secondaryBtnText, { color: theme.colors.success }]}>{t('call', 'Call')}</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, width: undefined }]} onPress={() => navigation.navigate('CancelBookingScreen', { bookingId: data.id })} accessibilityRole="button" accessibilityLabel={t('a11yCancel', 'Cancel')}>
               <Text style={[styles.secondaryBtnText, { color: theme.colors.error }]}>{t('cancel', 'Cancel')}</Text>
             </TouchableOpacity>
