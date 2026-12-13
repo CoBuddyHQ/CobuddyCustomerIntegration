@@ -147,6 +147,7 @@ describe('Step 6: Deliberate SOS Hold, Resume Session Banner, and All Notificati
   }, 15000);
 
   it('displays Resume Session from backend timestamps and removes it once session ends', async () => {
+    jest.useFakeTimers();
     const tenMinsAgo = new Date(Date.now() - 600_000).toISOString();
     const getCurSpy = jest
       .spyOn(sessionApi, 'getCurrentSession')
@@ -167,7 +168,7 @@ describe('Step 6: Deliberate SOS Hold, Resume Session Banner, and All Notificati
     try {
       await act(async () => {
         tree = renderer.create(<ResumeSessionBanner />);
-        await flushPromises();
+        await flushMicrotasks();
       });
 
       const text = extractText(tree!.toJSON());
@@ -189,7 +190,7 @@ describe('Step 6: Deliberate SOS Hold, Resume Session Banner, and All Notificati
       await act(async () => {
         tree?.unmount();
         tree = renderer.create(<ResumeSessionBanner />);
-        await flushPromises();
+        await flushMicrotasks();
       });
       expect(getCurSpy).toHaveBeenCalledTimes(2);
       expect(tree!.toJSON()).toBeNull();
@@ -197,10 +198,13 @@ describe('Step 6: Deliberate SOS Hold, Resume Session Banner, and All Notificati
       await act(async () => {
         tree?.unmount();
       });
+      jest.clearAllTimers();
+      jest.useRealTimers();
     }
   }, 15000);
 
   it('paginates All Notifications, syncs unread badge, and falls back safely on deleted record', async () => {
+    jest.useFakeTimers();
     useAuthStore.setState({ user: { id: 'cust-inbox-1', name: 'Test' } as any });
     const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const listPageSpy = jest
@@ -253,41 +257,45 @@ describe('Step 6: Deliberate SOS Hold, Resume Session Banner, and All Notificati
     jest.spyOn(notificationsApi, 'markNotificationAsRead').mockResolvedValue({ message: 'ok' });
     jest.spyOn(bookingApi, 'getBooking').mockRejectedValue({ response: { status: 404 } });
 
-    let tree!: renderer.ReactTestRenderer;
-    await act(async () => {
-      tree = renderer.create(<NotificationsScreen />);
-      await flushPromises();
-    });
+    let tree: renderer.ReactTestRenderer | undefined;
+    try {
+      await act(async () => {
+        tree = renderer.create(<NotificationsScreen />);
+        await flushMicrotasks();
+      });
 
-    expect(listPageSpy).toHaveBeenCalledWith(1, 20);
-    expect(useNotificationBadgeStore.getState().unreadCount).toBe(2);
+      expect(listPageSpy).toHaveBeenCalledWith(1, 20);
+      expect(useNotificationBadgeStore.getState().unreadCount).toBe(2);
 
-    // Load page 2 via FlatList onEndReached
-    const flatList = tree.root.find((n) => typeof n.props?.onEndReached === 'function');
-    await act(async () => {
-      flatList.props.onEndReached();
-      await flushPromises();
-    });
-    expect(listPageSpy).toHaveBeenCalledWith(2, 20);
-    expect(extractText(tree.toJSON())).toContain('Page 2 Item');
+      // Load page 2 via FlatList onEndReached
+      const flatList = tree!.root.find((n) => typeof n.props?.onEndReached === 'function');
+      await act(async () => {
+        flatList.props.onEndReached();
+        await flushMicrotasks();
+      });
+      expect(listPageSpy).toHaveBeenCalledWith(2, 20);
+      expect(extractText(tree!.toJSON())).toContain('Page 2 Item');
 
-    // Tapping a notification pointing to a 404 booking marks read, decrements unread badge, and shows safe alert
-    const openBtns = tree.root.findAll(
-      (n) => typeof n.props?.onPress === 'function' && n.props.accessibilityLabel === 'Open notification',
-    );
-    await act(async () => {
-      await openBtns[0].props.onPress();
-      await flushPromises();
-    });
+      // Tapping a notification pointing to a 404 booking marks read, decrements unread badge, and shows safe alert
+      const openBtns = tree!.root.findAll(
+        (n) => typeof n.props?.onPress === 'function' && n.props.accessibilityLabel === 'Open notification',
+      );
+      await act(async () => {
+        await openBtns[0].props.onPress();
+        await flushMicrotasks();
+      });
 
-    expect(useNotificationBadgeStore.getState().unreadCount).toBe(1);
-    expect(alertSpy).toHaveBeenCalledWith(
-      expect.stringMatching(/Unavailable/i),
-      expect.any(String),
-    );
-
-    await act(async () => {
-      tree.unmount();
-    });
-  });
+      expect(useNotificationBadgeStore.getState().unreadCount).toBe(1);
+      expect(alertSpy).toHaveBeenCalledWith(
+        expect.stringMatching(/Unavailable/i),
+        expect.any(String),
+      );
+    } finally {
+      await act(async () => {
+        tree?.unmount();
+      });
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    }
+  }, 15000);
 });

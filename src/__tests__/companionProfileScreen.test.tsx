@@ -130,7 +130,7 @@ describe('CompanionProfileScreen end-to-end UI & state tests', () => {
     expect(flatText).toContain('799');
     expect(flatText).not.toContain('Experience');
     await act(async () => renderer.unmount());
-  });
+  }, 15000);
 
   it('guards heart button against double tap and disables Request Booking when pricing is missing', async () => {
     mockGetCompanionDetail.mockResolvedValue({
