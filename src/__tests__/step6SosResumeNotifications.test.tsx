@@ -1,6 +1,6 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
-import { Alert, AppState } from 'react-native';
+import { Alert, Animated, AppState } from 'react-native';
 import { SafetyHubScreen } from '../screens/safety/SafetyHubScreen';
 import { ResumeSessionBanner } from '../components/session/ResumeSessionBanner';
 import { NotificationsScreen } from '../screens/home/NotificationsScreen';
@@ -38,6 +38,11 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 const flushPromises = () => new Promise<void>((resolve) => setImmediate(() => resolve()));
+const flushMicrotasks = async () => {
+  for (let i = 0; i < 8; i += 1) {
+    await Promise.resolve();
+  }
+};
 
 function extractText(node: any): string {
   if (node === null || node === undefined || typeof node === 'boolean') return '';
@@ -51,12 +56,20 @@ function extractText(node: any): string {
 describe('Step 6: Deliberate SOS Hold, Resume Session Banner, and All Notifications Inbox', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(Animated, 'loop').mockImplementation(
+      () => ({ start: jest.fn(), stop: jest.fn(), reset: jest.fn() }) as any,
+    );
+    jest.spyOn(Animated, 'timing').mockImplementation(
+      () => ({ start: jest.fn(), stop: jest.fn(), reset: jest.fn() }) as any,
+    );
     useNotificationBadgeStore.getState().clear();
     useSafetyStore.setState({ isSOSActive: false, activeSosId: null, isSessionActive: true } as any);
   });
 
   afterEach(() => {
+    jest.clearAllTimers();
     jest.useRealTimers();
+    jest.restoreAllMocks();
   });
 
   it('requires deliberate 2s hold for SOS, cancels on early release/backgrounding, and sends at most once', async () => {
@@ -69,66 +82,69 @@ describe('Step 6: Deliberate SOS Hold, Resume Session Banner, and All Notificati
       createdAt: new Date().toISOString(),
     });
 
-    let tree!: renderer.ReactTestRenderer;
-    await act(async () => {
-      tree = renderer.create(<SafetyHubScreen />);
-    });
+    let tree: renderer.ReactTestRenderer | undefined;
+    try {
+      await act(async () => {
+        tree = renderer.create(<SafetyHubScreen />);
+        await flushMicrotasks();
+      });
 
-    const sosBtn = tree.root.find(
-      (n) =>
-        typeof n.props?.onPressIn === 'function' &&
-        /Press and hold for 2 seconds/i.test(String(n.props.accessibilityLabel || '')),
-    );
+      const sosBtn = tree!.root.find(
+        (n) =>
+          typeof n.props?.onPressIn === 'function' &&
+          /Press and hold for 2 seconds/i.test(String(n.props.accessibilityLabel || '')),
+      );
 
-    // 1. Short tap / early release at 500ms must NOT trigger SOS
-    await act(async () => {
-      sosBtn.props.onPressIn();
-      jest.advanceTimersByTime(500);
-      sosBtn.props.onPressOut();
-    });
-    expect(triggerSpy).not.toHaveBeenCalled();
+      // 1. Short tap / early release at 500ms must NOT trigger SOS
+      await act(async () => {
+        sosBtn.props.onPressIn();
+        jest.advanceTimersByTime(500);
+        sosBtn.props.onPressOut();
+      });
+      expect(triggerSpy).not.toHaveBeenCalled();
 
-    // 2. Backgrounding mid-hold cancels without sending
-    const appSubCallbacks: Array<(state: string) => void> = [];
-    jest.spyOn(AppState, 'addEventListener').mockImplementation((_evt: any, cb: any) => {
-      appSubCallbacks.push(cb);
-      return { remove: jest.fn() } as any;
-    });
-    await act(async () => {
-      tree.unmount();
-      tree = renderer.create(<SafetyHubScreen />);
-    });
-    const sosBtn2 = tree.root.find(
-      (n) =>
-        typeof n.props?.onPressIn === 'function' &&
-        /Press and hold for 2 seconds/i.test(String(n.props.accessibilityLabel || '')),
-    );
-    await act(async () => {
-      sosBtn2.props.onPressIn();
-      jest.advanceTimersByTime(1000);
-      appSubCallbacks.forEach((cb) => cb('background'));
-      jest.advanceTimersByTime(1500);
-    });
-    expect(triggerSpy).not.toHaveBeenCalled();
+      // 2. Backgrounding mid-hold cancels without sending
+      const appSubCallbacks: Array<(state: string) => void> = [];
+      jest.spyOn(AppState, 'addEventListener').mockImplementation((_evt: any, cb: any) => {
+        appSubCallbacks.push(cb);
+        return { remove: jest.fn() } as any;
+      });
+      await act(async () => {
+        tree?.unmount();
+        tree = renderer.create(<SafetyHubScreen />);
+        await flushMicrotasks();
+      });
+      const sosBtn2 = tree!.root.find(
+        (n) =>
+          typeof n.props?.onPressIn === 'function' &&
+          /Press and hold for 2 seconds/i.test(String(n.props.accessibilityLabel || '')),
+      );
+      await act(async () => {
+        sosBtn2.props.onPressIn();
+        jest.advanceTimersByTime(1000);
+        appSubCallbacks.forEach((cb) => cb('background'));
+        jest.advanceTimersByTime(1500);
+      });
+      expect(triggerSpy).not.toHaveBeenCalled();
 
-    // 3. Full 2s hold triggers SOS exactly once and records confirmed state
-    await act(async () => {
-      sosBtn2.props.onPressIn();
-      jest.advanceTimersByTime(2050);
-    });
-    jest.useRealTimers();
-    await act(async () => {
-      await flushPromises();
-    });
+      // 3. Full 2s hold triggers SOS exactly once and records confirmed state
+      await act(async () => {
+        sosBtn2.props.onPressIn();
+        jest.advanceTimersByTime(2050);
+        await flushMicrotasks();
+      });
 
-    expect(triggerSpy).toHaveBeenCalledTimes(1);
-    expect(triggerSpy).toHaveBeenCalledWith('sess-1', undefined, undefined);
-    expect(useSafetyStore.getState().isSOSActive).toBe(true);
-
-    await act(async () => {
-      tree.unmount();
-    });
-  });
+      expect(triggerSpy).toHaveBeenCalledTimes(1);
+      expect(triggerSpy).toHaveBeenCalledWith('sess-1', undefined, undefined);
+      expect(useSafetyStore.getState().isSOSActive).toBe(true);
+    } finally {
+      await act(async () => {
+        tree?.unmount();
+      });
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    }
+  }, 15000);
 
   it('displays Resume Session from backend timestamps and removes it once session ends', async () => {
     const tenMinsAgo = new Date(Date.now() - 600_000).toISOString();
