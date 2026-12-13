@@ -17,25 +17,32 @@ import {
 import { checkForGithubUpdate, type ReleaseUpdate } from '../../services/releaseUpdates';
 
 const RECHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const RETRY_ON_ERROR_MS = 5 * 60 * 1000;
 
 export function GitHubUpdatePrompt() {
   const [update, setUpdate] = useState<ReleaseUpdate | null>(null);
   const lastChecked = useRef(0);
+  const inFlight = useRef(false);
   const dismissedTag = useRef<string | null>(null);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     let mounted = true;
     const check = async () => {
-      if (Date.now() - lastChecked.current < RECHECK_INTERVAL_MS) return;
-      lastChecked.current = Date.now();
+      const now = Date.now();
+      if (inFlight.current || now - lastChecked.current < RECHECK_INTERVAL_MS) return;
+      inFlight.current = true;
+      lastChecked.current = now;
       try {
         const found = await checkForGithubUpdate();
         if (mounted && found && found.tag !== dismissedTag.current) {
           setUpdate(found);
         }
       } catch {
-        // No update prompt on offline, timeout, or GitHub API errors.
+        // Retry sooner after transient offline or timeout failures instead of waiting 6 hours.
+        lastChecked.current = Date.now() - RECHECK_INTERVAL_MS + RETRY_ON_ERROR_MS;
+      } finally {
+        inFlight.current = false;
       }
     };
     void check();

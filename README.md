@@ -1,6 +1,6 @@
 # CoBuddy Customer Mobile Application — React Native & TypeScript
 
-[![React Native](https://img.shields.io/badge/React%20Native-0.76+-61DAFB?style=flat-square&logo=react)](https://reactnative.dev/)
+[![React Native](https://img.shields.io/badge/React%20Native-0.86.0-61DAFB?style=flat-square&logo=react)](https://reactnative.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-3178C6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 [![Redux Toolkit](https://img.shields.io/badge/Redux%20Toolkit-2.0+-764ABC?style=flat-square&logo=redux)](https://redux-toolkit.js.org/)
 [![React Navigation](https://img.shields.io/badge/React%20Navigation-6.x-6B52AE?style=flat-square)](https://reactnavigation.org/)
@@ -25,6 +25,7 @@ The **CoBuddy Customer Mobile App** is the flagship cross-platform mobile applic
 - [7. Internationalization (i18n)](#7-internationalization-i18n)
 - [8. Local Setup & Android / iOS Build Guide](#8-local-setup--android--ios-build-guide)
 - [9. Quality Assurance & Test Suites](#9-quality-assurance--test-suites)
+- [10. Android Beta Releases, CI/CD & Auto-Updates](#10-android-beta-releases-cicd--auto-updates)
 
 ---
 
@@ -299,4 +300,14 @@ npm test -- --watch
 # Run TypeScript type-checking
 npx tsc --noEmit
 ```
-* **Current Status**: **63 / 63 unit and contract tests passing (100%)**, **0 TypeScript errors**.
+* **Current Status**: **20 / 20 Jest suites (70 / 70 tests) passing**, **0 TypeScript errors**.
+
+---
+
+## 10. Android Beta Releases, CI/CD & Auto-Updates
+
+* **Download Customer Android Beta APKs**: [GitHub Releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) *(latest signed beta pre-releases & SHA-256 checksums)*
+* **Automated CI/CD Workflow**: [CoBuddy Customer Android Beta Release](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/actions/workflows/android-beta-release.yml) — runs TypeScript + Jest checks on `main`, signs the APK using the configured `COBUDDY_RELEASE_*` repository secrets, saves the signed APK as a workflow artifact, and publishes versioned pre-releases (`v1.0.<run_number>`).
+* **In-App Update Checker**: On Android startup/foreground, [`GitHubUpdatePrompt`](src/components/system/GitHubUpdatePrompt.tsx) queries GitHub Releases via [`releaseUpdates.ts`](src/services/releaseUpdates.ts) against [`CURRENT_RELEASE_VERSION`](src/config/releaseBuild.ts) and prompts testers to download newer signed APKs (Android confirms installation).
+* **Signing & Release Setup Guide**: See [docs/ANDROID_AUTO_UPDATE.md](docs/ANDROID_AUTO_UPDATE.md).
+* **Companion App & Organization**: [CoBuddy Companion Repository](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration) · [Companion Releases](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases) · [CoBuddyHQ Overview](https://github.com/CoBuddyHQ)

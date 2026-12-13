@@ -105,7 +105,10 @@ jobs:
           ORG_GRADLE_PROJECT_COBUDDY_RELEASE_KEY_PASSWORD: ${{ secrets.COBUDDY_RELEASE_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease --no-daemon
+          if ! ./gradlew :app:assembleRelease --no-daemon; then
+            rm -rf ~/.gradle/caches/modules-2/metadata-*
+            ./gradlew :app:assembleRelease --no-daemon --refresh-dependencies
+          fi
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:

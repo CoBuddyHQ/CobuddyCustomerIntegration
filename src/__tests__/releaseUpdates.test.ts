@@ -17,4 +17,46 @@ describe('GitHub release update checks', () => {
   test('does not suggest the currently installed version', () => {
     expect(findNewerRelease([{ tag_name: 'v1.0.0', assets: [] }], '1.0.0')).toBeNull();
   });
+
+  test('picks newest non-draft Customer APK pre-release and skips checksums/drafts', () => {
+    const result = findNewerRelease(
+      [
+        {
+          tag_name: 'v1.0.99',
+          draft: true,
+          assets: [
+            {
+              name: 'CoBuddy-Customer-v1.0.99.apk',
+              browser_download_url:
+                'https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.99/CoBuddy-Customer-v1.0.99.apk',
+            },
+          ],
+        },
+        {
+          tag_name: 'v1.0.12',
+          draft: false,
+          assets: [
+            {
+              name: 'CoBuddy-Customer-v1.0.12.apk.sha256',
+              browser_download_url:
+                'https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.12/CoBuddy-Customer-v1.0.12.apk.sha256',
+            },
+            {
+              name: 'CoBuddy-Customer-v1.0.12.apk',
+              browser_download_url:
+                'https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.12/CoBuddy-Customer-v1.0.12.apk',
+            },
+          ],
+        },
+      ],
+      '1.0.10',
+    );
+    expect(result).toEqual({
+      tag: 'v1.0.12',
+      version: '1.0.12',
+      downloadUrl:
+        'https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.12/CoBuddy-Customer-v1.0.12.apk',
+      notes: '',
+    });
+  });
 });
