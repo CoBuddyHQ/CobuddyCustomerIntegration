@@ -192,7 +192,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
           kycStatus: toKycStatus(payload.customer?.kycStatus),
         });
 
-        await syncRemoteConfigAndMasterData(true).catch(() => {});
+        void syncRemoteConfigAndMasterData(false).catch(() => {});
 
         return { isNewCustomer: payload.isNewCustomer };
       } catch (e: any) {
@@ -322,7 +322,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
           get().updateUser(mapCustomer(updated as any));
         }
         set({ isOnboardingComplete: true });
-        await syncRemoteConfigAndMasterData(true).catch(() => {});
+        void syncRemoteConfigAndMasterData(false).catch(() => {});
       } catch (e: any) {
         set({ error: e?.message || 'Failed to complete onboarding.' });
         throw e;

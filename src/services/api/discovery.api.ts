@@ -323,22 +323,65 @@ export const getMasterData = async (refresh = false): Promise<any> => {
   return null;
 };
 
-export const syncRemoteConfigAndMasterData = async (refresh = true): Promise<any> => {
-  const [masterRes, configRes] = await Promise.allSettled([
-    customerApiClient.get<any>(refresh ? '/discovery/master-data?refresh=1' : '/discovery/master-data'),
-    customerApiClient.get<any>('/system/config'),
-  ]);
-  const masterData =
-    masterRes.status === 'fulfilled'
-      ? (masterRes.value as any)?.data?.data || (masterRes.value as any)?.data
-      : null;
-  const sysConfig =
-    configRes.status === 'fulfilled' ? (configRes.value as any)?.data : null;
+let _remoteSyncInFlight: Promise<any> | null = null;
+let _lastRemoteSyncAt = 0;
+let _lastRemoteSyncPayload: any = null;
+let _lastRemoteFingerprint = '';
+const REMOTE_SYNC_TTL_MS = 5 * 60 * 1000;
+const REMOTE_SYNC_COOLDOWN_MS = 30 * 1000;
 
-  if (masterData && typeof masterData === 'object') {
-    updateAdminValues(sysConfig ? { ...masterData, ...sysConfig } : masterData);
-  } else if (sysConfig && typeof sysConfig === 'object') {
-    updateAdminValues(sysConfig);
+export const syncRemoteConfigAndMasterData = async (refresh = false): Promise<any> => {
+  const now = Date.now();
+  if (_lastRemoteSyncPayload) {
+    const age = now - _lastRemoteSyncAt;
+    if (!refresh && age < REMOTE_SYNC_TTL_MS) {
+      return _lastRemoteSyncPayload;
+    }
+    if (refresh && age < REMOTE_SYNC_COOLDOWN_MS) {
+      return _lastRemoteSyncPayload;
+    }
   }
-  return masterData || sysConfig;
+  if (_remoteSyncInFlight) {
+    return _remoteSyncInFlight;
+  }
+
+  _remoteSyncInFlight = (async () => {
+    try {
+      const [masterRes, configRes] = await Promise.allSettled([
+        customerApiClient.get<any>(refresh ? '/discovery/master-data?refresh=1' : '/discovery/master-data'),
+        customerApiClient.get<any>('/system/config'),
+      ]);
+      const masterData =
+        masterRes.status === 'fulfilled'
+          ? (masterRes.value as any)?.data?.data || (masterRes.value as any)?.data
+          : null;
+      const sysConfig =
+        configRes.status === 'fulfilled' ? (configRes.value as any)?.data : null;
+
+      const combined =
+        masterData && typeof masterData === 'object'
+          ? (sysConfig ? { ...masterData, ...sysConfig } : masterData)
+          : (sysConfig && typeof sysConfig === 'object' ? sysConfig : null);
+
+      if (combined) {
+        _lastRemoteSyncPayload = combined;
+        _lastRemoteSyncAt = Date.now();
+        let nextFingerprint = '';
+        try {
+          nextFingerprint = JSON.stringify(combined);
+        } catch {
+          nextFingerprint = String(Date.now());
+        }
+        if (nextFingerprint !== _lastRemoteFingerprint) {
+          _lastRemoteFingerprint = nextFingerprint;
+          updateAdminValues(combined);
+        }
+      }
+      return combined || _lastRemoteSyncPayload;
+    } finally {
+      _remoteSyncInFlight = null;
+    }
+  })();
+
+  return _remoteSyncInFlight;
 };
