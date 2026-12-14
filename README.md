@@ -311,3 +311,15 @@ npx tsc --noEmit
 * **In-App Update Checker**: On Android startup/foreground, [`GitHubUpdatePrompt`](src/components/system/GitHubUpdatePrompt.tsx) queries GitHub Releases via [`releaseUpdates.ts`](src/services/releaseUpdates.ts) against [`CURRENT_RELEASE_VERSION`](src/config/releaseBuild.ts) and prompts testers to download newer signed APKs (Android confirms installation).
 * **Signing & Release Setup Guide**: See [docs/ANDROID_AUTO_UPDATE.md](docs/ANDROID_AUTO_UPDATE.md).
 * **Companion App & Organization**: [CoBuddy Companion Repository](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration) · [Companion Releases](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases) · [CoBuddyHQ Overview](https://github.com/CoBuddyHQ)
+
+---
+
+## 11. Current Deployment & Integration Notes (December 2026)
+
+* **Azure Customer API**: `https://cobuddy-customer-api-avinash-gshhhhfbdrf2dab4.indiasouthcentral-01.azurewebsites.net/api/v1`
+* **Azure Companion API**: `https://cobuddy-companion-api-avinash-huhdawdkgjhedsgy.indiasouthcentral-01.azurewebsites.net/api/v1`
+* **Auth & Simulated Payment Notes**:
+  * **Customer Azure OTP**: QA bypass OTP is currently active on `cobuddy-customer-api-avinash` (`POST /api/v1/auth/send-otp` returned `200`, `otpChannel: "bypass"`).
+  * **Simulated Payments**: Direct payment bypass (`confirmBookingPayment` / `simulated_signature`) is enabled only when `NODE_ENV !== 'production'` and is rejected in production deployments.
+* **Latest Merged Changes (PR #9)**: MSG91 OTP widget integration with QA bypass, profile photo preview/URL normalization, live stale-session reconciliation, and backend S2S payment reconciliation support.
+* **Signed Android Beta Releases**: Triggered automatically on pushes to `main` via [android-beta-release.yml](.github/workflows/android-beta-release.yml) and published under [GitHub Releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases).
