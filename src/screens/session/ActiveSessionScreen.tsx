@@ -19,8 +19,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { useSessionPreview } from '../booking/testMode/previewSession';
 import { theme } from '../../theme';
-import { sessionApi } from '../../services/api';
+import { sessionApi as liveSessions } from '../../services/api';
 import { DeviceCoordinates, startDeviceLocationWatch } from '../../services/deviceLocation';
 import { isConfirmedTerminalSession } from '../../utils/sessionTerminalStatus';
 import { resolveSessionClock } from '../../utils/sessionClock';
@@ -29,6 +30,8 @@ import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 export const ActiveSessionScreen = () => { 
+  const preview = useSessionPreview();
+  const sessionApi = preview ? preview.sessionApi : liveSessions;
   const { t } = useTranslation('session.active');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<any>();
@@ -64,7 +67,7 @@ export const ActiveSessionScreen = () => {
   );
 
   useEffect(() => {
-    if (!liveLocationConsent || sessionLoadState !== 'ready' || !sessionData?.id) {
+    if (preview || !liveLocationConsent || sessionLoadState !== 'ready' || !sessionData?.id) {
       return;
     }
     let cancelled = false;
@@ -471,7 +474,7 @@ export const ActiveSessionScreen = () => {
       {/* Urgent Header */}
       <View style={styles.header}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <TouchableOpacity
+          {!preview && (<TouchableOpacity
             onPress={() => {
               if (navigation.canGoBack()) {
                 navigation.goBack();
@@ -485,15 +488,15 @@ export const ActiveSessionScreen = () => {
             style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center' }}
           >
             <Icon name="arrow-left" size={20} color={theme.colors.textPrimary} />
-          </TouchableOpacity>
+          </TouchableOpacity>)}
           <View style={isTimedOut ? styles.timeoutBadge : styles.liveBadge}>
             <Animated.View style={[isTimedOut ? styles.timeoutDot : styles.liveDot, { opacity: pulseAnim }]} />
             <Text style={isTimedOut ? styles.timeoutText : styles.liveText}>
-              {isTimedOut ? t('timeoutSession', 'MEETUP TIME COMPLETE') : t('liveSession', 'LIVE SESSION')}
+              {isTimedOut ? t('timeoutSession', 'MEETUP TIME COMPLETE') : preview ? 'TEST SESSION' : t('liveSession', 'LIVE SESSION')}
             </Text>
           </View>
         </View>
-        <TouchableOpacity 
+        {!preview && (<TouchableOpacity
           style={styles.sosBtn} 
           onPress={() => navigation.navigate('SafetySupportStack', { screen: 'SafetyHubScreen' })} 
           accessibilityRole="button" 
@@ -501,7 +504,7 @@ export const ActiveSessionScreen = () => {
         >
           <Icon name="shield-half-full" size={18} color={theme.colors.background} />
           <Text style={styles.sosBtnText}>{t('sosEmergency', 'SOS / EMERGENCY')}</Text>
-        </TouchableOpacity>
+        </TouchableOpacity>)}
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -566,7 +569,7 @@ export const ActiveSessionScreen = () => {
           </View>
           <View style={{ flex: 1, paddingLeft: 12 }}>
             <Text style={styles.companionName} numberOfLines={1}>{companionName}</Text>
-            <TouchableOpacity 
+            {!preview && (<TouchableOpacity
               style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }} 
               onPress={() => {
                 const cId = companionId || route.params?.companionId || sessionData?.companionId;
@@ -577,16 +580,16 @@ export const ActiveSessionScreen = () => {
             >
               <Text style={{ color: theme.colors.primary, fontSize: 13, fontWeight: 'bold' }}>{t('viewFullProfile', 'View Full Profile')}</Text>
               <Icon name="chevron-right" size={14} color={theme.colors.primary} />
-            </TouchableOpacity>
+            </TouchableOpacity>)}
           </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          {!preview && (<View style={{ flexDirection: 'row', gap: 8 }}>
             <TouchableOpacity style={styles.circleBtn} onPress={handleCall} accessibilityRole="button" accessibilityLabel={t('a11yCall', 'Call')}>
               <Icon name="phone" size={18} color={theme.colors.textPrimary} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.circleBtn} onPress={handleOpenChat} accessibilityRole="button" accessibilityLabel={t('a11yChat', 'Chat')}>
               <Icon name="chat" size={18} color={theme.colors.textPrimary} />
             </TouchableOpacity>
-          </View>
+          </View>)}
         </View>
 
         {/* View Details Link */}
@@ -597,7 +600,7 @@ export const ActiveSessionScreen = () => {
         </TouchableOpacity>
 
         {/* Live Safety GPS Opt-In */}
-        <View style={styles.companionCard}>
+        {!preview && (<View style={styles.companionCard}>
           <View style={{ flex: 1, paddingRight: 12 }}>
             <Text style={styles.companionName}>Live Safety GPS</Text>
             <Text style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: 2 }}>
@@ -618,7 +621,7 @@ export const ActiveSessionScreen = () => {
               }
             }}
           />
-        </View>
+        </View>)}
 
         {/* Action Controls */}
         <View style={styles.actionGrid}>

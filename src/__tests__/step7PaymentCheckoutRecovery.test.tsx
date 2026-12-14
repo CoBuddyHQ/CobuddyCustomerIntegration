@@ -10,7 +10,9 @@ import { useAuthStore } from '../store/slices/authStore';
 const mockGoBack = jest.fn();
 const mockAppStateCallbacks: Array<(state: string) => void> = [];
 
+jest.mock('../config/releaseBuild', () => ({ PAYMENT_TEST_MODE: false }));
 jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
   useFocusEffect: (cb: () => void | (() => void)) => {
     const ReactLib = require('react');
     ReactLib.useEffect(() => cb(), [cb]);

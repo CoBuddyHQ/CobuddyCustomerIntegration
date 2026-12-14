@@ -1,17 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StatusBar, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, StatusBar, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { useSessionPreview } from '../booking/testMode/previewSession';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
-import { sessionApi, bookingApi } from '../../services/api';
+import { sessionApi as liveSessions, bookingApi as liveBookings } from '../../services/api';
 import { isSessionForBooking } from '../../utils/sessionTerminalStatus';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 export const ArrivalCheckInScreen = () => { 
+  const preview = useSessionPreview();
+  const sessionApi = preview ? preview.sessionApi : liveSessions;
+  const bookingApi = preview ? preview.bookingApi : liveBookings;
+  const [testCode, setTestCode] = useState('');
+  const [invalidCode, setInvalidCode] = useState(false);
   const { t } = useTranslation('session.arrival');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -177,14 +183,14 @@ export const ArrivalCheckInScreen = () => {
       
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => smartGoBack()} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
+        {preview ? <View style={{ width: 40 }} /> : <TouchableOpacity onPress={() => smartGoBack()} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
           <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
-        </TouchableOpacity>
+        </TouchableOpacity>}
         <Text style={styles.headerTitle}>{t('headerTitle', 'Meetup Day')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         
         <View style={styles.venueInfo}>
           <Icon name="map-marker" size={16} color={theme.colors.textSecondary} />
@@ -199,7 +205,7 @@ export const ArrivalCheckInScreen = () => {
               <Text style={{color: theme.colors.textSecondary, marginTop: 12}}>{t('gpsUnavailable', 'Live location is not shared by this build')}</Text>
             </View>
             <Text style={styles.otpTitle}>{t('otpTitle1', 'Are you at the venue?')}</Text>
-            <Text style={styles.otpDesc}>{t('otpDesc1', 'Confirm your arrival to record check-in and display the session pass code. This app build does not share your live location.')}</Text>
+            <Text style={styles.otpDesc}>{preview ? 'Try arrival and pass verification on this phone. No real check-in will be sent.' : t('otpDesc1', 'Confirm your arrival to record check-in and display the session pass code. This app build does not share your live location.')}</Text>
             
             <TouchableOpacity 
               style={[styles.primaryBtn, { width: '100%' }, isLocating && { opacity: 0.7 }]} 
@@ -220,7 +226,7 @@ export const ArrivalCheckInScreen = () => {
               <Icon name="shield-check" size={32} color={theme.colors.primary} />
             </View>
             <Text style={styles.otpTitle}>{t('otpTitle2', 'Session pass code')}</Text>
-            <Text style={styles.otpDesc}>{t('otpSharePrefix', 'Share this server-issued code in person with ')}<Text style={{ color: theme.colors.textPrimary, fontWeight: 'bold' }}>{companionName || 'your companion'}</Text>{t('otpShareSuffix', ' to verify the session start in the Companion app.')}</Text>
+            <Text style={styles.otpDesc}>{preview ? 'Enter this test code below to simulate companion verification.' : <>{t('otpSharePrefix', 'Share this server-issued code in person with ')}<Text style={{ color: theme.colors.textPrimary, fontWeight: 'bold' }}>{companionName || 'your companion'}</Text>{t('otpShareSuffix', ' to verify the session start in the Companion app.')}</>}</Text>
             
             <View style={styles.codeBox}>
               {passCode.split('').map((digit, index) => (
@@ -230,6 +236,32 @@ export const ArrivalCheckInScreen = () => {
               ))}
             </View>
 
+            {preview ? (
+              <View style={{ width: '100%', gap: 12 }}>
+                <TextInput
+                  accessibilityLabel="Test pass code"
+                  placeholder="4-digit test code"
+                  placeholderTextColor={theme.colors.textSecondary}
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  value={testCode}
+                  onChangeText={value => { setTestCode(value); setInvalidCode(false); }}
+                  style={{ textAlign: 'center', color: theme.colors.textPrimary, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border }}
+                />
+                {invalidCode && <Text accessibilityRole="alert" style={styles.warningText}>Check the four digits above.</Text>}
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={styles.primaryBtn}
+                  accessibilityLabel="Start test session"
+                  onPress={() => {
+                    if (preview.verify(testCode)) setSessionStatus('active');
+                    else setInvalidCode(true);
+                  }}
+                >
+                  <Text style={styles.primaryBtnText}>Start test session</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (<>
             <Text style={styles.warningText}>
               {t('arrival.neverShareOtp', 'Never share this OTP over phone or chat. Only share it in person when you meet.')} 
               {"\n\n"}{t('arrival.shareCodeWarning', 'This code verifies the session start. It does not initiate or release a payment.')}
@@ -242,11 +274,12 @@ export const ArrivalCheckInScreen = () => {
                 </TouchableOpacity>
               </View>
             ) : null}
+            </>)}
           </View>
         )}
 
         {/* Quick Communication */}
-        <View style={styles.commCard}>
+        {!preview && (<><View style={styles.commCard}>
           <Text style={styles.commTitle}>{t('commTitle', 'Can\'t find your companion?')}</Text>
           <View style={styles.commRow}>
             <TouchableOpacity style={styles.commBtn} onPress={() => {
@@ -275,7 +308,7 @@ export const ArrivalCheckInScreen = () => {
         >
           <Icon name="alert-circle-outline" size={16} color={theme.colors.error} />
           <Text style={styles.reportText}>{t('reportText', "Companion didn't show up or looks different? Report Issue")}</Text>
-        </TouchableOpacity>
+        </TouchableOpacity></>)}
 
       </ScrollView>
 

@@ -4,11 +4,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { useSessionPreview } from '../booking/testMode/previewSession';
 import { theme } from '../../theme';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 export const SessionCompleteScreen = () => { 
+  const preview = useSessionPreview();
   const { t } = useTranslation('session.complete');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<any>();
@@ -78,14 +80,14 @@ export const SessionCompleteScreen = () => {
 
             <View style={styles.row}>
               <Text style={styles.label}>Safety & Verification</Text>
-              <Text style={[styles.value, { color: theme.colors.primary }]}>Verified Meetup ✓</Text>
+              <Text style={[styles.value, { color: theme.colors.primary }]}>{preview ? 'Test meetup' : 'Verified Meetup ✓'}</Text>
             </View>
           </View>
 
           <View style={styles.ratingPrompt}>
             <Icon name="star-outline" size={22} color={theme.colors.primary} />
             <Text style={styles.ratingPromptText}>
-              Share your feedback to help the community and recognize your companion!
+              {preview ? 'Try the review form. No review will be published.' : 'Share your feedback to help the community and recognize your companion!'}
             </Text>
           </View>
         </View>
@@ -101,22 +103,22 @@ export const SessionCompleteScreen = () => {
             <Text style={styles.primaryBtnText}>Rate & Review Companion</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity 
+          {!preview && (<TouchableOpacity
             style={[styles.secondaryBtn, { borderColor: theme.colors.primary }]} 
             onPress={() => navigation.navigate('TipGratuityScreen', { bookingId, companionId, companionName, sessionId })}
             accessibilityRole="button"
             accessibilityLabel="Add Appreciation Tip"
           >
             <Text style={[styles.secondaryBtnText, { color: theme.colors.primary }]}>Add Appreciation Tip (Optional)</Text>
-          </TouchableOpacity>
+          </TouchableOpacity>)}
 
           <TouchableOpacity 
             style={styles.secondaryBtn} 
             onPress={handleBackToDashboard}
             accessibilityRole="button"
-            accessibilityLabel="Back to Home"
+            accessibilityLabel={preview ? "Finish test" : "Back to Home"}
           >
-            <Text style={styles.secondaryBtnText}>Back to Home</Text>
+            <Text style={styles.secondaryBtnText}>{preview ? 'Finish test' : 'Back to Home'}</Text>
           </TouchableOpacity>
         </View>
 
