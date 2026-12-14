@@ -146,6 +146,29 @@ describe('Step 6: Deliberate SOS Hold, Resume Session Banner, and All Notificati
     }
   }, 15000);
 
+  it('returns checked-in customers to their pass without starting the timer', async () => {
+    jest.spyOn(sessionApi, 'getCurrentSession').mockResolvedValue({
+      id: 'session1', bookingId: 'booking1', companionId: 'companion1',
+      status: 'checked_in', durationMinutes: 60, startedAt: new Date().toISOString(),
+    } as any);
+    let tree!: renderer.ReactTestRenderer;
+    try {
+      await act(async () => {
+        tree = renderer.create(<ResumeSessionBanner />);
+        await flushMicrotasks();
+      });
+      expect(extractText(tree.toJSON())).not.toMatch(/elapsed|remaining|Resume Session/);
+      const button = tree.root.findAllByProps({ accessibilityLabel: 'Show session code' })[0];
+      await act(async () => { button.props.onPress(); });
+      expect(mockRootNavigate).toHaveBeenCalledWith('LiveSessionStack', {
+        screen: 'ArrivalCheckInScreen',
+        params: expect.objectContaining({ bookingId: 'booking1', sessionId: 'session1' }),
+      });
+    } finally {
+      await act(async () => { tree?.unmount(); });
+    }
+  });
+
   it('displays Resume Session from backend timestamps and removes it once session ends', async () => {
     jest.useFakeTimers();
     const tenMinsAgo = new Date(Date.now() - 600_000).toISOString();

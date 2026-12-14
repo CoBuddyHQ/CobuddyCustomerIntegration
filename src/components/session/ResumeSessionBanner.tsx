@@ -70,14 +70,15 @@ export const ResumeSessionBanner: React.FC = () => {
   }, [refreshActiveSession]);
 
   useEffect(() => {
-    if (!liveSession) return;
+    if (!liveSession || liveSession.status === 'checked_in') return;
     const timer = setInterval(() => setTickNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [liveSession]);
 
   if (!liveSession) return null;
 
-  const clock = resolveSessionClock(liveSession);
+  const awaitingCode = liveSession.status === 'checked_in';
+  const clock = awaitingCode ? null : resolveSessionClock(liveSession);
   const elapsedSec = clock ? Math.max(0, Math.floor((tickNow - clock.startedAtMs) / 1000)) : null;
   const remainingSec = clock && elapsedSec !== null ? Math.max(0, clock.durationSeconds - elapsedSec) : null;
   const publicRef = formatPublicBookingId((liveSession as any).bookingRef ?? liveSession.booking?.bookingRef);
@@ -87,11 +88,11 @@ export const ResumeSessionBanner: React.FC = () => {
       style={styles.banner}
       activeOpacity={0.9}
       accessibilityRole="button"
-      accessibilityLabel="Resume active session"
+      accessibilityLabel={awaitingCode ? 'Show session code' : 'Resume active session'}
       onPress={() => {
         const rootNav = (navigation.getParent?.() || navigation) as any;
         rootNav.navigate('LiveSessionStack', {
-          screen: 'ActiveSessionScreen',
+          screen: awaitingCode ? 'ArrivalCheckInScreen' : 'ActiveSessionScreen',
           params: {
             sessionId: liveSession.id,
             bookingId: liveSession.bookingId,
@@ -107,10 +108,10 @@ export const ResumeSessionBanner: React.FC = () => {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>
-            Resume Session · {liveSession.companionName || 'Live Meetup'}
+            {awaitingCode ? 'Awaiting verification' : 'Resume Session'} · {liveSession.companionName || 'Live Meetup'}
           </Text>
           <Text style={styles.sub}>
-            {remainingSec !== null
+            {awaitingCode ? 'Show your code to your companion to start' : remainingSec !== null
               ? `${remainingSec > 0 ? `${formatClockLabel(remainingSec)} remaining` : 'Meetup duration reached'} · ${formatClockLabel(elapsedSec ?? 0)} elapsed`
               : 'Tap to return to your active meetup timer'}
             {publicRef ? ` · ${publicRef}` : ''}
@@ -118,7 +119,7 @@ export const ResumeSessionBanner: React.FC = () => {
         </View>
       </View>
       <View style={styles.ctaPill}>
-        <Text style={styles.ctaText}>Resume Session</Text>
+        <Text style={styles.ctaText}>{awaitingCode ? 'Show code' : 'Resume Session'}</Text>
         <Icon name="arrow-right" size={14} color={theme.colors.background} />
       </View>
     </TouchableOpacity>
