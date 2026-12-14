@@ -13,7 +13,20 @@
  *  PATCH  /profile/interests
  */
 
-import apiClient from './apiClient';
+import apiClient, { CUSTOMER_BASE_URL } from './apiClient';
+import { resolveMediaUrl } from '../../utils/chatMedia';
+
+function normalizeCustomerProfile(raw: CustomerProfile): CustomerProfile {
+  if (!raw || typeof raw !== 'object') return raw;
+  const resolved = resolveMediaUrl(
+    raw.avatar || (raw as any).photoUrl || (raw as any).avatarUrl,
+    CUSTOMER_BASE_URL,
+  );
+  return {
+    ...raw,
+    ...(resolved ? { avatar: resolved, photoUrl: resolved } : {}),
+  };
+}
 
 export interface CustomerProfile {
   id: string;
@@ -142,13 +155,13 @@ export const getOnboardingProgress = async (): Promise<OnboardingProgressRespons
 // ─── Get profile ──────────────────────────────────────────────────────────────
 export const getProfile = async (): Promise<CustomerProfile> => {
   const res = await apiClient.get<CustomerProfile>('/profile');
-  return res.data;
+  return normalizeCustomerProfile(res.data);
 };
 
 // ─── Update profile ───────────────────────────────────────────────────────────
 export const updateProfile = async (data: UpdateProfileRequest): Promise<CustomerProfile> => {
   const res = await apiClient.patch<CustomerProfile>('/profile', data);
-  return res.data;
+  return normalizeCustomerProfile(res.data);
 };
 
 // ─── Complete onboarding ──────────────────────────────────────────────────────
@@ -185,7 +198,8 @@ export const uploadProfilePhoto = async (
     },
   });
   if (onProgress) onProgress(100);
-  return res.data;
+  const resolvedUrl = resolveMediaUrl(res.data?.photoUrl, CUSTOMER_BASE_URL) || res.data?.photoUrl;
+  return { ...res.data, photoUrl: resolvedUrl };
 };
 
 // ─── Delete profile photo ─────────────────────────────────────────────────────

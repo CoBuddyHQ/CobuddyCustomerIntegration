@@ -14,6 +14,7 @@ import {
   Platform,
   PermissionsAndroid,
   Linking,
+  DeviceEventEmitter,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -268,17 +269,22 @@ export const ActiveSessionScreen = () => {
           return;
         }
 
-        const session = (specific && ['active', 'extending'].includes(specific.status))
+        const LIVE_ACTIVE_STATUSES = ['active', 'extending', 'in_progress', 'started'];
+        const specificStatus = String(specific?.status || '').toLowerCase();
+        const session = (specific && LIVE_ACTIVE_STATUSES.includes(specificStatus))
           ? specific
           : await sessionApi.getCurrentSession();
         if (!isMounted) return;
-        if (requestedSessionId && session?.id !== requestedSessionId) {
+        const resolvedStatus = String(session?.status || '').toLowerCase();
+        if (requestedSessionId && session?.id !== requestedSessionId && session?.bookingId !== requestedSessionId) {
+          DeviceEventEmitter?.emit?.('cobuddy:session-cleared');
           setSessionLoadState('unavailable');
           return;
         }
-        const isActive = session && ['active', 'extending'].includes(session.status);
+        const isActive = Boolean(session && LIVE_ACTIVE_STATUSES.includes(resolvedStatus));
         const clock = resolveSessionClock(session);
         if (!session || !isActive || !clock) {
+          DeviceEventEmitter?.emit?.('cobuddy:session-cleared');
           setSessionLoadState('unavailable');
           return;
         }
@@ -348,6 +354,7 @@ export const ActiveSessionScreen = () => {
       gpsWatchCleanupRef.current?.();
       gpsWatchCleanupRef.current = null;
       setLiveLocationConsent(false);
+      DeviceEventEmitter?.emit?.('cobuddy:session-cleared');
       setSessionLoadState('unavailable');
       setTimeLeft(0);
       navigation.replace('SessionCompleteScreen', {

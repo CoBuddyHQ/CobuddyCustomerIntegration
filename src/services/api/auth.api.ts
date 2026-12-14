@@ -21,12 +21,14 @@ export interface SendOtpRequest {
 
 export interface SendOtpResponse {
   message: string;
+  otpChannel?: 'bypass' | 'msg91_widget';
   devOtp?: string; // only in development mode
 }
 
 export interface VerifyOtpRequest {
   phone: string;
-  otp: string;
+  otp?: string;
+  msg91AccessToken?: string;
 }
 
 export interface CustomerFromAuth {

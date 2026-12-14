@@ -8,7 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
-import { profileApi, CustomerProfile, walletApi } from '../../services/api';
+import { profileApi, CustomerProfile, walletApi, CUSTOMER_BASE_URL } from '../../services/api';
+import { resolveMediaUrl } from '../../utils/chatMedia';
 import { useAuthStore } from '../../store/slices/authStore';
 import { ResumeSessionBanner } from '../../components/session/ResumeSessionBanner';
 import { RootStackParamList } from '../../types/navigation';
@@ -27,6 +28,7 @@ export const ProfileScreen = () => {
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [completionPercentage, setCompletionPercentage] = useState<number | null>(null);
   const [walletBal, setWalletBal] = useState<string | null>(null);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -34,7 +36,10 @@ export const ProfileScreen = () => {
       profileApi.getProfile().then(p => {
         if (isMounted && p) {
           setProfile(p);
-          const nextAvatar = p.avatar || (p as any).photoUrl || null;
+          const nextAvatar = resolveMediaUrl(
+            p.avatar || (p as any).photoUrl || (p as any).avatarUrl,
+            CUSTOMER_BASE_URL,
+          );
           useAuthStore.getState().updateUser({
             ...(p.name ? { name: p.name } : {}),
             ...(p.bio !== undefined ? { bio: p.bio } : {}),
@@ -75,6 +80,13 @@ export const ProfileScreen = () => {
   };
 
   const [isBioExpanded, setIsBioExpanded] = useState(false);
+  const resolvedAvatarUri = resolveMediaUrl(
+    profile?.avatar || (profile as any)?.photoUrl || (profile as any)?.avatarUrl || authUser?.avatar,
+    CUSTOMER_BASE_URL,
+  );
+  React.useEffect(() => {
+    setAvatarFailed(false);
+  }, [resolvedAvatarUri]);
 
   const handleShareProfile = async () => {
     try {
@@ -128,9 +140,10 @@ export const ProfileScreen = () => {
             
             {/* Portrait Background */}
             <View style={styles.heroImgBg}>
-              {(profile?.avatar || (profile as any)?.photoUrl) ? (
+              {resolvedAvatarUri && !avatarFailed ? (
                 <Image
-                  source={{ uri: profile?.avatar || (profile as any)?.photoUrl }}
+                  source={{ uri: resolvedAvatarUri }}
+                  onError={() => setAvatarFailed(true)}
                   style={{ width: '100%', height: '100%' }}
                   resizeMode="cover"
                 />

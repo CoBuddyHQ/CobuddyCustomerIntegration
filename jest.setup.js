@@ -51,4 +51,13 @@ jest.mock('react-native-vector-icons/MaterialCommunityIcons', () => 'Icon');
 jest.mock('react-native-vector-icons/MaterialIcons', () => 'Icon');
 jest.mock('react-native-vector-icons/Feather', () => 'Icon');
 
+jest.mock('@msg91comm/sendotp-react-native', () => ({
+  OTPWidget: {
+    initializeWidget: jest.fn(),
+    sendOTP: jest.fn(),
+    verifyOTP: jest.fn(),
+    retryOTP: jest.fn(),
+  },
+}));
+
 

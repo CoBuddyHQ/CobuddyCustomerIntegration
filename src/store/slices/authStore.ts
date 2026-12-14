@@ -12,6 +12,8 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authApi, profileApi, TokenStorage, setLogoutListener } from '../../services/api';
+import type { VerifyOtpResponse } from '../../services/api/auth.api';
+import { retryMsg91Otp, sendMsg91Otp, verifyMsg91Otp } from '../../services/auth/msg91Widget';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import type { CustomerFromAuth } from '../../services/api';
 import { extractErrorMessage } from '../../utils/errorHandler';
@@ -54,6 +56,8 @@ export interface AuthState {
   isLoading: boolean;
   error: string | null;
   isHydrated: boolean;
+  otpChannel: 'bypass' | 'msg91_widget' | null;
+  msg91ReqId: string | null;
 
   // ─── Sync actions (used internally & by apiClient logout listener) ─────────
   _setAuth: (token: string, user: AuthUser) => void;
@@ -62,10 +66,10 @@ export interface AuthState {
   // ─── Async API actions ─────────────────────────────────────────────────────
 
   /**
-   * Send OTP to phone number via backend.
-   * Returns devOtp in development mode.
+   * Send OTP to phone number via backend (QA bypass or MSG91 widget).
+   * Returns devOtp or { autoVerified: true } on invisible verification.
    */
-  sendOtp: (phone: string) => Promise<{ devOtp?: string }>;
+  sendOtp: (phone: string) => Promise<{ devOtp?: string; otpChannel?: 'bypass' | 'msg91_widget'; autoVerified?: boolean }>;
 
   /**
    * Verify OTP. On success: stores tokens in AsyncStorage, updates store state.
@@ -74,7 +78,7 @@ export interface AuthState {
   verifyOtp: (phone: string, otp: string) => Promise<{ isNewCustomer: boolean }>;
 
   /**
-   * Resend OTP — proxy to backend resend endpoint.
+   * Resend OTP — proxy to backend / MSG91 retry endpoint.
    */
   resendOtp: (phone: string) => Promise<void>;
 
@@ -148,6 +152,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
     isLoading: false,
     error: null,
     isHydrated: false,
+    otpChannel: null,
+    msg91ReqId: null,
 
     // ─── Sync setters ────────────────────────────────────────────────────────
     _setAuth: (token, user) => set({
@@ -165,17 +171,59 @@ export const useAuthStore = create<AuthState>((set, get) => {
         isOnboardingComplete: false,
         kycStatus: 'unverified',
         error: null,
+        otpChannel: null,
+        msg91ReqId: null,
       });
     },
 
     // ─── sendOtp ─────────────────────────────────────────────────────────────
     sendOtp: async (phone) => {
+      const completeVerifyResponse = async (res: VerifyOtpResponse) => {
+        const payload = (res && typeof res === 'object' && 'data' in res && (res as any).data?.accessToken) ? (res as any).data : res;
+        const user = mapCustomer(payload.customer || {});
+        const prevUserId = get().user?.id;
+        if (prevUserId && prevUserId !== user.id) {
+          resetCustomerSessionStores();
+        }
+        await TokenStorage.setTokens(payload.accessToken, payload.refreshToken);
+        await TokenStorage.setUser(user);
+        const isOnboardingComplete = Boolean(
+          payload.customer?.isOnboardingComplete ?? payload.customer?.onboardingComplete ?? false,
+        );
+        set({
+          token: payload.accessToken,
+          user,
+          isAuthenticated: true,
+          isOnboardingComplete,
+          kycStatus: toKycStatus(payload.customer?.kycStatus),
+          otpChannel: null,
+          msg91ReqId: null,
+        });
+        void syncRemoteConfigAndMasterData(false).catch(() => {});
+        return { isNewCustomer: payload.isNewCustomer };
+      };
+
       set({ isLoading: true, error: null });
       try {
         const res = await authApi.sendOtp({ phone });
-        return { devOtp: res.devOtp };
+        if (res?.otpChannel === 'msg91_widget') {
+          const outcome = await sendMsg91Otp(phone);
+          if (outcome.status === 'verified') {
+            const verifyRes = await authApi.verifyOtp({
+              phone,
+              msg91AccessToken: outcome.accessToken,
+            });
+            await completeVerifyResponse(verifyRes);
+            return { otpChannel: 'msg91_widget', autoVerified: true };
+          }
+          set({ otpChannel: 'msg91_widget', msg91ReqId: outcome.reqId });
+          return { otpChannel: 'msg91_widget' };
+        }
+        set({ otpChannel: res?.otpChannel === 'bypass' ? 'bypass' : null, msg91ReqId: null });
+        return { devOtp: res.devOtp, otpChannel: res?.otpChannel };
       } catch (e: any) {
-        set({ error: extractErrorMessage(e) });
+        const msg = extractErrorMessage(e);
+        set({ error: msg });
         throw e;
       } finally {
         set({ isLoading: false });
@@ -186,7 +234,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
     verifyOtp: async (phone, otp) => {
       set({ isLoading: true, error: null });
       try {
-        const res = await authApi.verifyOtp({ phone, otp });
+        const { otpChannel, msg91ReqId } = get();
+        const res = otpChannel === 'msg91_widget'
+          ? await authApi.verifyOtp({
+              phone,
+              msg91AccessToken: await verifyMsg91Otp(msg91ReqId, otp),
+            })
+          : await authApi.verifyOtp({ phone, otp });
         const payload = (res && typeof res === 'object' && 'data' in res && (res as any).data?.accessToken) ? (res as any).data : res;
         const user = mapCustomer(payload.customer || {});
         const prevUserId = get().user?.id;
@@ -208,6 +262,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
           isAuthenticated: true,
           isOnboardingComplete,
           kycStatus: toKycStatus(payload.customer?.kycStatus),
+          otpChannel: null,
+          msg91ReqId: null,
         });
 
         void syncRemoteConfigAndMasterData(false).catch(() => {});
@@ -235,7 +291,38 @@ export const useAuthStore = create<AuthState>((set, get) => {
     resendOtp: async (phone) => {
       set({ isLoading: true, error: null });
       try {
-        await authApi.resendOtp(phone);
+        const currentChannel = get().otpChannel;
+        const res = await authApi.resendOtp(phone);
+        if (res?.otpChannel === 'msg91_widget' || (!res?.otpChannel && currentChannel === 'msg91_widget')) {
+          const outcome = await retryMsg91Otp(get().msg91ReqId, phone);
+          if (outcome.status === 'verified') {
+            const verifyRes = await authApi.verifyOtp({
+              phone,
+              msg91AccessToken: outcome.accessToken,
+            });
+            const payload = (verifyRes && typeof verifyRes === 'object' && 'data' in verifyRes && (verifyRes as any).data?.accessToken)
+              ? (verifyRes as any).data
+              : verifyRes;
+            const user = mapCustomer(payload.customer || {});
+            await TokenStorage.setTokens(payload.accessToken, payload.refreshToken);
+            await TokenStorage.setUser(user);
+            set({
+              token: payload.accessToken,
+              user,
+              isAuthenticated: true,
+              isOnboardingComplete: Boolean(
+                payload.customer?.isOnboardingComplete ?? payload.customer?.onboardingComplete ?? false,
+              ),
+              kycStatus: toKycStatus(payload.customer?.kycStatus),
+              otpChannel: null,
+              msg91ReqId: null,
+            });
+            return;
+          }
+          set({ otpChannel: 'msg91_widget', msg91ReqId: outcome.reqId });
+        } else {
+          set({ otpChannel: res?.otpChannel === 'bypass' ? 'bypass' : currentChannel, msg91ReqId: null });
+        }
       } catch (e: any) {
         set({ error: extractErrorMessage(e) });
         throw e;
