@@ -15,12 +15,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRoute, RouteProp } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { PAYMENT_TEST_MODE } from '../../config/releaseBuild';
+import { useAdminValues } from '../../config/adminValues';
 import { SessionPreviewModal } from './testMode/SessionPreviewModal';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
 import { bookingApi, Booking as BookingApiType } from '../../services/api';
 import {
+  confirmBookingPayment,
   createBookingOrder,
   getLatestBookingOrder,
   getOrderStatus,
@@ -39,6 +41,10 @@ export const PaymentScreen: React.FC = () => {
 
   const bookingId = route.params?.bookingId;
   const userId = useAuthStore((s) => s.user?.id);
+  const adminValues = useAdminValues();
+  const simulatedPaymentsEnabled = Boolean(
+    adminValues?.configLoaded && adminValues?.features?.simulatedPayments,
+  );
   const pendingKey = userId && bookingId ? `payment_pending_${userId}_${bookingId}` : null;
 
   const [booking, setBooking] = useState<BookingApiType | null>(null);
@@ -202,7 +208,10 @@ export const PaymentScreen: React.FC = () => {
         ).catch(() => {});
       }
 
-      if (typeof __DEV__ !== 'undefined' && __DEV__ && order.orderId.startsWith('order_sim_')) {
+      if (
+        ((typeof __DEV__ !== 'undefined' && __DEV__) || simulatedPaymentsEnabled) &&
+        order.orderId.startsWith('order_sim_')
+      ) {
         const res = await verifyBookingPayment({
           razorpay_order_id: order.orderId,
           razorpay_payment_id: `pay_sim_${Date.now()}`,
@@ -227,6 +236,60 @@ export const PaymentScreen: React.FC = () => {
     } catch (err: any) {
       if (isMountedRef.current) {
         setPaymentError(err?.response?.data?.message || err?.message || 'Payment could not be completed. Please retry.');
+      }
+    } finally {
+      payLockRef.current = false;
+      if (isMountedRef.current) {
+        setIsProcessing(false);
+      }
+    }
+  };
+
+  const handleDemoPay = async () => {
+    if (PAYMENT_TEST_MODE || !simulatedPaymentsEnabled || !bookingId || isProcessing || payLockRef.current || paymentSuccess || reconciliationPending) return;
+    payLockRef.current = true;
+    setIsProcessing(true);
+    setPaymentError(null);
+    try {
+      const latestBooking = await bookingApi.getBooking(bookingId);
+      if (!isMountedRef.current) return;
+      setBooking(latestBooking);
+
+      const latestPayState = normalizePaymentState(latestBooking.paymentStatus);
+      const latestStatus = String(latestBooking.status || '').toLowerCase();
+      if (latestPayState === 'completed' && latestStatus === 'confirmed') {
+        setPaymentSuccess(true);
+        if (pendingKey) await AsyncStorage.removeItem(pendingKey).catch(() => {});
+        return;
+      }
+      if (latestStatus !== 'accepted') {
+        throw new Error(`This booking cannot be paid right now (status: ${latestBooking.status}).`);
+      }
+
+      const currentServerTotal = latestBooking?.pricing?.totalAmount ?? latestBooking?.totalAmount;
+      if (
+        typeof totalAmount === 'number' &&
+        typeof currentServerTotal === 'number' &&
+        Math.round(currentServerTotal) !== Math.round(totalAmount)
+      ) {
+        setPaymentError(
+          `Booking price updated to ${formatBookingAmount(currentServerTotal)}. Review the updated breakdown and tap Demo Pay again.`,
+        );
+        return;
+      }
+
+      const res = await confirmBookingPayment(bookingId);
+      if (!isMountedRef.current) return;
+      if (res?.bookingStatus && String(res.bookingStatus).toLowerCase() !== 'confirmed') {
+        throw new Error(res.message || 'Demo payment did not confirm the booking.');
+      }
+      await syncAuthoritativePaymentState(false);
+      if (isMountedRef.current) {
+        setPaymentSuccess(true);
+      }
+    } catch (err: any) {
+      if (isMountedRef.current) {
+        setPaymentError(err?.response?.data?.message || err?.message || 'Demo payment could not be completed. Please retry.');
       }
     } finally {
       payLockRef.current = false;
@@ -273,18 +336,16 @@ export const PaymentScreen: React.FC = () => {
   const timeSlot = booking?.time || 'Unavailable';
 
   const paymentState = normalizePaymentState(booking?.paymentStatus);
-  const paymentStateText = {
-    pending: 'No completed payment is confirmed by the Customer Backend.',
-    completed: 'The Customer Backend reports this payment as complete.',
-    failed: 'The Customer Backend reports this payment as failed.',
-    refunded: 'The Customer Backend reports this payment as refunded.',
-    unknown: 'Payment status is unavailable from the Customer Backend.',
-  }[paymentState];
 
   const canPreview = PAYMENT_TEST_MODE && booking?.id === bookingId &&
     String(booking?.status).toLowerCase() === 'accepted' &&
     (paymentState === 'pending' || paymentState === 'failed' || String(booking?.paymentStatus).toLowerCase() === 'unpaid') &&
     !activeOrderId && !loadError && !isProcessing && !paymentSuccess && !reconciliationPending;
+
+  const canDemoPay = !PAYMENT_TEST_MODE && simulatedPaymentsEnabled && booking?.id === bookingId &&
+    String(booking?.status).toLowerCase() === 'accepted' &&
+    (paymentState === 'pending' || paymentState === 'failed' || String(booking?.paymentStatus).toLowerCase() === 'unpaid') &&
+    !loadError && !paymentSuccess && !reconciliationPending;
 
   useEffect(() => { if (!canPreview) setShowPreview(false); }, [canPreview]);
 
@@ -477,6 +538,21 @@ export const PaymentScreen: React.FC = () => {
       </ScrollView>
 
       {/* Sticky Bottom Payment Button */}
+      {canDemoPay && (
+        <View style={styles.demoBar}>
+          <TouchableOpacity
+            style={[styles.demoPayButton, isProcessing && styles.payButtonDisabled]}
+            disabled={isProcessing}
+            onPress={handleDemoPay}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Demo Pay (No Real Charge)"
+          >
+            <Icon name="flash-outline" size={16} color={theme.colors.primary} />
+            <Text style={styles.demoPayButtonText}>Demo Pay (Staging · ₹0 Real Charge)</Text>
+          </TouchableOpacity>
+        </View>
+      )}
       <View style={styles.bottomBar}>
         <View style={styles.bottomTotalWrap}>
           <Text style={styles.bottomTotalLabel}>Booking total</Text>
@@ -816,6 +892,30 @@ const styles = StyleSheet.create({
   },
   testLabel: { color: theme.colors.primary, fontWeight: '700', fontSize: 13, textAlign: 'center' },
   testHint: { color: theme.colors.textSecondary, fontSize: 12, flex: 1, textAlign: 'right' },
+  demoBar: {
+    backgroundColor: theme.colors.surface,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 4,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(212, 175, 55, 0.25)',
+  },
+  demoPayButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: theme.colors.primary,
+    backgroundColor: 'rgba(212, 175, 55, 0.12)',
+  },
+  demoPayButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: theme.colors.primary,
+  },
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',

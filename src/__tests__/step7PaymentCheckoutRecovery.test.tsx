@@ -2,6 +2,7 @@ import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { AppState, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { adminValues } from '../config/adminValues';
 import { PaymentScreen } from '../screens/booking/PaymentScreen';
 import * as bookingApi from '../services/api/booking.api';
 import * as paymentApi from '../services/api/payment.api';
@@ -42,8 +43,11 @@ function extractText(node: any): string {
 
 describe('Step 7: PaymentScreen real checkout, double-tap guard & reopen recovery', () => {
   beforeEach(async () => {
+    jest.restoreAllMocks();
     jest.clearAllMocks();
     mockAppStateCallbacks.length = 0;
+    adminValues.configLoaded = false;
+    adminValues.features.simulatedPayments = false;
     await AsyncStorage.clear();
     useAuthStore.setState({ user: { id: 'cust-pay-1', name: 'Tester' } as any });
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_evt: any, cb: any) => {
@@ -184,6 +188,82 @@ describe('Step 7: PaymentScreen real checkout, double-tap guard & reopen recover
     expect(text).toContain('Reconciliation Pending');
     expect(text).not.toContain('Payment successful');
     expect(createOrderSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      tree.unmount();
+    });
+  });
+
+  it('completes staging demo payment via confirmBookingPayment without double-submission', async () => {
+    adminValues.configLoaded = true;
+    adminValues.features.simulatedPayments = true;
+    const getBookingSpy = jest
+      .spyOn(bookingApi, 'getBooking')
+      .mockResolvedValueOnce({
+        id: 'bk-pay-1',
+        bookingRef: 'CB-DEMO1234',
+        companionId: 'comp-1',
+        companionName: 'QA Buddy',
+        activityName: 'Coffee',
+        status: 'accepted',
+        paymentStatus: 'pending',
+        totalAmount: 1000,
+        pricing: { durationHours: 1, baseRate: 800, baseTotal: 800, platformFee: 80, taxAmount: 120, totalAmount: 1000 },
+      } as any)
+      .mockResolvedValueOnce({
+        id: 'bk-pay-1',
+        bookingRef: 'CB-DEMO1234',
+        companionId: 'comp-1',
+        companionName: 'QA Buddy',
+        activityName: 'Coffee',
+        status: 'accepted',
+        paymentStatus: 'pending',
+        totalAmount: 1000,
+        pricing: { durationHours: 1, baseRate: 800, baseTotal: 800, platformFee: 80, taxAmount: 120, totalAmount: 1000 },
+      } as any)
+      .mockResolvedValueOnce({
+        id: 'bk-pay-1',
+        bookingRef: 'CB-DEMO1234',
+        companionId: 'comp-1',
+        companionName: 'QA Buddy',
+        activityName: 'Coffee',
+        status: 'confirmed',
+        paymentStatus: 'completed',
+        totalAmount: 1000,
+        pricing: { durationHours: 1, baseRate: 800, baseTotal: 800, platformFee: 80, taxAmount: 120, totalAmount: 1000 },
+      } as any);
+
+    jest
+      .spyOn(paymentApi, 'getLatestBookingOrder')
+      .mockResolvedValue({ bookingId: 'bk-pay-1', bookingStatus: 'accepted', paymentStatus: 'pending', totalAmount: 1000, order: null });
+
+    const confirmSpy = jest.spyOn(paymentApi, 'confirmBookingPayment').mockResolvedValue({
+      success: true,
+      message: 'Booking confirmed via staging simulated payment bypass',
+      bookingStatus: 'confirmed',
+    });
+
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<PaymentScreen />);
+      await flushPromises();
+    });
+
+    const demoBtn = tree.root.find(
+      (n) => typeof n.props?.onPress === 'function' && n.props.accessibilityLabel === 'Demo Pay (No Real Charge)',
+    );
+
+    await act(async () => {
+      const p1 = demoBtn.props.onPress();
+      const p2 = demoBtn.props.onPress();
+      await Promise.all([p1, p2]);
+      await flushPromises();
+    });
+
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    expect(confirmSpy).toHaveBeenCalledWith('bk-pay-1');
+    expect(getBookingSpy).toHaveBeenCalledTimes(3);
+    expect(extractText(tree.toJSON())).toContain('Payment successful');
 
     await act(async () => {
       tree.unmount();

@@ -1,10 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar, Animated, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../../theme';
+import { copyPublicBookingId, formatPublicBookingId } from '../../../utils/bookingPresentation';
 import { RootStackParamList } from '../../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -12,9 +13,11 @@ export const BookingRequestSentScreen = ({ route }: { route: any }) => {
   const { t } = useTranslation('booking.requestSent');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const pulseAnim = useRef(new Animated.Value(1)).current;
+  const [copiedBookingRef, setCopiedBookingRef] = useState(false);
   
   const bookingData = {
     bookingId: route?.params?.bookingId || '',
+    bookingRef: formatPublicBookingId(route?.params?.bookingRef),
     companionName: route?.params?.companionName || 'Companion',
     date: route?.params?.date || 'Unavailable',
     time: route?.params?.time || 'Unavailable',
@@ -89,9 +92,28 @@ export const BookingRequestSentScreen = ({ route }: { route: any }) => {
         <View style={styles.card}>
           <View style={styles.cardHeaderRow}>
             <Text style={styles.cardHeader}>{t('cardHeader', 'REQUEST SNAPSHOT')}</Text>
-            <Text style={styles.bookingId} numberOfLines={1} ellipsizeMode="middle">
-              #{bookingData.bookingId}
-            </Text>
+            {bookingData.bookingRef ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Copy Booking ID"
+                onPress={async () => {
+                  if (await copyPublicBookingId(bookingData.bookingRef)) {
+                    setCopiedBookingRef(true);
+                    setTimeout(() => setCopiedBookingRef(false), 2000);
+                  }
+                }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 }}
+              >
+                <Text style={styles.bookingId} numberOfLines={1}>
+                  Booking ID: {bookingData.bookingRef}
+                </Text>
+                <Icon
+                  name={copiedBookingRef ? 'check' : 'content-copy'}
+                  size={13}
+                  color={theme.colors.primary}
+                />
+              </TouchableOpacity>
+            ) : null}
           </View>
           
           <View style={styles.detailRow}>

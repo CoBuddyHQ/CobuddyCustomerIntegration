@@ -53,7 +53,7 @@ export const BookingsListScreen = () => {
     const rawTime = b.time || '18:00';
     const formattedTime = rawTime.includes('T') ? rawTime.split('T')[1].replace(/(:00)$/, '') : rawTime;
     const publicRef = formatPublicBookingId((b as any).bookingRef);
-    const refId = publicRef || 'Pending';
+    const refId = publicRef;
     const st = (b.status as string)?.toLowerCase();
 
     let displayStatus = 'Awaiting Reply';
@@ -236,8 +236,8 @@ export const BookingsListScreen = () => {
             >
               {/* Top Section: ID & Status */}
               <View style={styles.cardTopRow}>
-                <Text style={styles.bookingId} numberOfLines={1} ellipsizeMode="middle">
-                  Booking ID: {booking.displayId}
+                <Text style={styles.bookingId} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
+                  {booking.displayId ? `Booking ID: ${booking.displayId}` : 'Booking Ref: Unavailable'}
                 </Text>
                 {renderStatusBadge(booking.displayStatus)}
               </View>
@@ -335,8 +335,8 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4
   },
-  cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 10 },
-  bookingId: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '700', letterSpacing: 1, flexShrink: 1 },
+  cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 8 },
+  bookingId: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '700', letterSpacing: 0.3, flexShrink: 1 },
   statusBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, borderWidth: 1, flexShrink: 0 },
   statusText: { fontSize: 11, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 0.5 },
 

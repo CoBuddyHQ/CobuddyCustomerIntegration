@@ -55,7 +55,7 @@ export type RootStackParamList = {
   } | undefined;
   BookingSummaryScreen: { activity?: import('./booking.types').BookingActivity; venue?: import('./booking.types').BookingVenue; date?: string; time?: string; duration?: number; bookingId?: string; companionId?: string; companionName?: string; } | undefined;
   BookingSuccessScreen: undefined;
-  BookingRequestSentScreen: { bookingId?: string; companionName?: string; date?: string; time?: string; venue?: string; amount?: string; companionRequestStatus?: 'sent' | 'unavailable'; } | undefined;
+  BookingRequestSentScreen: { bookingId?: string; bookingRef?: string; companionName?: string; date?: string; time?: string; venue?: string; amount?: string; companionRequestStatus?: 'sent' | 'unavailable'; } | undefined;
   BookingAcceptedScreen: undefined;
   BookingDeclinedScreen: undefined;
   BookingCounterOfferScreen: { bookingId?: string; companionName?: string; companionId?: string } | undefined;
