@@ -371,8 +371,14 @@ export const SafetyHubScreen = () => {
                 <Icon name={isSessionActive ? "radar" : "crosshairs-off"} size={24} color={isSessionActive ? theme.colors.success : theme.colors.textSecondary} />
             </View>
             <View style={styles.cardTextContent}>
-                <Text style={styles.cardTitle}>{isSessionActive ? t('stopLiveSession', 'Stop Live Session') : t('startLiveSession', 'Start Live Session')}</Text>
-                <Text style={styles.cardDesc}>{t('safety.toggleLocationLive', 'Toggle background location service during active sessions.')}</Text>
+                <Text style={styles.cardTitle}>
+                  {isSessionActive ? 'Session Location Sharing' : 'Live Location Sharing'}
+                </Text>
+                <Text style={styles.cardDesc}>
+                  {isSessionActive
+                    ? 'Location tracking is unavailable in this build.'
+                    : 'No active session — location tracking unavailable in this build.'}
+                </Text>
             </View>
             <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
         </TouchableOpacity>

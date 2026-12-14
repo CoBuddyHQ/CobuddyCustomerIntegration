@@ -23,6 +23,9 @@ export const AddMoneyScreen = () => {
   const { t } = useTranslation('wallet.addMoney');
   const admin = useAdminValues();
   const nonKycLimit = admin.walletBalanceLimits?.nonKycMax ?? 10000;
+  const simulatedPaymentsEnabled = Boolean(
+    admin?.configLoaded && admin?.features?.simulatedPayments,
+  );
   React.useEffect(() => {
     syncRemoteConfigAndMasterData(true).catch(() => {});
   }, []);
@@ -126,7 +129,10 @@ export const AddMoneyScreen = () => {
       }
       setPendingTopupOrderId(order.orderId);
 
-      if (typeof __DEV__ !== 'undefined' && __DEV__ && order.orderId.startsWith('order_sim_')) {
+      if (
+        ((typeof __DEV__ !== 'undefined' && __DEV__) || simulatedPaymentsEnabled) &&
+        order.orderId.startsWith('order_sim_')
+      ) {
         const res = await paymentApi.verifyWalletTopup({
           razorpay_order_id: order.orderId,
           razorpay_payment_id: `pay_sim_${Date.now()}`,
@@ -134,7 +140,8 @@ export const AddMoneyScreen = () => {
         });
         if (pendingTopupKey) await AsyncStorage.removeItem(pendingTopupKey).catch(() => {});
         setPendingTopupOrderId(null);
-        const updatedBal = res?.balance ?? ((currentBalance ?? 0) + val);
+        const wb = await walletApi.getWalletBalance().catch(() => null);
+        const updatedBal = wb?.balance ?? res?.balance ?? ((currentBalance ?? 0) + val);
         setCurrentBalance(updatedBal);
         Alert.alert(
           'Money Added!',
@@ -157,6 +164,39 @@ export const AddMoneyScreen = () => {
       Alert.alert(
         'Top-up Failed',
         e?.response?.data?.message || e?.message || 'Unable to process top-up right now.',
+      );
+    } finally {
+      topupLockRef.current = false;
+      setIsProcessing(false);
+    }
+  };
+
+  const handleDemoTopup = async () => {
+    const val = parseInt(amount, 10);
+    if (!simulatedPaymentsEnabled || !amount || isNaN(val) || val < 100 || isProcessing || topupLockRef.current) return;
+    topupLockRef.current = true;
+    setIsProcessing(true);
+    try {
+      const order = await paymentApi.createWalletTopupOrder(val, `Staging Demo wallet top-up`);
+      const res = await paymentApi.verifyWalletTopup({
+        razorpay_order_id: order.orderId,
+        razorpay_payment_id: `pay_sim_${Date.now()}`,
+        razorpay_signature: 'simulated_signature',
+      });
+      if (pendingTopupKey) await AsyncStorage.removeItem(pendingTopupKey).catch(() => {});
+      setPendingTopupOrderId(null);
+      const wb = await walletApi.getWalletBalance().catch(() => null);
+      const updatedBal = wb?.balance ?? res?.balance ?? ((currentBalance ?? 0) + val);
+      setCurrentBalance(updatedBal);
+      Alert.alert(
+        'Money Added! (Staging Demo)',
+        `₹${val.toLocaleString('en-IN')} was credited in staging test mode. New balance: ₹${Number(updatedBal).toLocaleString('en-IN')}.`,
+        [{ text: 'Done', onPress: () => smartGoBack() }],
+      );
+    } catch (e: any) {
+      Alert.alert(
+        'Demo Top-up Failed',
+        e?.response?.data?.message || e?.message || 'Unable to complete demo top-up right now.',
       );
     } finally {
       topupLockRef.current = false;
@@ -266,6 +306,20 @@ export const AddMoneyScreen = () => {
       </KeyboardAvoidingView>
 
       <View style={styles.footer}>
+          {simulatedPaymentsEnabled && amount && parseInt(amount, 10) >= 100 ? (
+            <TouchableOpacity
+              style={[styles.demoTopupBtn, isProcessing ? styles.proceedBtnDisabled : null]}
+              disabled={isProcessing}
+              activeOpacity={0.8}
+              onPress={handleDemoTopup}
+              accessibilityRole="button"
+              accessibilityLabel="Demo Top-up (No Real Charge)"
+            >
+              <Text style={styles.demoTopupText}>
+                Demo Top-up ₹{parseInt(amount, 10).toLocaleString('en-IN')} (Staging · ₹0 Real Charge)
+              </Text>
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity 
               style={[styles.proceedBtn, (!amount || parseInt(amount, 10) < 100 || isProcessing) ? styles.proceedBtnDisabled : null]}
               disabled={!amount || parseInt(amount, 10) < 100 || isProcessing}
@@ -314,7 +368,9 @@ const styles = StyleSheet.create({
   trustBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(245, 158, 11, 0.05)', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.2)' },
   trustTitle: { fontSize: 12, fontWeight: 'bold', color: theme.colors.warning, marginBottom: 2 },
   trustSub: { fontSize: 10, color: theme.colors.textSecondary },
-  footer: { padding: 20, paddingBottom: Platform.OS === 'ios' ? 34 : 20, borderTopWidth: 1, borderTopColor: theme.colors.border, backgroundColor: theme.colors.background },
+  footer: { padding: 20, paddingBottom: Platform.OS === 'ios' ? 34 : 20, borderTopWidth: 1, borderTopColor: theme.colors.border, backgroundColor: theme.colors.background, gap: 10 },
+  demoTopupBtn: { borderColor: theme.colors.primary, borderWidth: 1, backgroundColor: 'rgba(212, 175, 55, 0.12)', paddingVertical: 14, borderRadius: 16, alignItems: 'center' },
+  demoTopupText: { fontSize: 14, fontWeight: '700', color: theme.colors.primary },
   proceedBtn: { backgroundColor: theme.colors.primary, paddingVertical: 18, borderRadius: 16, alignItems: 'center' },
   proceedBtnDisabled: { opacity: 0.5 },
   proceedText: { fontSize: 16, fontWeight: 'bold', color: theme.colors.surface }

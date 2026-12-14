@@ -73,7 +73,7 @@ jobs:
           code=$((100000 + GITHUB_RUN_NUMBER))
           echo "COBUDDY_VERSION_NAME=$version" >> "$GITHUB_ENV"
           echo "COBUDDY_VERSION_CODE=$code" >> "$GITHUB_ENV"
-          printf "export const CURRENT_RELEASE_VERSION = '%s';\nexport const PAYMENT_TEST_MODE = true;\n" "$version" > src/config/releaseBuild.ts
+          printf "export const CURRENT_RELEASE_VERSION = '%s';\nexport const PAYMENT_TEST_MODE = false;\n" "$version" > src/config/releaseBuild.ts
       - name: Write production Azure .env for APK bundle
         env:
           AZURE_CUSTOMER_API_URL: ${{ vars.COBUDDY_AZURE_CUSTOMER_API_URL || 'https://cobuddy-customer-api-avinash-gshhhhfbdrf2dab4.indiasouthcentral-01.azurewebsites.net/api/v1' }}

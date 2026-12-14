@@ -309,7 +309,7 @@ export const adminValues = {
     maxDailyBookingsPerUser: 5,
   },
   features: {
-    simulatedPayments: true,
+    simulatedPayments: false,
     checkoutEnabled: true,
     walletTopupEnabled: true,
     withdrawalsEnabled: true,

@@ -1,6 +1,13 @@
+import { shouldAutoCheckReleaseUpdates } from '../components/system/GitHubUpdatePrompt';
 import { compareVersions, findNewerRelease } from '../services/releaseUpdates';
 
 describe('GitHub release update checks', () => {
+  test('skips automatic update polling in dev or default local builds (1.0.0)', () => {
+    expect(shouldAutoCheckReleaseUpdates(true, '1.0.66')).toBe(false);
+    expect(shouldAutoCheckReleaseUpdates(false, '1.0.0')).toBe(false);
+    expect(shouldAutoCheckReleaseUpdates(false, '1.0.66')).toBe(true);
+  });
+
   test('compares semantic versions numerically', () => {
     expect(compareVersions('v1.0.10', '1.0.9')).toBe(1);
     expect(compareVersions('1.0.0', '1.0.0')).toBe(0);

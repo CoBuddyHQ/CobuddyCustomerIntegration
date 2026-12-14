@@ -171,6 +171,7 @@ export const BookingSummaryScreen = () => {
 
       navigation.navigate('BookingRequestSentScreen', {
         bookingId: resBooking?.id || '',
+        bookingRef: (resBooking as any)?.bookingRef || undefined,
         companionName: route.params?.companionName || (resBooking as any)?.companionName || 'Companion',
         date: formattedDateStr,
         time,

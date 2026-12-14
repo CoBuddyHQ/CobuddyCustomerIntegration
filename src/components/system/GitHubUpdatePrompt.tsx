@@ -14,10 +14,22 @@ import {
   Text,
   View,
 } from 'react-native';
-import { checkForGithubUpdate, type ReleaseUpdate } from '../../services/releaseUpdates';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { CURRENT_RELEASE_VERSION } from '../../config/releaseBuild';
+import { checkForGithubUpdate, compareVersions, type ReleaseUpdate } from '../../services/releaseUpdates';
 
 const RECHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const RETRY_ON_ERROR_MS = 5 * 60 * 1000;
+export const DISMISSED_UPDATE_TAG_KEY = 'cobuddy_dismissed_release_tag';
+
+export function shouldAutoCheckReleaseUpdates(
+  isDev: boolean = typeof __DEV__ !== 'undefined' && __DEV__,
+  installedVersion: string = CURRENT_RELEASE_VERSION,
+): boolean {
+  if (isDev) return false;
+  if (!installedVersion || installedVersion.trim() === '1.0.0') return false;
+  return true;
+}
 
 export function GitHubUpdatePrompt() {
   const [update, setUpdate] = useState<ReleaseUpdate | null>(null);
@@ -27,6 +39,7 @@ export function GitHubUpdatePrompt() {
 
   useEffect(() => {
     if (Platform.OS !== 'android') return;
+    if (!shouldAutoCheckReleaseUpdates()) return;
     let mounted = true;
     const check = async () => {
       const now = Date.now();
@@ -34,8 +47,22 @@ export function GitHubUpdatePrompt() {
       inFlight.current = true;
       lastChecked.current = now;
       try {
+        const persisted =
+          dismissedTag.current ??
+          (await AsyncStorage.getItem(DISMISSED_UPDATE_TAG_KEY).catch(() => null));
+        if (persisted) {
+          dismissedTag.current = persisted;
+          if (compareVersions(CURRENT_RELEASE_VERSION, persisted) >= 0) {
+            await AsyncStorage.removeItem(DISMISSED_UPDATE_TAG_KEY).catch(() => {});
+            dismissedTag.current = null;
+          }
+        }
+
         const found = await checkForGithubUpdate();
-        if (mounted && found && found.tag !== dismissedTag.current) {
+        if (!mounted || !found) return;
+        const alreadyDismissed =
+          dismissedTag.current && compareVersions(found.tag, dismissedTag.current) <= 0;
+        if (!alreadyDismissed) {
           setUpdate(found);
         }
       } catch {
@@ -56,7 +83,11 @@ export function GitHubUpdatePrompt() {
   }, []);
 
   const dismiss = () => {
-    dismissedTag.current = update?.tag ?? null;
+    const tag = update?.tag ?? null;
+    dismissedTag.current = tag;
+    if (tag) {
+      AsyncStorage.setItem(DISMISSED_UPDATE_TAG_KEY, tag).catch(() => {});
+    }
     setUpdate(null);
   };
 
