@@ -1,7 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types/navigation';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { BackHandler } from 'react-native';
 
 // Global lock to prevent double-taps that pop root screens (blank screen bug)
@@ -35,7 +35,7 @@ export const useHardwareBackLock = () => {
 export const useSmartNavigation = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
-  const smartGoBack = (fallbackTab: string = 'HomeTab') => {
+  const smartGoBack = useCallback((fallbackTab: string = 'HomeTab') => {
     if (isNavigating) return;
     setNavigatingLock();
 
@@ -49,13 +49,13 @@ export const useSmartNavigation = () => {
     } else {
       (navigation as any).navigate(fallbackTab);
     }
-  };
+  }, [navigation]);
 
-  const smartNavigate = (routeName: keyof RootStackParamList, params?: RootStackParamList[keyof RootStackParamList]) => {
+  const smartNavigate = useCallback((routeName: keyof RootStackParamList, params?: RootStackParamList[keyof RootStackParamList]) => {
     if (isNavigating) return;
     setNavigatingLock();
     navigation.navigate(routeName as any, params);
-  };
+  }, [navigation]);
 
   return {
     smartGoBack,
