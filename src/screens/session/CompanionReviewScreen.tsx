@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { useSessionPreview } from '../booking/testMode/previewSession';
 import { theme } from '../../theme';
 import { useAdminValues } from '../../config/adminValues';
 import { reviewsApi } from '../../services/api';
@@ -12,11 +13,12 @@ import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 export const CompanionReviewScreen = () => { 
+  const preview = useSessionPreview();
   const { t } = useTranslation('session.companionReview');
   const admin = useAdminValues();
   React.useEffect(() => {
-    syncRemoteConfigAndMasterData(true).catch(() => {});
-  }, []);
+    if (!preview) syncRemoteConfigAndMasterData(true).catch(() => {});
+  }, [preview]);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [rating, setRating] = useState(0);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -36,7 +38,9 @@ export const CompanionReviewScreen = () => {
   const handleFinish = async () => {
     setIsSubmitting(true);
     try {
-      if (rating > 0) {
+      if (preview) {
+        preview.rate(rating);
+      } else if (rating > 0) {
         await reviewsApi.createReview({
           companionId: companionId || 'c1',
           bookingId: bookingId || sessionId,
@@ -190,9 +194,9 @@ export const CompanionReviewScreen = () => {
           onPress={handleFinish}
           disabled={rating === 0 || isSubmitting}
           accessibilityRole="button" 
-          accessibilityLabel={t('a11ySubmitReview', 'Submit Review')}
+          accessibilityLabel={preview ? 'Finish test review' : t('a11ySubmitReview', 'Submit Review')}
         >
-          <Text style={styles.submitBtnText}>{t('submitBtn', 'Submit Review')}</Text>
+          <Text style={styles.submitBtnText}>{preview ? 'Finish test review' : t('submitBtn', 'Submit Review')}</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>

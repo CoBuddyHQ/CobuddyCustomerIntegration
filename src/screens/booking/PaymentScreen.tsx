@@ -14,6 +14,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRoute, RouteProp } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { PAYMENT_TEST_MODE } from '../../config/releaseBuild';
+import { SessionPreviewModal } from './testMode/SessionPreviewModal';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
@@ -48,6 +50,7 @@ export const PaymentScreen: React.FC = () => {
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [activeCheckoutUrl, setActiveCheckoutUrl] = useState<string | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
   const payLockRef = useRef(false);
   const isMountedRef = useRef(true);
 
@@ -150,7 +153,7 @@ export const PaymentScreen: React.FC = () => {
   }, [bookingId, pendingKey]);
 
   const handlePay = async () => {
-    if (!bookingId || isProcessing || payLockRef.current || paymentSuccess || reconciliationPending) return;
+    if (PAYMENT_TEST_MODE || !bookingId || isProcessing || payLockRef.current || paymentSuccess || reconciliationPending) return;
     payLockRef.current = true;
     setIsProcessing(true);
     setPaymentError(null);
@@ -278,6 +281,13 @@ export const PaymentScreen: React.FC = () => {
     unknown: 'Payment status is unavailable from the Customer Backend.',
   }[paymentState];
 
+  const canPreview = PAYMENT_TEST_MODE && booking?.id === bookingId &&
+    String(booking?.status).toLowerCase() === 'accepted' &&
+    (paymentState === 'pending' || paymentState === 'failed' || String(booking?.paymentStatus).toLowerCase() === 'unpaid') &&
+    !activeOrderId && !loadError && !isProcessing && !paymentSuccess && !reconciliationPending;
+
+  useEffect(() => { if (!canPreview) setShowPreview(false); }, [canPreview]);
+
   if (isLoadingBooking) {
     return (
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -306,7 +316,7 @@ export const PaymentScreen: React.FC = () => {
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
           <Text style={styles.headerTitle}>Payment details</Text>
-          <Text style={styles.headerSubtitle}>Safe & Secure Escrow Payment</Text>
+          <Text style={styles.headerSubtitle}>{PAYMENT_TEST_MODE ? 'Beta · Checkout disabled' : 'Safe & Secure Escrow Payment'}</Text>
         </View>
         <View style={{ width: 40 }} />
       </View>
@@ -342,9 +352,11 @@ export const PaymentScreen: React.FC = () => {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Icon name="shield-check" size={24} color={theme.colors.primary} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.escrowTitle}>CoBuddy Escrow Protection</Text>
+              <Text style={styles.escrowTitle}>{PAYMENT_TEST_MODE ? 'No-charge test' : 'CoBuddy Escrow Protection'}</Text>
               <Text style={styles.escrowDesc}>
-                Funds are held securely in escrow until session completion and pass-code verification.
+                {PAYMENT_TEST_MODE
+                  ? 'Try check-in, session and review on this phone. Your booking stays unpaid and the companion is not notified.'
+                  : 'Funds are held securely in escrow until session completion and pass-code verification.'}
               </Text>
             </View>
           </View>
@@ -381,7 +393,7 @@ export const PaymentScreen: React.FC = () => {
               <Text style={styles.totalSubtext}>
                 {paymentSuccess
                   ? 'Payment confirmed and held securely in CoBuddy escrow.'
-                  : 'Authorized for CoBuddy escrow protection upon confirmation.'}
+                  : PAYMENT_TEST_MODE ? 'Test mode · No money will be charged.' : 'Authorized for CoBuddy escrow protection upon confirmation.'}
               </Text>
             </View>
             <Text style={styles.totalValue}>{formatBookingAmount(totalAmount)}</Text>
@@ -436,7 +448,7 @@ export const PaymentScreen: React.FC = () => {
               >
                 <Text style={{ color: theme.colors.background, fontWeight: '700', fontSize: 12 }}>Check Payment Status</Text>
               </TouchableOpacity>
-              {activeCheckoutUrl ? (
+              {activeCheckoutUrl && !PAYMENT_TEST_MODE ? (
                 <TouchableOpacity
                   onPress={() => { void Linking.openURL(activeCheckoutUrl); }}
                   accessibilityRole="button"
@@ -471,30 +483,49 @@ export const PaymentScreen: React.FC = () => {
           <Text style={styles.bottomTotalAmount}>{formatBookingAmount(totalAmount)}</Text>
         </View>
 
-        <TouchableOpacity
-          style={[styles.payButton, (isProcessing || paymentSuccess || reconciliationPending || loadError) && styles.payButtonDisabled]}
-          disabled={isProcessing || paymentSuccess || reconciliationPending || loadError}
-          onPress={handlePay}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel={`Pay ${formatBookingAmount(totalAmount)}`}
-        >
-          {isProcessing ? (
-            <ActivityIndicator color={theme.colors.background} size="small" />
+        {PAYMENT_TEST_MODE ? (
+          canPreview ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Skip payment · Test"
+              onPress={() => setShowPreview(true)}
+              style={styles.testButton}
+            >
+              <Text style={styles.testLabel}>Skip payment · Test</Text>
+            </TouchableOpacity>
           ) : (
-            <>
-              <Icon name="credit-card-outline" size={18} color={theme.colors.background} />
-              <Text style={styles.payButtonText}>
-                {paymentSuccess
-                  ? 'Paid'
-                  : paymentError
-                    ? `Retry Pay ${formatBookingAmount(totalAmount)}`
-                    : `Pay ${formatBookingAmount(totalAmount)}`}
-              </Text>
-            </>
-          )}
-        </TouchableOpacity>
+            <Text style={styles.testHint}>{paymentSuccess ? 'Paid' : activeOrderId || reconciliationPending
+              ? 'Check your existing payment first.' : 'Test needs an accepted, unpaid booking.'}</Text>
+          )
+        ) : (
+          <TouchableOpacity
+            style={[styles.payButton, (isProcessing || paymentSuccess || reconciliationPending || loadError) && styles.payButtonDisabled]}
+            disabled={isProcessing || paymentSuccess || reconciliationPending || loadError}
+            onPress={handlePay}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={`Pay ${formatBookingAmount(totalAmount)}`}
+          >
+            {isProcessing ? (
+              <ActivityIndicator color={theme.colors.background} size="small" />
+            ) : (
+              <>
+                <Icon name="credit-card-outline" size={18} color={theme.colors.background} />
+                <Text style={styles.payButtonText}>
+                  {paymentSuccess
+                    ? 'Paid'
+                    : paymentError
+                      ? `Retry Pay ${formatBookingAmount(totalAmount)}`
+                      : `Pay ${formatBookingAmount(totalAmount)}`}
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
       </View>
+      {showPreview && canPreview && booking && (
+        <SessionPreviewModal booking={booking} close={() => setShowPreview(false)} />
+      )}
     </SafeAreaView>
   );
 };
@@ -779,6 +810,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: theme.colors.error,
   },
+  testButton: {
+    borderColor: theme.colors.primary, borderWidth: 1, borderRadius: 22,
+    paddingHorizontal: 14, minHeight: 44, justifyContent: 'center', flexShrink: 1,
+  },
+  testLabel: { color: theme.colors.primary, fontWeight: '700', fontSize: 13, textAlign: 'center' },
+  testHint: { color: theme.colors.textSecondary, fontSize: 12, flex: 1, textAlign: 'right' },
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
