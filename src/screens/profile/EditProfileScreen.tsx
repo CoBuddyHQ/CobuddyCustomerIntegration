@@ -21,8 +21,9 @@ import { theme } from '../../theme';
 import { useAdminValues } from '../../config/adminValues';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { AppBottomSheet } from '../../components/ui/AppBottomSheet';
-import { accountApi, profileApi, TokenStorage } from '../../services/api';
+import { accountApi, CUSTOMER_BASE_URL, profileApi, TokenStorage } from '../../services/api';
 import { extractErrorDetails } from '../../utils/errorHandler';
+import { resolveMediaUrl } from '../../utils/chatMedia';
 import { pickMedia, PickerMode } from '../../utils/mediaPicker';
 import { queryClient } from '../../services/serverState/queryClient';
 import {
@@ -70,7 +71,7 @@ export const EditProfileScreen = () => {
     name: '',
     bio: '',
     city: '',
-    avatarUrl: user?.avatar || '',
+    avatarUrl: resolveMediaUrl(user?.avatar, CUSTOMER_BASE_URL) || '',
     languages: [] as string[],
     langIds: [] as string[],
     interests: [] as { id: string; label: string; icon: string }[],
@@ -92,7 +93,7 @@ export const EditProfileScreen = () => {
     };
   }, []);
 
-  const displayedAvatarUri = stagedPhoto?.uri || form.avatarUrl;
+  const displayedAvatarUri = stagedPhoto?.uri || resolveMediaUrl(form.avatarUrl, CUSTOMER_BASE_URL) || '';
   useEffect(() => {
     setAvatarFailed(false);
   }, [displayedAvatarUri]);
@@ -121,11 +122,16 @@ export const EditProfileScreen = () => {
           const catalog = interestsDataRef.current || [];
           const interestSource = savedPending?.interests || p.interests || [];
           const langSource = savedPending?.langIds || p.spokenLanguages || [];
+          const resolvedServerAvatar =
+            resolveMediaUrl(
+              p.avatar || (p as any).photoUrl || (p as any).avatarUrl,
+              CUSTOMER_BASE_URL,
+            ) || '';
           setForm((prev) => {
             if (isDirtyRef.current && !forceReload) {
               return {
                 ...prev,
-                avatarUrl: p.avatar || prev.avatarUrl || '',
+                avatarUrl: resolvedServerAvatar || prev.avatarUrl || '',
               };
             }
             return {
@@ -133,7 +139,7 @@ export const EditProfileScreen = () => {
               name: savedPending?.name ?? p.name ?? '',
               bio: savedPending?.bio ?? p.bio ?? '',
               city: savedPending?.city ?? p.city ?? '',
-              avatarUrl: p.avatar || '',
+              avatarUrl: resolvedServerAvatar,
               languages: langSource,
               langIds: langSource,
               interests: interestSource.map(
@@ -330,7 +336,11 @@ export const EditProfileScreen = () => {
       setPhotoUploadError(null);
       setUploadProgress(0);
 
-      const finalAvatar = freshProfile?.avatar || nextPhotoUrl || '';
+      const finalAvatar =
+        resolveMediaUrl(
+          freshProfile?.avatar || (freshProfile as any)?.photoUrl || nextPhotoUrl,
+          CUSTOMER_BASE_URL,
+        ) || '';
       const finalName = freshProfile?.name || cleanName;
       const finalBio = freshProfile?.bio ?? cleanBio;
       const finalCity = freshProfile?.city ?? form.city;

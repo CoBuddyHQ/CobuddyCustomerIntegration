@@ -35,7 +35,7 @@ export {
   accountApi,
 };
 
-export { default as apiClient, getApiError, TokenStorage, setLogoutListener, BASE_URL } from './apiClient';
+export { default as apiClient, CUSTOMER_BASE_URL, getApiError, TokenStorage, setLogoutListener, BASE_URL } from './apiClient';
 
 // Re-export key types for convenience
 export type { CustomerFromAuth, VerifyOtpResponse } from './auth.api';

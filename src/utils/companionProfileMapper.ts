@@ -1,5 +1,7 @@
 import type { ActivityCategory } from '../config/adminValues';
 import type { CompanionDetail, CompanionServiceRate } from '../services/api/discovery.api';
+import { ENV } from '../config/env';
+import { resolveMediaUrl } from './chatMedia';
 
 export interface NormalizedCompanionReviewItem {
   id: string;
@@ -313,7 +315,8 @@ export function buildNormalizedCompanionProfile(
   const seenUrls = new Set<string>();
   const photos: string[] = [];
   for (const candidate of photoCandidates) {
-    const url = typeof candidate === 'string' ? candidate.trim() : String((candidate as any)?.url || '').trim();
+    const rawUrl = typeof candidate === 'string' ? candidate.trim() : String((candidate as any)?.url || '').trim();
+    const url = resolveMediaUrl(rawUrl, ENV.customer.resolvedBaseUrl) || rawUrl;
     if (url && !seenUrls.has(url)) {
       seenUrls.add(url);
       photos.push(url);

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AppState, DeviceEventEmitter, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
@@ -33,7 +33,11 @@ export const ResumeSessionBanner: React.FC = () => {
       const cur = await sessionApi.getCurrentSession();
       if (!isMountedRef.current) return;
       const st = String(cur?.status || '').toLowerCase().trim();
-      if (cur?.id && LIVE_SESSION_STATUSES.has(st)) {
+      const bookingSt = String(cur?.booking?.status || '').toLowerCase().trim();
+      const terminalBooking = ['completed', 'cancelled', 'expired', 'declined', 'no_show'].includes(bookingSt);
+      const isAwaiting = st === 'checked_in';
+      const hasValidClock = isAwaiting ? true : Boolean(resolveSessionClock(cur));
+      if (cur?.id && LIVE_SESSION_STATUSES.has(st) && !cur.endedAt && !terminalBooking && hasValidClock) {
         setLiveSession(cur);
       } else {
         setLiveSession(null);
@@ -63,9 +67,13 @@ export const ResumeSessionBanner: React.FC = () => {
         void refreshActiveSession();
       }
     });
+    const clearSub = DeviceEventEmitter?.addListener?.('cobuddy:session-cleared', () => {
+      if (isMountedRef.current) setLiveSession(null);
+    });
     return () => {
       isMountedRef.current = false;
       appSub.remove();
+      clearSub?.remove?.();
     };
   }, [refreshActiveSession]);
 

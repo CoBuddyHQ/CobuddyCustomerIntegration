@@ -75,7 +75,8 @@ export const PhoneLoginScreen = () => {
     clearError();
 
     try {
-      await sendOtp(fullPhone);
+      const otpRes = await sendOtp(fullPhone);
+      if (otpRes?.autoVerified) return;
       // Navigate to OTP screen — phone is passed as param
       navigation.navigate('OTPVerificationScreen', { phone: fullPhone });
     } catch {

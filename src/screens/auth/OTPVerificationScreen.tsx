@@ -17,6 +17,7 @@ import { RootStackParamList } from '../../types/navigation';
 import { useAccountStatusStore } from '../../store/slices/accountStatusStore';
 
 const OTP_EXPIRY = 30;
+const OTP_VALIDITY_SECONDS = 600;
 
 export const OTPVerificationScreen = () => {
   const { smartGoBack } = useSmartNavigation();
@@ -34,6 +35,8 @@ export const OTPVerificationScreen = () => {
   const [localError, setLocalError] = useState('');
   const [resending, setResending] = useState(false);
   const [countdown, setCountdown] = useState(OTP_EXPIRY);
+  const [validityCountdown, setValidityCountdown] = useState(OTP_VALIDITY_SECONDS);
+  const [otpExpired, setOtpExpired] = useState(false);
   const shakeAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -41,6 +44,16 @@ export const OTPVerificationScreen = () => {
     const timer = setInterval(() => setCountdown(c => c - 1), 1000);
     return () => clearInterval(timer);
   }, [countdown]);
+
+  useEffect(() => {
+    if (validityCountdown <= 0) {
+      setOtpExpired(true);
+      setLocalError(t('otp.error_expired', 'OTP has expired. Please tap Resend OTP to get a new code.'));
+      return;
+    }
+    const timer = setInterval(() => setValidityCountdown(c => c - 1), 1000);
+    return () => clearInterval(timer);
+  }, [validityCountdown, t]);
 
   const shake = useCallback(() => {
     Animated.sequence([
@@ -55,42 +68,55 @@ export const OTPVerificationScreen = () => {
 
   const handleVerify = useCallback(async () => {
     if (!validateOTP(otp) || isVerifyingRef.current) return;
+    if (otpExpired) {
+      setLocalError(t('otp.error_expired', 'OTP has expired. Please tap Resend OTP to get a new code.'));
+      shake();
+      return;
+    }
 
     isVerifyingRef.current = true;
     setLocalError('');
     clearError();
 
     try {
-      // Real backend call — verifyOtp stores tokens on success
+      // Real backend / MSG91 widget verification — verifyOtp stores tokens on success
       // Navigation is handled automatically by RootNavigator reacting to
       // isAuthenticated / isOnboardingComplete changes in authStore
       await verifyOtp(phone, otp);
     } catch (err: any) {
       useAccountStatusStore.getState().captureAuthBlockFromError(err, phone);
+      const errMsg = String(err?.response?.data?.message || err?.message || '');
+      if (err?.isExpired || /expired/i.test(errMsg)) {
+        setOtpExpired(true);
+        setCountdown(0);
+      }
       // Error is set in authStore, show it and shake
       shake();
       setOtp('');
     } finally {
       isVerifyingRef.current = false;
     }
-  }, [otp, phone, verifyOtp, clearError, shake]);
+  }, [otp, otpExpired, phone, verifyOtp, clearError, shake, t]);
 
   // Auto-verify when all 6 digits entered
   useEffect(() => {
-    if (validateOTP(otp) && !isVerifyingRef.current) {
+    if (validateOTP(otp) && !otpExpired && !isVerifyingRef.current) {
       handleVerify();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [otp]);
+  }, [otp, otpExpired]);
 
   const handleResend = async () => {
+    if (resending || isLoading) return;
     setResending(true);
     setOtp('');
     setLocalError('');
     clearError();
     try {
       await resendOtp(phone);
+      setOtpExpired(false);
       setCountdown(OTP_EXPIRY);
+      setValidityCountdown(OTP_VALIDITY_SECONDS);
     } catch {
       // error displayed via store
     } finally {
@@ -158,7 +184,7 @@ export const OTPVerificationScreen = () => {
         <Button
           title={t('otp.btn_verify')}
           onPress={handleVerify}
-          disabled={!validateOTP(otp) || isLoading}
+          disabled={!validateOTP(otp) || isLoading || otpExpired}
           loading={isLoading}
         />
         <TouchableOpacity onPress={() => smartGoBack()} style={styles.changeRow} accessibilityRole="button" accessibilityLabel={t('otp.a11yChangePhone', 'Change phone number')}>

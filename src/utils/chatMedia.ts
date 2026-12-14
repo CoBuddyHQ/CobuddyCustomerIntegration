@@ -8,7 +8,7 @@ const PLACEHOLDER_TEXTS = new Set([
 
 export function resolveChatMediaUrl(
   rawUrl: string | null | undefined,
-  apiBaseUrl: string,
+  apiBaseUrl?: string | null,
 ): string | null {
   if (!rawUrl || typeof rawUrl !== 'string') return null;
   const trimmed = rawUrl.trim();
@@ -22,18 +22,26 @@ export function resolveChatMediaUrl(
     return trimmed;
   }
 
+  const safeBase = typeof apiBaseUrl === 'string' ? apiBaseUrl : '';
+  const origin = safeBase.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
+
   if (/^https?:\/\//i.test(trimmed)) {
     // Android release builds forbid cleartext HTTP; upgrade hosted Azure origins to HTTPS
     if (/^http:\/\/[^/]*azurewebsites\.net/i.test(trimmed)) {
       return trimmed.replace(/^http:\/\//i, 'https://');
     }
+    if (origin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(trimmed)) {
+      return trimmed.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, origin);
+    }
     return trimmed;
   }
 
-  const origin = apiBaseUrl.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
+  if (!origin) return trimmed;
   const normalizedPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
   return `${origin}${normalizedPath}`;
 }
+
+export const resolveMediaUrl = resolveChatMediaUrl;
 
 export function extractLegacyAttachment(
   attachmentUrl: string | null | undefined,
