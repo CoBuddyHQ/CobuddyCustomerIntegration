@@ -3,17 +3,19 @@ import renderer, { act } from 'react-test-renderer';
 import { TextInput } from 'react-native';
 import { SessionPreviewModal } from '../screens/booking/testMode/SessionPreviewModal';
 import * as liveSessions from '../services/api/session.api';
+import * as reviews from '../services/api/reviews.api';
 import * as bookings from '../services/api/booking.api';
 import { ActiveSessionScreen } from '../screens/session/ActiveSessionScreen';
 import '../i18n';
 
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 
-it('runs the beta check-in screen without contacting either live service', async () => {
+it('runs beta check-in, session end and review without live writes', async () => {
   const spies = [
     jest.spyOn(bookings, 'getBooking'), jest.spyOn(liveSessions, 'getSessionForBooking'),
     jest.spyOn(liveSessions, 'getSessionById'), jest.spyOn(liveSessions, 'checkIn'),
-    jest.spyOn(liveSessions, 'getCurrentSession'),
+    jest.spyOn(liveSessions, 'getCurrentSession'), jest.spyOn(liveSessions, 'endSession'),
+    jest.spyOn(liveSessions, 'extendSession'), jest.spyOn(reviews, 'createReview'),
   ];
   let tree!: renderer.ReactTestRenderer;
   try {
@@ -36,6 +38,18 @@ it('runs the beta check-in screen without contacting either live service', async
     const start = tree.root.findAll(el => el.props.accessibilityLabel === 'Start test session' && el.props.onPress)[0];
     await act(async () => { start.props.onPress(); await flush(); });
     expect(tree.root.findAllByType(ActiveSessionScreen)).toHaveLength(1);
+    async function press(label: string) {
+      const action = tree.root.findAll(el => el.props.accessibilityLabel === label && el.props.onPress)[0];
+      expect(action).toBeDefined();
+      await act(async () => { await action.props.onPress(); await flush(); });
+    }
+    await press('End Early');
+    expect(JSON.stringify(tree.toJSON())).toContain('End this test only');
+    await press('Confirm & End Session');
+    await press('Rate & Review Companion');
+    await press('Review');
+    await press('Finish test review');
+    expect(JSON.stringify(tree.toJSON())).toContain('Test complete');
     spies.forEach(spy => expect(spy).not.toHaveBeenCalled());
   } finally {
     if (tree) await act(async () => tree.unmount());

@@ -643,7 +643,7 @@ export const ActiveSessionScreen = () => {
               {isTimedOut ? t('completeMeetup', 'Complete Meetup') : t('endEarly', 'End Early')}
             </Text>
             <Text style={[styles.actionBtnSecondarySub, isTimedOut && { color: theme.colors.primary }]}>
-              {isTimedOut ? t('reviewAndPay', 'Finish and review') : t('proRataCharges', 'Wrap up meetup')}
+              {preview ? 'No charge' : isTimedOut ? t('reviewAndPay', 'Finish and review') : t('proRataCharges', 'Wrap up meetup')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -722,7 +722,7 @@ export const ActiveSessionScreen = () => {
               </TouchableOpacity>
             </View>
             <Text style={styles.modalDesc}>
-              Choose how much extra time to add at your booked hourly rate:
+              {preview ? 'Test extension only. No charge or real time change.' : 'Choose how much extra time to add at your booked hourly rate:'}
             </Text>
 
             <View style={{ gap: 10, marginBottom: 20 }}>
@@ -741,7 +741,7 @@ export const ActiveSessionScreen = () => {
                     accessibilityRole="button"
                   >
                     <Text style={[styles.extensionTime, activeOpt && { color: theme.colors.primary }]}>+{mins} minutes</Text>
-                    <Text style={[styles.extensionPrice, activeOpt && { color: theme.colors.primary }]}>₹{extraCost.toLocaleString('en-IN')}</Text>
+                    <Text style={[styles.extensionPrice, activeOpt && { color: theme.colors.primary }]}>{preview ? '₹0 · Test' : `₹${extraCost.toLocaleString('en-IN')}`}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -774,7 +774,7 @@ export const ActiveSessionScreen = () => {
             
             <View style={styles.warningBox}>
               <Icon name="alert-circle-outline" size={20} color={theme.colors.warning} />
-              <Text style={styles.warningBoxText}>{t('endingNowWillReleaseEscrow', 'Ending the session now will finalize your meetup and notify your companion.')}</Text>
+              <Text style={styles.warningBoxText}>{preview ? 'End this test only. No payment, payout or notification will be sent.' : t('endingNowWillReleaseEscrow', 'Ending the session now will finalize your meetup and notify your companion.')}</Text>
             </View>
 
             <View style={{ gap: 8, marginBottom: 24 }}>

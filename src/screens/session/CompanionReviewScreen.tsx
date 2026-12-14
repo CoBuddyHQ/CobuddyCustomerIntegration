@@ -157,7 +157,7 @@ export const CompanionReviewScreen = () => {
 
           {/* Public Review */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>{t('publicReviewLabel', 'PUBLIC REVIEW (OPTIONAL)')}</Text>
+            <Text style={styles.inputLabel}>{preview ? 'TEST REVIEW · NOT POSTED' : t('publicReviewLabel', 'PUBLIC REVIEW (OPTIONAL)')}</Text>
             <TextInput
               style={styles.textArea}
               placeholder={t('placeholder.PublicReview', 'Share your experience to help the community...')}
@@ -172,7 +172,7 @@ export const CompanionReviewScreen = () => {
 
           {/* Private Feedback */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>{t('privateFeedbackLabel', 'PRIVATE FEEDBACK TO COBUDDY TEAM (OPTIONAL)')}</Text>
+            <Text style={styles.inputLabel}>{preview ? 'TEST FEEDBACK · NOT SENT' : t('privateFeedbackLabel', 'PRIVATE FEEDBACK TO COBUDDY TEAM (OPTIONAL)')}</Text>
             <TextInput
               style={styles.textArea}
               placeholder={t('placeholder.PrivateFeedback', 'Any private comments or safety concerns...')}
