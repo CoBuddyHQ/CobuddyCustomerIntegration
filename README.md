@@ -300,13 +300,13 @@ npm test -- --watch
 # Run TypeScript type-checking
 npx tsc --noEmit
 ```
-* **Current Status**: **20 / 20 Jest suites (70 / 70 tests) passing**, **0 TypeScript errors**.
+* **Current Status**: **35 / 35 Jest suites (123 / 123 tests) passing**, **0 TypeScript errors**.
 
 ---
 
 ## 10. Android Beta Releases, CI/CD & Auto-Updates
 
-* **Download Customer Android Beta APKs**: [GitHub Releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) *(latest signed beta pre-releases & SHA-256 checksums)*
+* **Download Customer Android Beta APKs**: [GitHub Releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Latest: [CoBuddy-Customer-v1.0.34.apk](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.34/CoBuddy-Customer-v1.0.34.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.34/CoBuddy-Customer-v1.0.34.apk.sha256)
 * **Automated CI/CD Workflow**: [CoBuddy Customer Android Beta Release](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/actions/workflows/android-beta-release.yml) — runs TypeScript + Jest checks on `main`, signs the APK using the configured `COBUDDY_RELEASE_*` repository secrets, saves the signed APK as a workflow artifact, and publishes versioned pre-releases (`v1.0.<run_number>`).
 * **In-App Update Checker**: On Android startup/foreground, [`GitHubUpdatePrompt`](src/components/system/GitHubUpdatePrompt.tsx) queries GitHub Releases via [`releaseUpdates.ts`](src/services/releaseUpdates.ts) against [`CURRENT_RELEASE_VERSION`](src/config/releaseBuild.ts) and prompts testers to download newer signed APKs (Android confirms installation).
 * **Signing & Release Setup Guide**: See [docs/ANDROID_AUTO_UPDATE.md](docs/ANDROID_AUTO_UPDATE.md).
