@@ -240,6 +240,8 @@ export const CompanionProfileScreen = ({
       params: {
         companionId,
         companionName: profile.name,
+        companionCity: profile.city,
+        companionServiceCities: profile.serviceCities,
         preselectedActivityId: selectedService?.activityId,
         companionServices: profile.services.map((s) => ({
           id: s.id,
