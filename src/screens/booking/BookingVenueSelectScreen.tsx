@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   View,
@@ -20,7 +20,10 @@ import { selectSetDraftBooking } from '../../store/selectors/bookingSelectors';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { extractErrorDetails } from '../../utils/errorHandler';
-import { getVenues, syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
+import { getVenues, syncRemoteConfigAndMasterData, type VenueItem } from '../../services/api/discovery.api';
+import { getPublishedVenueCities, loadCuratedVenues } from '../../utils/bookingVenueScope';
+
+type DisplayVenue = VenueItem & { type: string; icon: string };
 
 function resolveVenueIcon(placeType?: string): string {
   const up = (placeType || '').toUpperCase();
@@ -41,9 +44,13 @@ export const BookingVenueSelectScreen = () => {
   const setDraftBooking = useBookingStore(selectSetDraftBooking);
   const admin = useAdminValues();
 
-  const { activity, companionId, companionName, companionHourlyRate } = route.params || {};
+  const { activity, companionId, companionName, companionCity, companionServiceCities, companionHourlyRate } = route.params || {};
+  const venueCities = useMemo(
+    () => getPublishedVenueCities(companionCity, companionServiceCities),
+    [companionCity, companionServiceCities],
+  );
 
-  const [venues, setVenues] = useState<any[]>([]);
+  const [venues, setVenues] = useState<DisplayVenue[]>([]);
   const [isLoadingVenues, setIsLoadingVenues] = useState(true);
   const [venuesError, setVenuesError] = useState<string | null>(null);
   const [selectedVenueId, setSelectedVenueId] = useState<string | null>(null);
@@ -55,8 +62,9 @@ export const BookingVenueSelectScreen = () => {
       let isMounted = true;
       setIsLoadingVenues(true);
       setVenuesError(null);
+      setVenues([]);
       syncRemoteConfigAndMasterData(true).catch(() => {});
-      getVenues()
+      loadCuratedVenues(venueCities, getVenues)
         .then((remoteVenues) => {
           if (isMounted && Array.isArray(remoteVenues)) {
             const formatted = remoteVenues.map((v) => ({
@@ -74,26 +82,26 @@ export const BookingVenueSelectScreen = () => {
           if (isMounted) setIsLoadingVenues(false);
         });
       return () => { isMounted = false; };
-    }, [])
+    }, [venueCities])
   );
 
   const handleBack = () => {
     smartGoBack();
   };
 
+  const selectedVenue = !isLoadingVenues ? venues.find(v => v.id === selectedVenueId) : undefined;
+
   const handleNext = () => {
-    if (!selectedVenueId) return;
-    
-    const venue = venues.find(v => v.id === selectedVenueId);
+    const venue = selectedVenue;
     if (!venue) return;
 
     setDraftBooking({
       venue: {
         venueId: venue.id,
         name: venue.name,
-        area: (venue as any).area || '',
-        city: (venue as any).city || (!(venue as any).cityId ? 'Bengaluru' : ''),
-        cityId: (venue as any).cityId,
+        area: venue.area || '',
+        city: venue.city || '',
+        cityId: venue.cityId,
         isApproved: true,
         venueType: venue.type || venue.placeType || 'cafe',
         meetingPoint: venue.name,
@@ -111,8 +119,9 @@ export const BookingVenueSelectScreen = () => {
   };
 
   const filteredVenues = venues.filter(venue => {
-    const matchesSearch = venue.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          venue.address.toLowerCase().includes(searchQuery.toLowerCase());
+    const search = searchQuery.trim().toLowerCase();
+    const matchesSearch = [venue.name, venue.address, venue.city]
+      .some((value) => value?.toLowerCase().includes(search));
     const venueType = (venue.type || venue.placeType || '').toLowerCase();
     const filterType = (selectedPlaceType || '').toLowerCase();
     const matchesType = selectedPlaceType ? venueType === filterType || (venue.placeType || '').toUpperCase() === (selectedPlaceType || '').toUpperCase() : true;
@@ -179,6 +188,9 @@ export const BookingVenueSelectScreen = () => {
         </View>
 
         <Text style={styles.sectionTitle}>{t('sectionTitle', 'Curated Safe Venues')}</Text>
+        {venueCities.length > 0 && (
+          <Text style={styles.venueAddress}>{t('publishedVenueCities', 'Service cities: {{cities}}', { cities: venueCities.join(', ') })}</Text>
+        )}
 
         <View style={styles.listContainer}>
           {isLoadingVenues && venues.length === 0 ? (
@@ -192,7 +204,9 @@ export const BookingVenueSelectScreen = () => {
             </Text>
           ) : filteredVenues.length === 0 ? (
             <Text accessibilityRole="alert" style={{ color: theme.colors.textSecondary, marginBottom: 12 }}>
-              Verified venue listings are unavailable for this selection.
+              {venueCities.length > 0 && !searchQuery && !selectedPlaceType
+                ? t('noVerifiedVenuesInServiceCities', 'No verified venues are listed in these service cities yet.')
+                : t('noMatchingVenues', 'Verified venue listings are unavailable for this selection.')}
             </Text>
           ) : null}
           {filteredVenues.map((venue) => {
@@ -212,6 +226,7 @@ export const BookingVenueSelectScreen = () => {
                 <View style={styles.cardContent}>
                   <Text style={styles.venueName}>{venue.name}</Text>
                   <Text style={styles.venueAddress}>{venue.address}</Text>
+                  {!!venue.city && <Text style={styles.venueAddress}>{venue.city}</Text>}
                   <View style={styles.badge}>
                     <Icon name="shield-check" size={14} color={theme.colors.success} />
                     <Text style={styles.badgeText}>{t('safePublicLocation', 'Safe Public Location')}</Text>
@@ -229,8 +244,8 @@ export const BookingVenueSelectScreen = () => {
       {/* Footer / CTA */}
       <View style={styles.footer}>
         <TouchableOpacity
-          style={[styles.nextBtn, !selectedVenueId && styles.nextBtnDisabled]}
-          disabled={!selectedVenueId}
+          style={[styles.nextBtn, !selectedVenue && styles.nextBtnDisabled]}
+          disabled={!selectedVenue}
           onPress={handleNext}
           activeOpacity={0.8}
           accessibilityRole="button"

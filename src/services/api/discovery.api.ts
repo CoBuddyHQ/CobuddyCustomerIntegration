@@ -403,6 +403,7 @@ export interface VenueItem {
   address: string;
   placeType: string;
   cityId?: string;
+  city?: string;
   lat?: number;
   lng?: number;
   icon?: string;

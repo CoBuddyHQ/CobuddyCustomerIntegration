@@ -26,6 +26,8 @@ export const BookingActivitySelectScreen = () => {
   const {
     companionId,
     companionName,
+    companionCity,
+    companionServiceCities,
     preselectedActivityId,
     companionServices,
     companionHourlyRate,
@@ -117,6 +119,8 @@ export const BookingActivitySelectScreen = () => {
       activity: selectedActivity,
       companionId,
       companionName,
+      companionCity,
+      companionServiceCities,
       companionHourlyRate,
     });
   };

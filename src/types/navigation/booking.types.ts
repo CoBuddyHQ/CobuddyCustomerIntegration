@@ -21,6 +21,8 @@ export interface BookingStackParamList {
   BookingActivitySelectScreen: {
     companionId?: string;
     companionName?: string;
+    companionCity?: string | null;
+    companionServiceCities?: string[];
     preselectedActivityId?: string;
     companionServices?: Array<{ id: string; activityId: string; activity: string; hourlyRate: number; icon: string }>;
     companionHourlyRate?: number | null;
@@ -30,6 +32,7 @@ export interface BookingStackParamList {
     companionId?: string;
     companionName?: string;
     companionCity?: string | null;
+    companionServiceCities?: string[];
     companionHourlyRate?: number | null;
   } | undefined;
   BookingTimeSelectScreen: {

@@ -35,6 +35,7 @@ export interface NormalizedCompanionProfile {
   personality: string[];
   hobbies: string[];
   serviceAreas: string[];
+  serviceCities: string[];
   services: CompanionServiceRate[];
   hasBookableRates: boolean;
   hasCategories: boolean;
@@ -465,6 +466,9 @@ export function buildNormalizedCompanionProfile(
     personality,
     hobbies,
     serviceAreas,
+    serviceCities: Array.isArray(raw.serviceAreas)
+      ? [...new Set(raw.serviceAreas.map((area) => String(area?.city || '').trim()).filter(Boolean))]
+      : [],
     services,
     hasBookableRates,
     hasCategories: Array.isArray(raw.categories) && raw.categories.length > 0,
