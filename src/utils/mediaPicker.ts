@@ -115,6 +115,28 @@ export async function requestPickerPermission(
   }
 }
 
+export const UPLOAD_QUALITY_KEY = '@cobuddy_media_quality';
+
+export async function getPhotoUploadOptions(fallbackQuality: PhotoQuality = 0.8) {
+  let quality: PhotoQuality = fallbackQuality;
+  let maxDimension = 1600;
+  try {
+    const savedQuality = await AsyncStorage.getItem(UPLOAD_QUALITY_KEY);
+    if (savedQuality === 'Data Saver') {
+      quality = 0.6;
+      maxDimension = 1024;
+    } else if (savedQuality === 'High Quality') {
+      quality = 0.9;
+      maxDimension = 2048;
+    } else if (savedQuality === 'Standard') {
+      quality = 0.8;
+    }
+  } catch {
+    // Preserve the caller's fallback if settings storage is unavailable.
+  }
+  return { quality, maxWidth: maxDimension, maxHeight: maxDimension };
+}
+
 export async function pickMedia(
   mode: PickerMode,
   options?: {
@@ -136,30 +158,9 @@ export async function pickMedia(
     if (!granted) return null;
   }
 
-  const UPLOAD_QUALITY_KEY = '@cobuddy_media_quality';
-  let resolvedQuality: PhotoQuality = options?.quality ?? 0.8;
-  let resolvedMaxDim = 1600;
-  try {
-    const savedQuality = await AsyncStorage.getItem(UPLOAD_QUALITY_KEY);
-    if (savedQuality === 'Data Saver') {
-      resolvedQuality = 0.6;
-      resolvedMaxDim = 1024;
-    } else if (savedQuality === 'High Quality') {
-      resolvedQuality = 0.9;
-      resolvedMaxDim = 2048;
-    } else if (savedQuality === 'Standard') {
-      resolvedQuality = 0.8;
-      resolvedMaxDim = 1600;
-    }
-  } catch {
-    // Fallback to defaults if AsyncStorage is unavailable
-  }
-
   const pickerOptions = {
     mediaType: requestedMediaType,
-    quality: resolvedQuality,
-    maxWidth: resolvedMaxDim,
-    maxHeight: resolvedMaxDim,
+    ...(await getPhotoUploadOptions(options?.quality)),
     videoQuality: options?.videoQuality ?? 'medium',
     durationLimit: options?.durationLimit ?? 15,
   };

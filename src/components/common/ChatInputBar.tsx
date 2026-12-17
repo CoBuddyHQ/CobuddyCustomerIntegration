@@ -11,7 +11,7 @@ import { theme } from '../../theme';
 import apiClient from '../../services/api/apiClient';
 import { profileApi, bookingApi } from '../../services/api';
 import { extractErrorMessage } from '../../utils/errorHandler';
-import { requestPickerPermission } from '../../utils/mediaPicker';
+import { getPhotoUploadOptions, requestPickerPermission } from '../../utils/mediaPicker';
 
 interface PendingMediaPreview {
   uri: string;
@@ -110,14 +110,13 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
         if (!hasPermission) return;
       }
 
+      const photoOptions = await getPhotoUploadOptions();
       const pickerRes =
         mode === 'camera'
-          ? await launchCamera({ mediaType: 'photo', quality: 0.8, maxWidth: 1600, maxHeight: 1600 })
+          ? await launchCamera({ mediaType: 'photo', ...photoOptions })
           : await launchImageLibrary({
               mediaType: mode === 'media' ? 'mixed' : 'photo',
-              quality: 0.8,
-              maxWidth: 1600,
-              maxHeight: 1600,
+              ...photoOptions,
             });
       if (pickerRes.didCancel || !pickerRes.assets?.[0]?.uri) return;
       if (pickerRes.errorCode) {
