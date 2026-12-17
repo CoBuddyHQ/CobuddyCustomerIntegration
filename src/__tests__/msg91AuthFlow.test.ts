@@ -1,5 +1,12 @@
 import { OTPWidget } from '@msg91comm/sendotp-react-native';
 import * as authApi from '../services/api/auth.api';
+jest.mock('../services/api/discovery.api', () => {
+  const actual = jest.requireActual('../services/api/discovery.api');
+  return {
+    ...actual,
+    syncRemoteConfigAndMasterData: jest.fn().mockResolvedValue(null),
+  };
+});
 import { useAuthStore } from '../store/slices/authStore';
 import { resetMsg91InitializationForTest } from '../services/auth/msg91Widget';
 

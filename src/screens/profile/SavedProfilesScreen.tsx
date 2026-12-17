@@ -158,6 +158,7 @@ export const SavedProfilesScreen = () => {
   const [selectedProfile, setSelectedProfile] = useState<NormalizedSavedProfile | null>(null);
   const [showSheet, setShowSheet] = useState(false);
   const [failedImageIds, setFailedImageIds] = useState<Record<string, boolean>>({});
+  const [loadedImageIds, setLoadedImageIds] = useState<Record<string, boolean>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadFavorites = useCallback((isPull = false) => {
@@ -273,9 +274,11 @@ export const SavedProfilesScreen = () => {
       accessibilityLabel={t('a11yGoToCompanionprofile', `Open ${item.name}`)}
     >
       <View style={styles.imagePlaceholder}>
+        <Icon name="account" size={40} color="rgba(255,255,255,0.25)" />
         {item.photoUri && !failedImageIds[item.id] ? (
           <Image
             source={{ uri: item.photoUri }}
+            onLoad={() => setLoadedImageIds((prev) => ({ ...prev, [item.id]: true }))}
             onError={() => setFailedImageIds((prev) => ({ ...prev, [item.id]: true }))}
             style={{
               width: '100%',
@@ -283,12 +286,11 @@ export const SavedProfilesScreen = () => {
               position: 'absolute',
               borderTopLeftRadius: 16,
               borderTopRightRadius: 16,
+              opacity: loadedImageIds[item.id] ? 1 : 0,
             }}
             resizeMode="cover"
           />
-        ) : (
-          <Icon name="account" size={40} color="rgba(255,255,255,0.25)" />
-        )}
+        ) : null}
         <TouchableOpacity
           style={styles.bookmarkBtn}
           activeOpacity={0.7}

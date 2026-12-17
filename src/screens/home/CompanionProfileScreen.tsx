@@ -72,6 +72,7 @@ export const CompanionProfileScreen = ({
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [failedPhotoUrls, setFailedPhotoUrls] = useState<Record<string, boolean>>({});
+  const [loadedPhotoUrls, setLoadedPhotoUrls] = useState<Record<string, boolean>>({});
   const [showMenuSheet, setShowMenuSheet] = useState(false);
   const [expandedReviews, setExpandedReviews] = useState(false);
 
@@ -107,6 +108,7 @@ export const CompanionProfileScreen = ({
     setSelectedServiceId(null);
     setActivePhotoIndex(0);
     setFailedPhotoUrls({});
+    setLoadedPhotoUrls({});
     setExpandedReviews(false);
     setLoading(true);
     scrollY.setValue(0);
@@ -469,16 +471,36 @@ export const CompanionProfileScreen = ({
               </View>
             ) : (
               visiblePhotos.map((photoUrl: string) => (
-                <Image
-                  key={photoUrl}
-                  source={{ uri: photoUrl }}
-                  onError={() =>
-                    setFailedPhotoUrls((prev) =>
-                      prev[photoUrl] ? prev : { ...prev, [photoUrl]: true },
-                    )
-                  }
-                  style={[styles.heroImage, { width, height: heroHeight }]}
-                />
+                <View key={photoUrl} style={{ width, height: heroHeight }}>
+                  {!loadedPhotoUrls[photoUrl] && (
+                    <View style={[styles.heroFallback, StyleSheet.absoluteFill]}>
+                      <View style={styles.heroFallbackRing}>
+                        <Text style={styles.heroFallbackInitial}>
+                          {profile.name.charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                      <Text style={styles.heroFallbackCaption}>Verified Profile</Text>
+                    </View>
+                  )}
+                  <Image
+                    source={{ uri: photoUrl }}
+                    onLoad={() =>
+                      setLoadedPhotoUrls((prev) =>
+                        prev[photoUrl] ? prev : { ...prev, [photoUrl]: true },
+                      )
+                    }
+                    onError={() =>
+                      setFailedPhotoUrls((prev) =>
+                        prev[photoUrl] ? prev : { ...prev, [photoUrl]: true },
+                      )
+                    }
+                    style={[
+                      styles.heroImage,
+                      { width, height: heroHeight },
+                      !loadedPhotoUrls[photoUrl] && styles.heroImageHidden,
+                    ]}
+                  />
+                </View>
               ))
             )}
           </Animated.ScrollView>
@@ -1165,12 +1187,15 @@ const styles = StyleSheet.create({
   heroImage: {
     resizeMode: 'cover',
   },
+  heroImageHidden: {
+    opacity: 0,
+  },
   heroFallback: {
     backgroundColor: '#12152A',
     alignItems: 'center',
     justifyContent: 'flex-start',
-    paddingTop: 88,
-    gap: 12,
+    paddingTop: 52,
+    gap: 10,
   },
   heroFallbackRing: {
     width: 108,

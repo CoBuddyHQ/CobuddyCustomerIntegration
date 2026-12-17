@@ -155,6 +155,7 @@ export const ProfileScreen = () => {
             </View>
             
             <View style={styles.heroGradient} />
+            <View pointerEvents="none" style={styles.heroBottomScrim} />
 
             {/* Top Right Actions */}
             <View style={styles.heroActions}>
@@ -487,9 +488,10 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
   },
-  heroImgBg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 28, backgroundColor: '#121528' },
-  heroAvatarPlaceholder: { width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(212,175,55,0.14)', borderWidth: 1.5, borderColor: 'rgba(212,175,55,0.45)', alignItems: 'center', justifyContent: 'center' },
-  heroGradient: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(11,13,26,0.38)' },
+  heroImgBg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'flex-start', backgroundColor: '#121528' },
+  heroAvatarPlaceholder: { marginTop: 28, width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(212,175,55,0.14)', borderWidth: 1.5, borderColor: 'rgba(212,175,55,0.45)', alignItems: 'center', justifyContent: 'center' },
+  heroGradient: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(11,13,26,0.44)' },
+  heroBottomScrim: { position: 'absolute', top: '36%', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(11,13,26,0.72)' },
   heroActions: { position: 'absolute', top: 16, right: 16, flexDirection: 'row', gap: 10, zIndex: 2 },
   heroBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.8)', alignItems: 'center', justifyContent: 'center' },
   heroBottom: { position: 'absolute', bottom: 20, left: 20, right: 20, gap: 8, zIndex: 2 },

@@ -81,6 +81,7 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
 }: CompanionCardProps) => {
   const { t } = useTranslation('common');
   const [failedUrls, setFailedUrls] = React.useState<Record<string, boolean>>({});
+  const [loadedUrls, setLoadedUrls] = React.useState<Record<string, boolean>>({});
   const displayTitleName = name || displayName || 'Companion';
   const displayInitials = initials || displayTitleName.charAt(0).toUpperCase() || 'C';
   const photoCandidates = React.useMemo(() => {
@@ -103,6 +104,7 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
   const resolvedPhoto = photoCandidates.find((u) => !failedUrls[u]);
   React.useEffect(() => {
     setFailedUrls({});
+    setLoadedUrls({});
   }, [id]);
   const resolvedTitle = title || tagline || city || 'Verified Companion';
   const computedReviews = typeof reviews === 'object'
@@ -123,17 +125,24 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
         
         {/* Avatar */}
         <View style={styles.avatarContainer}>
-          {resolvedPhoto ? (
-            <Image
-              source={{ uri: resolvedPhoto }}
-              onError={() => setFailedUrls((prev) => ({ ...prev, [resolvedPhoto]: true }))}
-              style={styles.avatarImage}
-            />
-          ) : (
-            <View style={styles.avatarPlaceholder}>
-              <Text style={styles.avatarInitials}>{displayInitials}</Text>
-            </View>
-          )}
+          <View style={styles.avatarPlaceholder}>
+            <Text style={styles.avatarInitials}>{displayInitials}</Text>
+            {resolvedPhoto ? (
+              <Image
+                source={{ uri: resolvedPhoto }}
+                onLoad={() =>
+                  setLoadedUrls((prev) => (prev[resolvedPhoto] ? prev : { ...prev, [resolvedPhoto]: true }))
+                }
+                onError={() =>
+                  setFailedUrls((prev) => (prev[resolvedPhoto] ? prev : { ...prev, [resolvedPhoto]: true }))
+                }
+                style={[
+                  styles.avatarImageOverlay,
+                  loadedUrls[resolvedPhoto] ? styles.avatarImageVisible : styles.avatarImageHidden,
+                ]}
+              />
+            ) : null}
+          </View>
         </View>
 
         {/* Info Column */}
@@ -219,12 +228,20 @@ const styles = StyleSheet.create({
   avatarContainer: {
     marginRight: 16,
   },
-  avatarImage: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 2,
-    borderColor: theme.colors.primary,
+  avatarImageOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+    borderRadius: 30,
+  },
+  avatarImageVisible: {
+    opacity: 1,
+    backgroundColor: theme.colors.background,
+  },
+  avatarImageHidden: {
+    opacity: 0,
   },
   avatarPlaceholder: {
     width: 64,
@@ -235,6 +252,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background,
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
   },
   avatarInitials: {
     fontSize: 24,
