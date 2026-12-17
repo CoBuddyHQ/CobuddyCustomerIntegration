@@ -254,7 +254,7 @@ export const DataCacheScreen = () => {
             <View style={[styles.row, styles.borderBottom]}>
                 <View style={styles.meta}>
                     <Text style={styles.title}>{t('autoDownload', 'Auto-Download Media')}</Text>
-                    <Text style={styles.sub}>{t('autoDownloadSub', 'Automatically download photos on Wi-Fi')}</Text>
+                    <Text style={styles.sub}>Preference saved on this device only — Wi-Fi-only image caching is not active yet.</Text>
                 </View>
                 <CustomSwitch value={autoDownload} onValueChange={handleToggleAutoDownload} label={t('a11yAutoDownloadToggle', 'Toggle auto-download media on Wi-Fi')} />
             </View>

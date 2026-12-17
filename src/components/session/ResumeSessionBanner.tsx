@@ -38,9 +38,25 @@ export const ResumeSessionBanner: React.FC = () => {
       const isAwaiting = st === 'checked_in';
       const hasValidClock = isAwaiting ? true : Boolean(resolveSessionClock(cur));
       if (cur?.id && LIVE_SESSION_STATUSES.has(st) && !cur.endedAt && !terminalBooking && hasValidClock) {
-        setLiveSession(cur);
+        setLiveSession((prev) => {
+          if (
+            prev &&
+            prev.id === cur.id &&
+            prev.status === cur.status &&
+            prev.startedAt === cur.startedAt &&
+            prev.durationMinutes === cur.durationMinutes &&
+            prev.extensionMinutes === cur.extensionMinutes &&
+            prev.endedAt === cur.endedAt &&
+            prev.passCode === cur.passCode &&
+            prev.booking?.bookingRef === cur.booking?.bookingRef &&
+            prev.booking?.status === cur.booking?.status
+          ) {
+            return prev;
+          }
+          return cur;
+        });
       } else {
-        setLiveSession(null);
+        setLiveSession((prev) => (prev === null ? prev : null));
       }
     } catch {
       // Preserve last verified session on transient network failure; explicit terminal status or null clears it.
@@ -77,11 +93,13 @@ export const ResumeSessionBanner: React.FC = () => {
     };
   }, [refreshActiveSession]);
 
+  const liveSessionId = liveSession?.id ?? null;
+  const liveSessionStatus = liveSession?.status ?? null;
   useEffect(() => {
-    if (!liveSession || liveSession.status === 'checked_in') return;
+    if (!liveSessionId || liveSessionStatus === 'checked_in') return;
     const timer = setInterval(() => setTickNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [liveSession]);
+  }, [liveSessionId, liveSessionStatus]);
 
   if (!liveSession) return null;
 
@@ -115,7 +133,7 @@ export const ResumeSessionBanner: React.FC = () => {
           <View style={styles.pulseDot} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>
+          <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">
             {awaitingCode ? 'Awaiting verification' : 'Resume Session'} · {liveSession.companionName || 'Live Meetup'}
           </Text>
           <Text style={styles.sub}>
@@ -127,7 +145,7 @@ export const ResumeSessionBanner: React.FC = () => {
         </View>
       </View>
       <View style={styles.ctaPill}>
-        <Text style={styles.ctaText}>{awaitingCode ? 'Show code' : 'Resume Session'}</Text>
+        <Text style={styles.ctaText}>{awaitingCode ? 'Show code' : 'Resume'}</Text>
         <Icon name="arrow-right" size={14} color={theme.colors.background} />
       </View>
     </TouchableOpacity>
@@ -182,6 +200,7 @@ const styles = StyleSheet.create({
   ctaPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 4,
     backgroundColor: theme.colors.primary,
     paddingHorizontal: 10,

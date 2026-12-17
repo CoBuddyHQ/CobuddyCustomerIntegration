@@ -224,7 +224,7 @@ export const BookingSummaryScreen = () => {
         <View style={[styles.progressBar, { width: '100%' }]} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{t('title', 'Review your Request')}</Text>
         <Text style={styles.subtitle}>{t('subtitle', 'Please confirm the details below before sending your request.')}</Text>
 
@@ -238,7 +238,11 @@ export const BookingSummaryScreen = () => {
               <Text style={styles.summaryValue}>{activityTitle || t('activityUnavailable', 'Activity unavailable')}</Text>
             </View>
             <Text style={styles.priceValue}>
-              {priceQuote ? '₹' + Math.round(priceQuote.baseRate).toLocaleString('en-IN') + '/hr' : 'Unavailable'}
+              {isLoadingQuote
+                ? 'Loading…'
+                : priceQuote
+                  ? '₹' + Math.round(priceQuote.baseRate).toLocaleString('en-IN') + '/hr'
+                  : 'Rate unavailable'}
             </Text>
           </View>
 
@@ -415,7 +419,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 24,
-    paddingBottom: 72,
+    paddingBottom: 120,
   },
   title: {
     fontSize: 28,
@@ -472,6 +476,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
     color: theme.colors.primary,
+    marginLeft: 10,
+    flexShrink: 0,
   },
   divider: {
     height: 1,

@@ -13,6 +13,7 @@ import {
   Switch,
   Platform,
   PermissionsAndroid,
+  AppState,
   Linking,
   DeviceEventEmitter,
 } from 'react-native';
@@ -237,16 +238,24 @@ export const ActiveSessionScreen = () => {
   
   const timeoutPromptedRef = useRef(false);
   const hasNavigatedRef = useRef(false);
+  const companionNameRef = useRef(companionName);
+  companionNameRef.current = companionName;
+  const loadedKeyRef = useRef<string | null>(null);
 
   // Pulse Animation for LIVE badge
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
+    const requestedSessionId = route.params?.sessionId;
+    const requestedBookingId = route.params?.bookingId;
+    const loadKey = `${requestedSessionId || ''}|${requestedBookingId || ''}`;
+    if (loadedKeyRef.current === loadKey) {
+      return;
+    }
+    loadedKeyRef.current = loadKey;
     let isMounted = true;
     const loadSession = async () => {
       try {
-        const requestedSessionId = route.params?.sessionId;
-        const requestedBookingId = route.params?.bookingId;
         let specific: Session | null = null;
         if (requestedSessionId) {
           specific = await sessionApi.getSessionById(requestedSessionId);
@@ -261,7 +270,7 @@ export const ActiveSessionScreen = () => {
             navigation.replace('SessionCompleteScreen', {
               bookingId: route.params?.bookingId || specific?.bookingId,
               companionId: route.params?.companionId || specific?.companionId,
-              companionName,
+              companionName: companionNameRef.current,
               sessionId: requestedSessionId,
               sessionStatus: specific.status,
             });
@@ -273,12 +282,24 @@ export const ActiveSessionScreen = () => {
         const specificStatus = String(specific?.status || '').toLowerCase();
         const session = (specific && LIVE_ACTIVE_STATUSES.includes(specificStatus))
           ? specific
-          : await sessionApi.getCurrentSession();
+          : specific
+            ? specific
+            : await sessionApi.getCurrentSession();
         if (!isMounted) return;
         const resolvedStatus = String(session?.status || '').toLowerCase();
         if (requestedSessionId && session?.id !== requestedSessionId && session?.bookingId !== requestedSessionId) {
           DeviceEventEmitter?.emit?.('cobuddy:session-cleared');
           setSessionLoadState('unavailable');
+          return;
+        }
+        if (session && resolvedStatus === 'checked_in' && !hasNavigatedRef.current) {
+          hasNavigatedRef.current = true;
+          navigation.replace('ArrivalCheckInScreen', {
+            sessionId: session.id,
+            bookingId: session.bookingId || route.params?.bookingId,
+            companionId: session.companionId || route.params?.companionId,
+            companionName: session.companionName || companionNameRef.current,
+          });
           return;
         }
         const isActive = Boolean(session && LIVE_ACTIVE_STATUSES.includes(resolvedStatus));
@@ -306,32 +327,38 @@ export const ActiveSessionScreen = () => {
     };
     loadSession();
 
-    Animated.loop(
+    const pulseLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, { toValue: 0.2, duration: 1000, useNativeDriver: true }),
         Animated.timing(pulseAnim, { toValue: 1, duration: 1000, useNativeDriver: true })
       ])
-    ).start();
+    );
+    pulseLoop.start();
 
-    return () => { isMounted = false; };
-  }, [pulseAnim, route.params?.sessionId, route.params?.bookingId, route.params?.companionId, companionName, navigation]);
+    return () => {
+      isMounted = false;
+      pulseLoop.stop();
+    };
+  }, [pulseAnim, route.params?.sessionId, route.params?.bookingId, route.params?.companionId, navigation]);
+
+  const activeClock = resolveSessionClock(sessionData);
+  const timerStartedAtMs = activeClock?.startedAtMs ?? null;
+  const timerDurationSeconds = activeClock?.durationSeconds ?? null;
 
   useEffect(() => {
-    if (sessionLoadState !== 'ready' || !sessionData) return;
-    const clock = resolveSessionClock(sessionData);
-    if (!clock) {
+    if (sessionLoadState !== 'ready') return;
+    if (timerStartedAtMs === null || timerDurationSeconds === null) {
       setSessionLoadState('unavailable');
       setTotalSeconds(0);
       setTimeLeft(0);
       return;
     }
-    const { startedAtMs: startTimeMs, durationSeconds: durSecs } = clock;
 
     const tick = () => {
       if (hasNavigatedRef.current) return;
-      const elapsed = Math.max(0, Math.floor((Date.now() - startTimeMs) / 1000));
-      const remaining = Math.max(0, durSecs - elapsed);
-      setTimeLeft(remaining);
+      const elapsed = Math.max(0, Math.floor((Date.now() - timerStartedAtMs) / 1000));
+      const remaining = Math.max(0, timerDurationSeconds - elapsed);
+      setTimeLeft((prev) => (prev === remaining ? prev : remaining));
       if (remaining === 0 && !timeoutPromptedRef.current) {
         timeoutPromptedRef.current = true;
         setTimeoutModalVisible(true);
@@ -341,7 +368,7 @@ export const ActiveSessionScreen = () => {
     tick();
     const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);
-  }, [sessionLoadState, sessionData]);
+  }, [sessionLoadState, timerStartedAtMs, timerDurationSeconds]);
 
   // ── Auto-sync when session is completed or ended by Companion ─────────────
   useEffect(() => {
@@ -360,7 +387,7 @@ export const ActiveSessionScreen = () => {
       navigation.replace('SessionCompleteScreen', {
         bookingId: route.params?.bookingId || sessionData?.bookingId,
         companionId: route.params?.companionId || sessionData?.companionId,
-        companionName,
+        companionName: companionNameRef.current,
         sessionId: currentSessionId,
         sessionStatus: finalStatus,
       });
@@ -389,10 +416,15 @@ export const ActiveSessionScreen = () => {
         isPolling = false;
       }
     };
-    poll();
-    const pollId = setInterval(() => { poll(); }, 2000);
-    return () => clearInterval(pollId);
-  }, [sessionLoadState, companionName, navigation, route.params?.sessionId, route.params?.bookingId, route.params?.companionId, sessionData?.id, sessionData?.bookingId, sessionData?.companionId]);
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void poll();
+    });
+    const pollId = setInterval(() => { poll(); }, 3000);
+    return () => {
+      clearInterval(pollId);
+      appSub.remove();
+    };
+  }, [sessionLoadState, navigation, route.params?.sessionId, route.params?.bookingId, route.params?.companionId, sessionData?.id, sessionData?.bookingId, sessionData?.companionId]);
 
   // Format Time (HH:MM:SS)
   const formatTime = (seconds: number) => {
@@ -467,7 +499,18 @@ export const ActiveSessionScreen = () => {
             ? 'The Customer Backend could not confirm an active session. No session timer was started.'
             : 'No active, server-confirmed session was found.'}
         </Text>
-        <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.goBack()} accessibilityRole="button">
+        <TouchableOpacity
+          style={styles.primaryBtn}
+          onPress={() => {
+            if (navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              const rootNav = (navigation.getParent() || navigation) as any;
+              rootNav.navigate('MainTabNavigator');
+            }
+          }}
+          accessibilityRole="button"
+        >
           <Text style={styles.primaryBtnText}>Back</Text>
         </TouchableOpacity>
       </SafeAreaView>

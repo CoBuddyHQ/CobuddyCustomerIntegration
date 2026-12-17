@@ -313,10 +313,13 @@ export const PaymentScreen: React.FC = () => {
     };
   }, [syncAuthoritativePaymentState]);
 
+  const loadedBookingIdRef = useRef<string | null>(null);
   useFocusEffect(
     useCallback(() => {
-      void syncAuthoritativePaymentState(true);
-    }, [syncAuthoritativePaymentState]),
+      const showSpinner = loadedBookingIdRef.current !== bookingId;
+      if (bookingId) loadedBookingIdRef.current = bookingId;
+      void syncAuthoritativePaymentState(showSpinner);
+    }, [bookingId, syncAuthoritativePaymentState]),
   );
 
   // Display only amounts returned by the Customer Backend.
@@ -441,6 +444,15 @@ export const PaymentScreen: React.FC = () => {
           <View style={styles.feeRow}>
             <Text style={styles.feeLabel}>Taxes</Text>
             <Text style={styles.feeValue}>{formatBookingAmount(taxes)}</Text>
+          </View>
+
+          <View style={styles.feeRow}>
+            <Text style={styles.feeLabel}>Payment gateway fee</Text>
+            <Text style={styles.feeValue}>
+              {Number((booking as any)?.paymentFee || (booking as any)?.gatewayFee || 0) > 0
+                ? formatBookingAmount(Number((booking as any)?.paymentFee || (booking as any)?.gatewayFee))
+                : '₹0 (No extra fee)'}
+            </Text>
           </View>
           </> : (
             <Text style={styles.feeLabel}>Price breakdown unavailable from the Customer Backend.</Text>

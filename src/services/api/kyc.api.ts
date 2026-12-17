@@ -48,25 +48,31 @@ export const submitKycDocument = async (data: {
   formData.append('docType', normalizedType);
   formData.append('docNumber', num);
   formData.append('legalName', name);
-  const frontUri = data.frontDocUri!;
-  let frontFilename = frontUri.split('/').pop() || 'front.jpg';
-  if (!frontFilename.includes('.')) {
-    frontFilename += '.jpg';
-  }
+  const resolveImageMeta = (uri: string, prefix: string) => {
+    let filename = uri.split('/').pop() || `${prefix}.jpg`;
+    if (!/\.(jpg|jpeg|jfif|png|webp)$/i.test(filename)) {
+      filename = `${filename.replace(/\.[^.]+$/, '') || prefix}.jpg`;
+    }
+    const lower = filename.toLowerCase();
+    const type = lower.endsWith('.png')
+      ? 'image/png'
+      : lower.endsWith('.webp')
+        ? 'image/webp'
+        : 'image/jpeg';
+    return { name: filename, type };
+  };
+  const frontMeta = resolveImageMeta(data.frontDocUri!, 'front');
   formData.append('frontDoc', {
-    uri: frontUri,
-    name: frontFilename,
-    type: frontFilename.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg',
+    uri: data.frontDocUri!,
+    name: frontMeta.name,
+    type: frontMeta.type,
   } as unknown as Blob);
   if (isLocalFile(data.backDocUri)) {
-    let backFilename = data.backDocUri!.split('/').pop() || 'back.jpg';
-    if (!backFilename.includes('.')) {
-      backFilename += '.jpg';
-    }
+    const backMeta = resolveImageMeta(data.backDocUri!, 'back');
     formData.append('backDoc', {
       uri: data.backDocUri,
-      name: backFilename,
-      type: backFilename.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg',
+      name: backMeta.name,
+      type: backMeta.type,
     } as unknown as Blob);
   }
 
@@ -85,13 +91,19 @@ export const submitKycSelfie = async (localUri: string): Promise<{ message: stri
 
   const formData = new FormData();
   let filename = localUri.split('/').pop() || 'selfie.jpg';
-  if (!filename.includes('.')) {
-    filename += '.jpg';
+  if (!/\.(jpg|jpeg|jfif|png|webp)$/i.test(filename)) {
+    filename = `${filename.replace(/\.[^.]+$/, '') || 'selfie'}.jpg`;
   }
+  const lower = filename.toLowerCase();
+  const type = lower.endsWith('.png')
+    ? 'image/png'
+    : lower.endsWith('.webp')
+      ? 'image/webp'
+      : 'image/jpeg';
   formData.append('file', {
     uri: localUri,
     name: filename,
-    type: filename.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg',
+    type,
   } as unknown as Blob);
 
   const res = await apiClient.post<{ message: string }>('/kyc/selfie', formData, {
@@ -127,5 +139,47 @@ export const submitKycLiveness = async (localUri: string): Promise<{ message: st
 // ─── Resubmit KYC ─────────────────────────────────────────────────────────────
 export const resubmitKyc = async (): Promise<{ message: string }> => {
   const res = await apiClient.post<{ message: string }>('/kyc/resubmit');
+  return res.data;
+};
+
+export interface DigiLockerAadhaarResult {
+  provider: string;
+  environment: 'sandbox' | 'production' | null;
+  isSandbox?: boolean;
+  documentType?: 'AADHAAR' | 'PAN' | 'DRIVING_LICENSE';
+  verificationId: string | null;
+  referenceId: string | null;
+  url?: string | null;
+  status: string;
+  verified?: boolean;
+  sandboxVerified?: boolean;
+  alreadyVerified?: boolean;
+  documentFetched?: boolean;
+  photoFetched?: boolean;
+  photoByteLength?: number | null;
+  authenticatedAt?: string | null;
+  verifiedAt?: string | null;
+  message?: string;
+}
+
+// ─── Cashfree DigiLocker V2 (Aadhaar / PAN / Driving Licence) ────────────────
+export const startDigiLockerAadhaar = async (
+  consentAccepted: boolean,
+  documentType: 'AADHAAR' | 'PAN' | 'DRIVING_LICENSE' = 'AADHAAR',
+): Promise<DigiLockerAadhaarResult> => {
+  const res = await apiClient.post<DigiLockerAadhaarResult>('/kyc/digilocker/initiate', {
+    consentAccepted,
+    documentType,
+  });
+  return res.data;
+};
+
+export const getDigiLockerStatus = async (
+  verificationId?: string,
+): Promise<DigiLockerAadhaarResult> => {
+  const url = verificationId
+    ? `/kyc/digilocker/status?verificationId=${encodeURIComponent(verificationId)}`
+    : '/kyc/digilocker/status';
+  const res = await apiClient.get<DigiLockerAadhaarResult>(url);
   return res.data;
 };

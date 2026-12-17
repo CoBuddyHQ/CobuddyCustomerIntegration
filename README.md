@@ -323,3 +323,12 @@ npx tsc --noEmit
   * **Simulated Payments**: Direct payment bypass (`confirmBookingPayment` / `simulated_signature`) is enabled only when `NODE_ENV !== 'production'` and is rejected in production deployments.
 * **Latest Merged Changes (PR #9)**: MSG91 OTP widget integration with QA bypass, profile photo preview/URL normalization, live stale-session reconciliation, and backend S2S payment reconciliation support.
 * **Signed Android Beta Releases**: Triggered automatically on pushes to `main` via [android-beta-release.yml](.github/workflows/android-beta-release.yml) and published under [GitHub Releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases).
+
+---
+
+## 12. December 17, 2026 Update — Notifications, Uploads, Checkout & DigiLocker
+
+* **Mobile Push & Heads-Up Notification UX**: Added native Android `CoBuddyNotificationsModule` (7 `IMPORTANCE_HIGH` channels + local system-tray alerts + tap intent forwarding), dark-and-gold foreground `NotificationBannerHost`, top-level background handler, unread-inbox watcher, and deep-link routing. *(For closed/killed-app FCM pushes, install `@react-native-firebase/app` + `@react-native-firebase/messaging`, place `android/app/google-services.json`, and configure `FIREBASE_*` env vars on the backend.)*
+* **Photo Upload & Media Fixes**: Android 13+ System Photo Picker, `Data Saver`/`Standard`/`High Quality` upload-quality preference wired into `mediaPicker.ts`, `60s` upload timeouts on Incident/Support/Profile/Chat uploads, `.webp`/MIME normalization, and distinct chat photo stages (`Uploading photo...` → `Sending message...` → `Photo sent` / `Retry`).
+* **Transparent Checkout & Honest Settings**: Checkout breakdown now explicitly shows the payment gateway fee line (`₹0 (No extra fee)` unless backend returns one). `DataCacheScreen` honestly notes that Wi-Fi-only auto-download caching is not active yet.
+* **Verification**: `tsc --noEmit` exit `0`, Jest **37/37 suites (128/128 tests) PASS**.

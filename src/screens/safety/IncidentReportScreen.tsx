@@ -41,15 +41,23 @@ export const IncidentReportScreen = () => {
     setSubmitError(null);
     setIsUploadingEvidence(true);
     try {
-      const picked = await pickMedia(source);
+      const picked = await pickMedia(source, { mediaType: 'photo', quality: 0.8 });
       if (!picked?.uri) return;
+      const rawMime = String(picked.type || 'image/jpeg').trim().toLowerCase();
+      const safeMime = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+      const ext = safeMime === 'image/png' ? '.png' : safeMime === 'image/webp' ? '.webp' : '.jpg';
+      const safeName = /\.(jpg|jpeg|jfif|png|webp)$/i.test(picked.name || '')
+        ? picked.name!
+        : `incident_${Date.now()}${ext}`;
       const formData = new FormData();
       formData.append('file', {
         uri: picked.uri,
-        name: picked.name || `incident_${Date.now()}.jpg`,
-        type: picked.type || 'image/jpeg',
+        name: safeName,
+        type: safeMime,
       } as any);
-      const res = await apiClient.post<{ url?: string; filename?: string }>('/uploads', formData);
+      const res = await apiClient.post<{ url?: string; filename?: string }>('/uploads', formData, {
+        timeout: 60_000,
+      });
       const uploadedPath =
         res?.data?.url || (res?.data?.filename ? `/uploads/public/${res.data.filename}` : null);
       if (!uploadedPath) {

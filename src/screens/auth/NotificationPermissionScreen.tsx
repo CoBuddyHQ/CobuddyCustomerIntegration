@@ -23,6 +23,7 @@ import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { notificationsApi } from '../../services/api';
 import { FlowTracker } from '../../services/flowTracker';
+import { customerPushService } from '../../services/notifications/pushNotification.service';
 
 export const NotificationPermissionScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -45,7 +46,8 @@ export const NotificationPermissionScreen = () => {
           PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
         ).catch(() => false);
         if (granted) {
-          await notificationsApi.updateNotificationPermission({ enabled: true }).catch(() => {});
+          const token = await customerPushService.registerToken().catch(() => null);
+          await notificationsApi.updateNotificationPermission({ enabled: true, ...(token ? { fcmToken: token } : {}) }).catch(() => {});
           navigation.navigate('BasicProfileSetupScreen');
         }
       }
@@ -61,7 +63,8 @@ export const NotificationPermissionScreen = () => {
         const perm = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
         const alreadyGranted = await PermissionsAndroid.check(perm).catch(() => false);
         if (alreadyGranted) {
-          await notificationsApi.updateNotificationPermission({ enabled: true }).catch(() => {});
+          const token = await customerPushService.registerToken().catch(() => null);
+          await notificationsApi.updateNotificationPermission({ enabled: true, ...(token ? { fcmToken: token } : {}) }).catch(() => {});
           navigation.navigate('BasicProfileSetupScreen');
           return;
         }
@@ -112,9 +115,11 @@ export const NotificationPermissionScreen = () => {
           );
           return;
         }
-        await notificationsApi.updateNotificationPermission({ enabled: true }).catch(() => {});
+        const token = await customerPushService.registerToken().catch(() => null);
+        await notificationsApi.updateNotificationPermission({ enabled: true, ...(token ? { fcmToken: token } : {}) }).catch(() => {});
       } else {
-        await notificationsApi.updateNotificationPermission({ enabled: true }).catch(() => {});
+        const token = await customerPushService.registerToken().catch(() => null);
+        await notificationsApi.updateNotificationPermission({ enabled: true, ...(token ? { fcmToken: token } : {}) }).catch(() => {});
       }
       navigation.navigate('BasicProfileSetupScreen');
     } finally {

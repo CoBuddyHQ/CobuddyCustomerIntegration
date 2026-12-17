@@ -29,14 +29,20 @@ export const STORAGE_KEYS = {
   USER: 'cb_user',
 } as const;
 
+let _cachedAccessToken: string | null | undefined = undefined;
+
 export const TokenStorage = {
   async getAccessToken(): Promise<string | null> {
-    return AsyncStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+    if (_cachedAccessToken !== undefined) return _cachedAccessToken;
+    const stored = await AsyncStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+    _cachedAccessToken = stored;
+    return stored;
   },
   async getRefreshToken(): Promise<string | null> {
     return AsyncStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
   },
   async setTokens(access: string, refresh: string): Promise<void> {
+    _cachedAccessToken = access;
     await Promise.all([
       AsyncStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, access),
       AsyncStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refresh),
@@ -55,6 +61,7 @@ export const TokenStorage = {
     }
   },
   async clearAll(): Promise<void> {
+    _cachedAccessToken = null;
     await Promise.all([
       AsyncStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN),
       AsyncStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN),

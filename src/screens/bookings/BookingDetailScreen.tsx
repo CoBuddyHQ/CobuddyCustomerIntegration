@@ -25,6 +25,8 @@ export const BookingDetailScreen = () => {
   const [notFound, setNotFound] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [copiedBookingRef, setCopiedBookingRef] = useState(false);
+  const loadedBookingIdRef = React.useRef<string | null>(null);
+  const sawNonActiveRef = React.useRef(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -35,23 +37,45 @@ export const BookingDetailScreen = () => {
       }
       let isMounted = true;
       let hasAutoNavigated = false;
-      setLoadError(false);
-      setNotFound(false);
+      let inFlight = false;
+      let interval: ReturnType<typeof setInterval> | null = null;
+      const needsSpinner = loadedBookingIdRef.current !== bookingId;
+      if (needsSpinner) {
+        sawNonActiveRef.current = false;
+        setLoadError(false);
+        setNotFound(false);
+      }
+      const TERMINAL_STATUSES = new Set(['completed', 'finished', 'history', 'declined', 'rejected', 'cancelled', 'canceled']);
       const pollBooking = (isInitial: boolean) => {
-        if (isInitial) setIsLoading(true);
+        if (inFlight || !isMounted) return;
+        inFlight = true;
+        if (isInitial && needsSpinner) setIsLoading(true);
         bookingApi.getBooking(bookingId)
           .then(res => {
             if (!isMounted) return;
             if (!res) {
-              if (isInitial) setLoadError(true);
+              if (isInitial && needsSpinner) setLoadError(true);
               return;
             }
+            loadedBookingIdRef.current = bookingId;
             setApiBooking(res);
             setLoadError(false);
             setNotFound(false);
             const st = (res.status || '').toLowerCase().trim();
             const sst = ((res as any)?.sessionStatus || (res as any)?.sessions?.[0]?.status || '').toLowerCase().trim();
-            if ((['in_progress', 'active', 'started'].includes(st) || ['active', 'in_progress', 'started', 'extending'].includes(sst)) && !hasAutoNavigated) {
+            const liveNow =
+              ['in_progress', 'active', 'started'].includes(st) ||
+              ['active', 'in_progress', 'started', 'extending'].includes(sst);
+            if (!liveNow) {
+              sawNonActiveRef.current = true;
+            }
+            if (TERMINAL_STATUSES.has(st) && interval) {
+              clearInterval(interval);
+              interval = null;
+            }
+            // Only auto-enter ActiveSessionScreen on a live transition from non-active -> active,
+            // so pressing Back from ActiveSessionScreen never ping-pongs the user right back in.
+            if (liveNow && sawNonActiveRef.current && !hasAutoNavigated) {
               hasAutoNavigated = true;
               const rootNav = (navigation.getParent() || navigation) as any;
               rootNav.navigate('LiveSessionStack', {
@@ -65,20 +89,21 @@ export const BookingDetailScreen = () => {
             }
           })
           .catch(error => {
-            if (!isMounted || !isInitial) return;
+            if (!isMounted || !isInitial || !needsSpinner) return;
             const status = (error as { response?: { status?: number } })?.response?.status;
             setNotFound(status === 404);
             setLoadError(status !== 404);
           })
           .finally(() => {
-            if (isMounted && isInitial) setIsLoading(false);
+            inFlight = false;
+            if (isMounted && isInitial && needsSpinner) setIsLoading(false);
           });
       };
       pollBooking(true);
-      const interval = setInterval(() => pollBooking(false), 4000);
+      interval = setInterval(() => pollBooking(false), 4000);
       return () => {
         isMounted = false;
-        clearInterval(interval);
+        if (interval) clearInterval(interval);
       };
     }, [bookingId, loadAttempt, navigation])
   );

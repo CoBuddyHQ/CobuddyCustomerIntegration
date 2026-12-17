@@ -18,12 +18,12 @@ interface PendingMediaPreview {
   name: string;
   mimeType: string;
   fallbackLabel: string;
-  status: 'uploading' | 'failed';
+  status: 'uploading' | 'sending' | 'sent' | 'failed';
   errorMessage?: string;
 }
 
 interface ChatInputBarProps {
-  onSend: (text: string, attachmentUrl?: string, attachmentType?: string) => void;
+  onSend: (text: string, attachmentUrl?: string, attachmentType?: string) => Promise<void> | void;
 }
 
 export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
@@ -59,7 +59,9 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
         type: media.mimeType,
       } as unknown as Blob);
       // Do NOT set bare Content-Type header — customerApiClient removes it so RN XHR injects boundary
-      const res = await apiClient.post<{ url?: string; filename?: string }>('/uploads', formData);
+      const res = await apiClient.post<{ url?: string; filename?: string }>('/uploads', formData, {
+        timeout: 60_000,
+      });
       const fileUrl =
         res?.data?.url ||
         (res?.data?.filename ? `/uploads/public/${res.data.filename}` : undefined);
@@ -72,11 +74,15 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
           ? 'image'
           : 'file';
       const caption = inputText.trim();
+      setPendingMedia({ ...media, status: 'sending', errorMessage: undefined });
+      await Promise.resolve(onSend(caption || media.fallbackLabel, fileUrl, attachmentType));
       if (caption) {
         setInputText('');
       }
-      setPendingMedia(null);
-      onSend(caption || media.fallbackLabel, fileUrl, attachmentType);
+      setPendingMedia({ ...media, status: 'sent', errorMessage: undefined });
+      setTimeout(() => {
+        setPendingMedia((cur) => (cur?.status === 'sent' && cur?.uri === media.uri ? null : cur));
+      }, 1600);
     } catch (err) {
       const errMsg = extractErrorMessage(err);
       setPendingMedia({ ...media, status: 'failed', errorMessage: errMsg });
@@ -93,12 +99,16 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
     setAttachmentMenuVisible(false);
     if (isUploading) return;
     try {
-      const permissionMode = mode === 'camera' ? 'camera' : 'gallery';
-      const hasPermission = await requestPickerPermission(
-        permissionMode,
-        mode === 'media' ? 'mixed' : 'photo',
-      );
-      if (!hasPermission) return;
+      const useAndroidSystemPhotoPicker =
+        mode === 'photo' && Platform.OS === 'android' && Number(Platform.Version) >= 33;
+      if (!useAndroidSystemPhotoPicker) {
+        const permissionMode = mode === 'camera' ? 'camera' : 'gallery';
+        const hasPermission = await requestPickerPermission(
+          permissionMode,
+          mode === 'media' ? 'mixed' : 'photo',
+        );
+        if (!hasPermission) return;
+      }
 
       const pickerRes =
         mode === 'camera'
@@ -115,11 +125,22 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
         return;
       }
       const asset = pickerRes.assets[0];
-      const mimeType = asset.type || 'image/jpeg';
-      const defaultExt = mimeType.includes('video') ? 'mp4' : mimeType.includes('png') ? 'png' : 'jpg';
+      const rawMime = String(asset.type || 'image/jpeg').trim().toLowerCase();
+      if (rawMime.includes('heic') || rawMime.includes('heif')) {
+        Alert.alert('Unsupported Format', 'Please choose a JPG, PNG, or WebP photo.');
+        return;
+      }
+      const mimeType = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+      const defaultExt = mimeType.includes('video')
+        ? mimeType.includes('quicktime') ? 'mov' : 'mp4'
+        : mimeType.includes('png') ? 'png' : mimeType.includes('webp') ? 'webp' : 'jpg';
+      const rawName = (asset.fileName || '').trim();
+      const safeName = /\.(jpg|jpeg|jfif|png|webp|mp4|mov)$/i.test(rawName)
+        ? rawName
+        : `chat_${Date.now()}.${defaultExt}`;
       const media: PendingMediaPreview = {
         uri: asset.uri!,
-        name: asset.fileName || `chat_${Date.now()}.${defaultExt}`,
+        name: safeName,
         mimeType,
         fallbackLabel,
         status: 'uploading',
@@ -181,16 +202,28 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
             <Image source={{ uri: pendingMedia.uri }} style={styles.pendingThumb} resizeMode="cover" />
             <View style={{ flex: 1 }}>
               <Text style={styles.pendingTitle} numberOfLines={1}>
-                {pendingMedia.status === 'uploading' ? 'Uploading photo...' : 'Upload failed'}
+                {pendingMedia.status === 'uploading'
+                  ? 'Uploading photo...'
+                  : pendingMedia.status === 'sending'
+                    ? 'Sending message...'
+                    : pendingMedia.status === 'sent'
+                      ? 'Photo sent'
+                      : 'Upload failed'}
               </Text>
               <Text style={styles.pendingSub} numberOfLines={1}>
                 {pendingMedia.status === 'uploading'
-                  ? 'Please wait while we send your image'
-                  : pendingMedia.errorMessage || 'Tap retry to upload again'}
+                  ? 'Uploading image to server'
+                  : pendingMedia.status === 'sending'
+                    ? 'Uploaded — delivering message to chat'
+                    : pendingMedia.status === 'sent'
+                      ? 'Message delivered to chat'
+                      : pendingMedia.errorMessage || 'Tap retry to upload again'}
               </Text>
             </View>
-            {pendingMedia.status === 'uploading' ? (
+            {pendingMedia.status === 'uploading' || pendingMedia.status === 'sending' ? (
               <ActivityIndicator size="small" color={theme.colors.primary} />
+            ) : pendingMedia.status === 'sent' ? (
+              <Icon name="check-circle" size={20} color="#22C55E" />
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <TouchableOpacity

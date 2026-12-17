@@ -214,9 +214,18 @@ export const FlowTracker = {
       const lastScreen = await this.getActiveScreen();
       const kycData = await kycApi.getKycStatus();
       const status = (kycData as any).status || 'unverified';
-      const documentSubmitted = Boolean((kycData as any).documentSubmitted || (kycData as any).kyc?.docNumber || (kycData as any).kyc?.frontDocUrl);
-      const selfieSubmitted = Boolean((kycData as any).selfieSubmitted || (kycData as any).kyc?.selfieUrl);
-      const livenessSubmitted = Boolean((kycData as any).livenessSubmitted || (kycData as any).kyc?.livenessUrl);
+      const documentSubmitted =
+        typeof (kycData as any).documentSubmitted === 'boolean'
+          ? (kycData as any).documentSubmitted
+          : Boolean((kycData as any).kyc?.frontDocUrl);
+      const selfieSubmitted =
+        typeof (kycData as any).selfieSubmitted === 'boolean'
+          ? (kycData as any).selfieSubmitted
+          : Boolean((kycData as any).kyc?.selfieUrl);
+      const livenessSubmitted =
+        typeof (kycData as any).livenessSubmitted === 'boolean'
+          ? (kycData as any).livenessSubmitted
+          : Boolean((kycData as any).kyc?.livenessUrl);
 
       let screenName: 'KYCIntroScreen' | 'DocumentVerificationScreen' | 'SelfieCaptureScreen' | 'LivenessDetectionScreen' | 'VerificationPendingScreen' | 'VerificationSuccessScreen' | 'VerificationRejectedScreen' = 'KYCIntroScreen';
 

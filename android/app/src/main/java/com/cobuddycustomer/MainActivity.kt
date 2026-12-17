@@ -1,8 +1,10 @@
 package com.cobuddycustomer
 
+import android.content.Intent
 import android.os.Bundle
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
+import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
@@ -14,6 +16,14 @@ class MainActivity : ReactActivity() {
    */
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(null)
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    val app = application as? MainApplication
+    val ctx = app?.reactHost?.currentReactContext as? ReactApplicationContext
+    CoBuddyNotificationsModule.emitTapEvent(ctx, intent)
   }
 
   /**

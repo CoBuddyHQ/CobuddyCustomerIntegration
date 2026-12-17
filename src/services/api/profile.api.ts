@@ -184,9 +184,17 @@ export const uploadProfilePhoto = async (
   fileName?: string,
 ): Promise<{ photoUrl: string }> => {
   const formData = new FormData();
-  const resolvedName = fileName || localUri.split('/').pop() || 'photo.jpg';
-  formData.append('file', { uri: localUri, name: resolvedName, type: mimeType } as unknown as Blob);
+  const safeMime = (mimeType || 'image/jpeg').trim().toLowerCase() === 'image/jpg'
+    ? 'image/jpeg'
+    : (mimeType || 'image/jpeg').trim().toLowerCase();
+  const fallbackExt = safeMime === 'image/png' ? '.png' : safeMime === 'image/webp' ? '.webp' : '.jpg';
+  const rawName = (fileName || localUri.split('/').pop() || '').trim();
+  const resolvedName = /\.(jpg|jpeg|jfif|png|webp)$/i.test(rawName)
+    ? rawName
+    : `photo_${Date.now()}${fallbackExt}`;
+  formData.append('file', { uri: localUri, name: resolvedName, type: safeMime } as unknown as Blob);
   const res = await apiClient.post<{ photoUrl: string }>('/profile/photo', formData, {
+    timeout: 60_000,
     headers: { 'Content-Type': 'multipart/form-data' },
     onUploadProgress: (evt) => {
       if (!onProgress) return;

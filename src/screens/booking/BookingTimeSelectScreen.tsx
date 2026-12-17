@@ -140,6 +140,7 @@ export const BookingTimeSelectScreen = () => {
     [admin.serviceHours?.openTime, admin.serviceHours?.closeTime],
   );
 
+  const loadedAvailKeyRef = React.useRef<string | null>(null);
   const loadAvailability = useCallback(async () => {
     if (!companionId) {
       setDays([]);
@@ -147,7 +148,9 @@ export const BookingTimeSelectScreen = () => {
       setLoadingSlots(false);
       return;
     }
-    setLoadingSlots(true);
+    const availKey = `${companionId}|${duration}`;
+    const showLoader = loadedAvailKeyRef.current !== availKey;
+    if (showLoader) setLoadingSlots(true);
     setSlotsError(null);
     setPreviewNotice(null);
     try {
@@ -156,6 +159,7 @@ export const BookingTimeSelectScreen = () => {
         durationHours: duration,
       });
       const fetchedDays = Array.isArray(res?.days) ? res.days : [];
+      loadedAvailKeyRef.current = availKey;
       setDays(fetchedDays);
       setSchedulePublished(res?.schedulePublished !== false);
       const firstOpenDay =

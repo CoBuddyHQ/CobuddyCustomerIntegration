@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,8 +11,11 @@ import {
   Platform,
   Alert,
   ActivityIndicator,
+  AppState,
+  Linking,
+  Modal,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -40,20 +43,54 @@ function resolveDocIcon(code: string): string {
 
 export const DocumentVerificationScreen = () => {
   const { t } = useTranslation('verify.document');
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const admin = useAdminValues();
 
-  const DOC_TYPES = React.useMemo(
-    () =>
-      admin.kycDocTypeOptions.map((d) => ({
-        id: d.code,
+  const DOC_TYPES = React.useMemo(() => {
+    const allowed = new Set(['AADHAAR', 'PAN', 'DRIVING_LICENSE', 'DL']);
+    const filtered = admin.kycDocTypeOptions
+      .filter((d) => allowed.has(d.code.toUpperCase()))
+      .map((d) => ({
+        id: d.code.toUpperCase() === 'DL' ? 'DRIVING_LICENSE' : d.code.toUpperCase(),
         icon: resolveDocIcon(d.code),
         label: formatKycDocLabel(d.code, d.name),
+        helper:
+          d.code.toUpperCase() === 'AADHAAR'
+            ? 'Quick, secure verification through DigiLocker using OTP and consent.'
+            : d.code.toUpperCase() === 'PAN'
+              ? 'Quick, secure verification through DigiLocker using consent.'
+              : 'Quick, secure verification through DigiLocker using consent.',
         requiresBackDoc: d.requiresBackDoc,
-      })),
-    [admin.kycDocTypeOptions],
-  );
+      }));
+    if (filtered.length > 0) return filtered;
+    return [
+      {
+        id: 'AADHAAR',
+        icon: 'fingerprint',
+        label: 'Aadhaar',
+        helper: 'Quick, secure verification through DigiLocker using Aadhaar OTP and consent.',
+        requiresBackDoc: false,
+      },
+      {
+        id: 'PAN',
+        icon: 'card-account-details',
+        label: 'PAN Card',
+        helper: 'Upload a clear photo of your PAN card for review.',
+        requiresBackDoc: false,
+      },
+      {
+        id: 'DRIVING_LICENSE',
+        icon: 'car',
+        label: 'Driving Licence',
+        helper: 'Upload front and back photos of your Driving Licence for review.',
+        requiresBackDoc: true,
+      },
+    ];
+  }, [admin.kycDocTypeOptions]);
+
+  const [dropdownOpen, setDropdownOpen] = useState(false);
 
   React.useEffect(() => {
     syncRemoteConfigAndMasterData(true).catch(() => {});
@@ -73,6 +110,104 @@ export const DocumentVerificationScreen = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const submitLockRef = useRef(false);
+
+  // DigiLocker V2 Aadhaar state (no card upload, no selfie/liveness/face match here)
+  const [dlConsent, setDlConsent] = useState(false);
+  const [dlVerificationId, setDlVerificationId] = useState<string | null>(null);
+  const [dlReferenceId, setDlReferenceId] = useState<string | null>(null);
+  const [dlUrl, setDlUrl] = useState<string | null>(null);
+  const [dlStatus, setDlStatus] = useState<string | null>(null);
+  const [dlPhotoFetched, setDlPhotoFetched] = useState(false);
+  const [dlDocType, setDlDocType] = useState<'AADHAAR' | 'PAN' | 'DRIVING_LICENSE' | null>(null);
+  const [dlMessage, setDlMessage] = useState<string | null>(null);
+  const [dlError, setDlError] = useState<string | null>(null);
+  const [dlLoading, setDlLoading] = useState(false);
+  const dlOpenedRef = useRef(false);
+
+  const activeDlDocType: 'AADHAAR' | 'PAN' | 'DRIVING_LICENSE' =
+    selectedDoc === 'PAN' ? 'PAN' : selectedDoc === 'DRIVING_LICENSE' || selectedDoc === 'DL' ? 'DRIVING_LICENSE' : 'AADHAAR';
+  const dlMatchesActive = !dlDocType || dlDocType === activeDlDocType;
+  const currentDlStatus = dlMatchesActive ? dlStatus : null;
+  const isCurrentDlVerified =
+    currentDlStatus === 'VERIFIED' || currentDlStatus === 'VERIFIED_SANDBOX';
+  const currentDlRefId = dlMatchesActive ? dlReferenceId : null;
+  const currentDlVerificationId = dlMatchesActive ? dlVerificationId : null;
+  const currentDlUrl = dlMatchesActive ? dlUrl : null;
+
+  const applyDigiLocker = useCallback((res: kycApi.DigiLockerAadhaarResult) => {
+    const st = String(res?.status || '').toUpperCase();
+    const resDoc = String(res?.documentType || '').toUpperCase();
+    if (resDoc === 'AADHAAR' || resDoc === 'PAN' || resDoc === 'DRIVING_LICENSE') {
+      setDlDocType(resDoc);
+    }
+    if (res?.verificationId) setDlVerificationId(res.verificationId);
+    if (res?.referenceId) setDlReferenceId(res.referenceId);
+    if (st) setDlStatus(st);
+    setDlPhotoFetched(Boolean(res?.photoFetched));
+    if (res?.message) setDlMessage(res.message);
+  }, []);
+
+  const checkDigiLocker = useCallback(async (overrideId?: string) => {
+    if (dlLoading) return;
+    setDlLoading(true);
+    setDlError(null);
+    try {
+      const res = await kycApi.getDigiLockerStatus(overrideId ?? dlVerificationId ?? undefined);
+      if (res?.status && res.status !== 'NOT_STARTED') {
+        applyDigiLocker(res);
+      }
+    } catch (err: any) {
+      setDlError(extractErrorDetails(err).displayText);
+    } finally {
+      setDlLoading(false);
+    }
+  }, [dlLoading, dlVerificationId, applyDigiLocker]);
+
+  useEffect(() => {
+    void checkDigiLocker();
+    // Hydrate existing DigiLocker session once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (
+        next === 'active' &&
+        dlOpenedRef.current &&
+        dlVerificationId &&
+        dlStatus !== 'VERIFIED' &&
+        dlStatus !== 'VERIFIED_SANDBOX'
+      ) {
+        dlOpenedRef.current = false;
+        void checkDigiLocker(dlVerificationId);
+      }
+    });
+    return () => sub.remove();
+  }, [dlVerificationId, dlStatus, checkDigiLocker]);
+
+  const handleStartDigiLocker = async () => {
+    if (dlLoading) return;
+    setDlError(null);
+    if (!dlConsent) {
+      setDlError('Please give consent before starting DigiLocker verification.');
+      return;
+    }
+    setDlLoading(true);
+    try {
+      const res = await kycApi.startDigiLockerAadhaar(true, activeDlDocType);
+      setDlDocType(activeDlDocType);
+      applyDigiLocker(res);
+      if (res?.url) {
+        setDlUrl(res.url);
+        dlOpenedRef.current = true;
+        await Linking.openURL(res.url);
+      }
+    } catch (err: any) {
+      setDlError(extractErrorDetails(err).displayText);
+    } finally {
+      setDlLoading(false);
+    }
+  };
 
   useEffect(() => {
     FlowTracker.saveActiveScreen('DocumentVerificationScreen');
@@ -196,183 +331,256 @@ export const DocumentVerificationScreen = () => {
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <Text style={styles.title}>{t('completeIdentity', 'Complete Identity Verification')}</Text>
-          <Text style={styles.pageSub}>{t('uploadAValidGovernmentissuedIdentity', 'Upload a valid government-issued identity document to unlock verified CoBuddy experiences.')}</Text>
+          <Text style={styles.title}>{t('completeIdentity', 'Choose your ID')}</Text>
+          <Text style={styles.pageSub}>Select one government ID to verify your identity securely.</Text>
 
           <View style={styles.card}>
-            <Text style={styles.sectionLabel}>{t('selectDocType', 'SELECT DOCUMENT TYPE')}</Text>
-            <View style={styles.docTypeGrid}>
-              {DOC_TYPES.map(doc => {
-                const selected = selectedDoc === doc.id;
-                return (
+            <Text style={styles.sectionLabel}>CHOOSE YOUR ID</Text>
+            {(() => {
+              const activeDoc = DOC_TYPES.find((d) => d.id === selectedDoc) || DOC_TYPES[0];
+              return (
+                <>
                   <TouchableOpacity
-                    key={doc.id}
-                    style={[styles.docTypeCard, selected && styles.docTypeCardSelected]}
-                    onPress={() => {
-                      setSelectedDoc(doc.id);
-                      setDocNumber('');
-                    }}
-                    activeOpacity={0.75} accessibilityRole="button" accessibilityLabel={doc.label}>
-                    <Icon name={doc.icon} size={24} color={selected ? theme.colors.primary : theme.colors.textSecondary} />
-                    <Text style={[styles.docTypeLabel, selected && styles.docTypeLabelSelected]}>
-                      {doc.label}
-                    </Text>
-                    {selected && (
-                      <View style={styles.docTypeCheck}>
-                        <Icon name="check-circle" size={14} color={theme.colors.primary} />
-                      </View>
-                    )}
+                    accessibilityRole="button"
+                    accessibilityLabel="Select government ID document type"
+                    style={styles.dropdownBtn}
+                    onPress={() => setDropdownOpen(true)}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.dropdownLeft}>
+                      <Icon name={activeDoc.icon} size={22} color={theme.colors.primary} />
+                      <Text style={styles.dropdownText}>{activeDoc.label}</Text>
+                    </View>
+                    <Icon name="chevron-down" size={22} color={theme.colors.primary} />
                   </TouchableOpacity>
-                );
-              })}
-            </View>
+                  <Text style={styles.dropdownHelper}>{activeDoc.helper}</Text>
+                </>
+              );
+            })()}
 
-            <View style={{ height: 20 }} />
-            <Text style={styles.sectionLabel}>{t('docNumber', 'DOCUMENT NUMBER')}</Text>
-            <TextInput
-              style={styles.input}
-              placeholder={getPlaceholder()}
-              placeholderTextColor={theme.colors.textSecondary}
-              keyboardType={selectedDoc === 'AADHAAR' ? 'number-pad' : 'default'}
-              maxLength={getMaxLength()}
-              value={docNumber}
-              autoCapitalize="characters"
-              onChangeText={(val) => setDocNumber(formatDocNumber(val, selectedDoc))}
-            />
-
-            <View style={{ height: 20 }} />
-            <Text style={styles.sectionLabel}>{t('legalName', 'LEGAL NAME (AS PER ID)')}</Text>
-            <TextInput
-              style={[styles.input, { letterSpacing: 1, fontWeight: '500' }]}
-              placeholder={t('placeholder.eGShlokSharma', 'e.g. Shlok Sharma')}
-              placeholderTextColor={theme.colors.textSecondary}
-              value={legalName}
-              autoCapitalize="words"
-              onChangeText={setLegalName}
-            />
-          </View>
-
-          <View style={styles.card}>
-            <Text style={styles.sectionLabel}>{t('uploadDoc', 'UPLOAD DOCUMENT')}</Text>
-            <Text style={styles.uploadHint}>
-              Select clear, readable images of your government-issued identity card (JPG or PNG).
-            </Text>
-
-            <TouchableOpacity
-              style={[styles.uploadSlot, frontUri ? styles.uploadSlotDone : null]}
-              onPress={() => handleSelectFile('front')}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel={t('a11yConfirm', 'Confirm')}>
-              <Icon
-                name={frontUri ? 'check-circle' : 'cloud-upload'}
-                size={28}
-                color={frontUri ? theme.colors.success : theme.colors.primary}
-              />
-              <View style={styles.uploadSlotMeta}>
-                <Text style={styles.uploadSlotTitle}>
-                  {frontUri ? 'Front Side Selected' : t('doc.uploadFront', 'Upload Front Side')}
-                </Text>
-                <Text style={styles.uploadSlotSub} numberOfLines={1}>
-                  {frontUri ? frontUri.split('/').pop() : 'Tap to capture or choose from gallery'}
-                </Text>
-              </View>
-              <Icon
-                name={frontUri ? 'pencil' : 'plus-circle'}
-                size={20}
-                color={frontUri ? theme.colors.textSecondary : theme.colors.primary}
-              />
-            </TouchableOpacity>
-
-            {requiresBack && (
-              <>
-                <View style={styles.uploadDivider} />
-                <TouchableOpacity
-                  style={[styles.uploadSlot, backUri ? styles.uploadSlotDone : null]}
-                  onPress={() => handleSelectFile('back')}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('doc.uploadBack', 'Upload Back Side')}>
-                  <Icon
-                    name={backUri ? 'check-circle' : 'image'}
-                    size={28}
-                    color={backUri ? theme.colors.success : theme.colors.textSecondary}
-                  />
-                  <View style={styles.uploadSlotMeta}>
-                    <Text style={styles.uploadSlotTitle}>
-                      {backUri ? 'Back Side Selected' : t('doc.uploadBack', 'Upload Back Side')}
+            {(() => {
+              const activeDoc = DOC_TYPES.find((d) => d.id === selectedDoc) || DOC_TYPES[0];
+              return (
+              <View style={styles.dlWrap}>
+                <Text style={styles.dlTitle}>DigiLocker {activeDoc.label} Verification</Text>
+                {isCurrentDlVerified ? (
+                  <View style={[styles.dlStatusCard, currentDlStatus === 'VERIFIED' ? styles.dlBannerSuccess : styles.dlBannerWarn]}>
+                    <View style={styles.dlStatusHeader}>
+                      <View style={[styles.dlIconWrap, currentDlStatus === 'VERIFIED' ? styles.dlIconSuccess : styles.dlIconWarn]}>
+                        <Icon
+                          name={currentDlStatus === 'VERIFIED' ? 'check-circle' : 'shield-check-outline'}
+                          size={20}
+                          color={currentDlStatus === 'VERIFIED' ? theme.colors.success : theme.colors.primary}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.dlStatusTitle}>{activeDoc.label} Verified</Text>
+                        <Text style={[styles.dlStatusBadge, { color: currentDlStatus === 'VERIFIED' ? theme.colors.success : theme.colors.primary }]}>
+                          {currentDlStatus === 'VERIFIED' ? 'DIGILOCKER VERIFIED' : 'TEST MODE · SANDBOX'}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.dlBannerText}>
+                      {currentDlStatus === 'VERIFIED'
+                        ? `Your ${activeDoc.label} has been securely verified via DigiLocker.`
+                        : `Your ${activeDoc.label} was verified via DigiLocker in test mode. Test verification does not approve live KYC.`}
                     </Text>
-                    <Text style={styles.uploadSlotSub} numberOfLines={1}>
-                      {backUri ? backUri.split('/').pop() : 'Tap to capture or choose from gallery'}
+                    {currentDlRefId ? (
+                      <View style={styles.dlMetaGrid}>
+                        <View style={styles.dlMetaRow}>
+                          <Text style={styles.dlMetaLabel}>Reference ID</Text>
+                          <Text style={styles.dlMetaValue}>{currentDlRefId}</Text>
+                        </View>
+                        <View style={styles.dlMetaRow}>
+                          <Text style={styles.dlMetaLabel}>Status</Text>
+                          <Text style={[styles.dlMetaValue, { color: currentDlStatus === 'VERIFIED' ? theme.colors.success : theme.colors.primary }]}>
+                            {currentDlStatus === 'VERIFIED' ? 'Verified' : 'Verified (Test)'}
+                          </Text>
+                        </View>
+                      </View>
+                    ) : null}
+                  </View>
+                ) : currentDlStatus === 'PHOTO_MISSING' || currentDlStatus === 'DOCUMENT_MISSING' ? (
+                  <View style={[styles.dlBanner, styles.dlBannerError]}>
+                    <Icon name="alert-circle-outline" size={18} color={theme.colors.error} />
+                    <Text style={[styles.dlBannerText, { color: theme.colors.error }]}>
+                      {activeDoc.label} could not be verified from DigiLocker. Please retry.
                     </Text>
                   </View>
-                  <Icon
-                    name={backUri ? 'pencil' : 'plus-circle'}
-                    size={20}
-                    color={theme.colors.textSecondary}
-                  />
+                ) : (
+                  <>
+                    <Text style={styles.dlDesc}>
+                      Continue to DigiLocker to verify your {activeDoc.label} securely and approve sharing consent.
+                    </Text>
+                    <TouchableOpacity
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: dlConsent }}
+                      style={styles.dlConsentRow}
+                      onPress={() => {
+                        setDlConsent((v) => !v);
+                        setDlError(null);
+                      }}
+                      disabled={dlLoading}
+                    >
+                      <Icon
+                        name={dlConsent ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                        size={22}
+                        color={dlConsent ? theme.colors.primary : theme.colors.textSecondary}
+                      />
+                      <Text style={styles.dlConsentText}>
+                        I consent to verify my {activeDoc.label} securely through DigiLocker.
+                      </Text>
+                    </TouchableOpacity>
+                    {currentDlRefId ? (
+                      <View style={styles.dlMetaGrid}>
+                        <View style={styles.dlMetaRow}>
+                          <Text style={styles.dlMetaLabel}>Reference ID</Text>
+                          <Text style={styles.dlMetaValue}>{currentDlRefId}</Text>
+                        </View>
+                        <View style={styles.dlMetaRow}>
+                          <Text style={styles.dlMetaLabel}>Status</Text>
+                          <Text style={styles.dlMetaValue}>
+                            {currentDlStatus === 'PENDING' ? 'Waiting for consent' : currentDlStatus || 'Pending'}
+                          </Text>
+                        </View>
+                      </View>
+                    ) : null}
+                  </>
+                )}
+
+                {dlMessage && dlMatchesActive && !isCurrentDlVerified && currentDlStatus !== 'PHOTO_MISSING' && currentDlStatus !== 'DOCUMENT_MISSING' ? (
+                  <Text style={styles.dlMetaText}>
+                    {currentDlStatus === 'PENDING'
+                      ? 'Complete verification and tap Allow in DigiLocker, then return here.'
+                      : dlMessage}
+                  </Text>
+                ) : null}
+
+                {dlError ? (
+                  <View style={[styles.dlBanner, styles.dlBannerError]}>
+                    <Text style={[styles.dlBannerText, { color: theme.colors.error }]}>{dlError}</Text>
+                  </View>
+                ) : null}
+
+                {currentDlUrl && !isCurrentDlVerified ? (
+                  <TouchableOpacity
+                    style={styles.dlLinkBtn}
+                    onPress={() => {
+                      dlOpenedRef.current = true;
+                      void Linking.openURL(currentDlUrl);
+                    }}
+                    accessibilityRole="button"
+                  >
+                    <Icon name="open-in-new" size={16} color={theme.colors.primary} />
+                    <Text style={styles.dlLinkText}>Open DigiLocker Again</Text>
+                  </TouchableOpacity>
+                ) : null}
+
+                <TouchableOpacity
+                  style={[styles.ctaBtn, styles.dlPrimaryBtn, dlLoading && styles.ctaBtnDisabled]}
+                  disabled={dlLoading}
+                  onPress={() => {
+                    if (currentDlStatus === 'VERIFIED') {
+                      navigation.replace('VerificationSuccessScreen');
+                    } else if (currentDlStatus === 'VERIFIED_SANDBOX') {
+                      smartGoBack();
+                    } else if (currentDlVerificationId && currentDlStatus !== 'PHOTO_MISSING' && currentDlStatus !== 'DOCUMENT_MISSING') {
+                      void checkDigiLocker(currentDlVerificationId);
+                    } else {
+                      void handleStartDigiLocker();
+                    }
+                  }}
+                  accessibilityRole="button"
+                >
+                  {dlLoading ? (
+                    <ActivityIndicator size="small" color={theme.colors.background} />
+                  ) : (
+                    <Text style={styles.ctaBtnText}>
+                      {isCurrentDlVerified
+                        ? currentDlStatus === 'VERIFIED'
+                          ? 'Continue'
+                          : 'Continue (Test Mode)'
+                        : currentDlVerificationId && currentDlStatus !== 'PHOTO_MISSING' && currentDlStatus !== 'DOCUMENT_MISSING'
+                          ? 'Check Verification Status'
+                          : `Verify ${activeDoc.label} via DigiLocker`}
+                    </Text>
+                  )}
                 </TouchableOpacity>
-              </>
-            )}
-          </View>
 
-          <View style={styles.tipsCard}>
-            <Text style={styles.sectionLabel}>{t('imageReq', 'IMAGE REQUIREMENTS')}</Text>
-            {UPLOAD_TIPS.map((tip, i) => (
-              <View key={tip.icon} style={[styles.tipRow, i < UPLOAD_TIPS.length - 1 && styles.tipRowBorder]}>
-                <View style={styles.tipIconWrap}>
-                  <Icon name={tip.icon} size={16} color={theme.colors.primary} />
-                </View>
-                <Text style={styles.tipText}>{tip.label}</Text>
-                <Icon name="check" size={14} color={theme.colors.success} />
+                {currentDlVerificationId && !isCurrentDlVerified ? (
+                  <TouchableOpacity
+                    style={styles.dlLinkBtn}
+                    onPress={() => void handleStartDigiLocker()}
+                    disabled={dlLoading}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.dlLinkText}>Restart DigiLocker Session</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
-            ))}
+              );
+            })()}
           </View>
-
-          {submitError ? (
-            <View
-              accessibilityRole="alert"
-              style={{
-                marginBottom: 12,
-                padding: 10,
-                borderRadius: 10,
-                borderWidth: 1,
-                borderColor: theme.colors.error,
-                backgroundColor: 'rgba(239, 68, 68, 0.12)',
-              }}>
-              <Text style={{ color: theme.colors.error, fontSize: 13 }}>{submitError}</Text>
-            </View>
-          ) : null}
-
-          <TouchableOpacity
-            style={[styles.ctaBtn, (!canSubmit() || isSubmitting) && styles.ctaBtnDisabled]}
-            disabled={!canSubmit() || isSubmitting}
-            onPress={handleSubmit}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel={t('a11yContinueVerification', 'Continue Verification')}>
-            {isSubmitting ? (
-              <ActivityIndicator size="small" color={theme.colors.background} />
-            ) : (
-              <Icon name="upload" size={18} color={theme.colors.background} />
-            )}
-            <Text style={styles.ctaBtnText}>
-              {isSubmitting
-                ? 'Uploading to Server...'
-                : canSubmit()
-                ? t('continueVerify', 'Continue Verification')
-                : 'Select Documents & Fill Details to Continue'}
-            </Text>
-          </TouchableOpacity>
 
           <View style={styles.securityNote}>
             <Icon name="lock" size={13} color={theme.colors.textSecondary} />
-            <Text style={styles.securityText}>{t('yourInformationIsEncryptedAnd', 'Your information is encrypted and securely protected. Documents are used only for verification.')}</Text>
+            <Text style={styles.securityText}>{t('yourInformationIsEncryptedAnd', 'Your verification is processed securely through DigiLocker.')}</Text>
           </View>
 
-          <View style={{ height: 20 }} />
+          <View style={{ height: Math.max(insets.bottom, 20) + 12 }} />
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* ── Safe-area-aware ID Dropdown Bottom Sheet ── */}
+      <Modal
+        visible={dropdownOpen}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setDropdownOpen(false)}
+      >
+        <TouchableOpacity
+          style={[
+            styles.modalBackdrop,
+            { paddingBottom: Math.max(insets.bottom, 16) + 20 },
+          ]}
+          activeOpacity={1}
+          onPress={() => setDropdownOpen(false)}
+        >
+          <View style={styles.modalSheet}>
+            <Text style={styles.modalTitle}>Select ID Document</Text>
+            {DOC_TYPES.map((opt) => {
+              const selected = opt.id === selectedDoc;
+              return (
+                <TouchableOpacity
+                  key={opt.id}
+                  accessibilityRole="menuitem"
+                  style={[styles.modalOption, selected && styles.modalOptionSelected]}
+                  onPress={() => {
+                    setDropdownOpen(false);
+                    setSelectedDoc(opt.id);
+                    setDocNumber('');
+                    setSubmitError(null);
+                  }}
+                >
+                  <Icon
+                    name={opt.icon}
+                    size={22}
+                    color={selected ? theme.colors.primary : theme.colors.textSecondary}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.modalOptionLabel, selected && { color: theme.colors.primary }]}>
+                      {opt.label}
+                    </Text>
+                    <Text style={styles.modalOptionSub}>{opt.helper}</Text>
+                  </View>
+                  {selected ? <Icon name="check" size={20} color={theme.colors.primary} /> : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -494,4 +702,107 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     lineHeight: 16,
   },
+  dlWrap: { marginTop: 18, gap: 12 },
+  dlTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
+  dlDesc: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 18 },
+  dlConsentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  dlConsentText: { flex: 1, fontSize: 12, color: theme.colors.textSecondary, lineHeight: 18 },
+  dlMetaText: { fontSize: 12, color: theme.colors.primary, lineHeight: 17 },
+  dlBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  dlBannerWarn: {
+    borderColor: 'rgba(212, 175, 55, 0.4)',
+    backgroundColor: 'rgba(212, 175, 55, 0.1)',
+  },
+  dlBannerSuccess: {
+    borderColor: 'rgba(16, 185, 129, 0.4)',
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+  },
+  dlBannerError: {
+    borderColor: theme.colors.error,
+    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+  },
+  dlBannerText: { flex: 1, fontSize: 12, color: theme.colors.textPrimary, lineHeight: 18 },
+  dlLinkBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 8 },
+  dlLinkText: { fontSize: 13, fontWeight: '600', color: theme.colors.primary },
+  dlPrimaryBtn: { marginTop: 4 },
+  dlStatusCard: {
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    gap: 10,
+  },
+  dlStatusHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dlIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dlIconSuccess: { backgroundColor: 'rgba(16, 185, 129, 0.16)' },
+  dlIconWarn: { backgroundColor: 'rgba(212, 175, 55, 0.16)' },
+  dlStatusTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
+  dlStatusBadge: { fontSize: 10, fontWeight: '700', letterSpacing: 0.7, marginTop: 2 },
+  dlMetaGrid: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.1)',
+    paddingTop: 10,
+    gap: 6,
+  },
+  dlMetaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  dlMetaLabel: { fontSize: 12, color: theme.colors.textSecondary },
+  dlMetaValue: { fontSize: 12, fontWeight: '600', color: theme.colors.textPrimary },
+  dropdownBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: 'rgba(212, 175, 55, 0.45)',
+    backgroundColor: theme.colors.background,
+  },
+  dropdownLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dropdownText: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary },
+  dropdownHelper: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 8, lineHeight: 17 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    justifyContent: 'flex-end',
+    paddingHorizontal: 16,
+    paddingTop: 24,
+  },
+  modalSheet: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: 20,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(212, 175, 55, 0.3)',
+    gap: 10,
+  },
+  modalTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 4 },
+  modalOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: theme.colors.background,
+  },
+  modalOptionSelected: {
+    borderColor: theme.colors.primary,
+    backgroundColor: 'rgba(212, 175, 55, 0.1)',
+  },
+  modalOptionLabel: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
+  modalOptionSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2, lineHeight: 16 },
 });

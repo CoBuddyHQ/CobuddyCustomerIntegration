@@ -3,6 +3,7 @@
  * Encapsulates react-native-image-picker + Android/iOS permissions.
  */
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, PermissionsAndroid, Alert, Linking } from 'react-native';
 import {
   launchCamera,
@@ -135,9 +136,30 @@ export async function pickMedia(
     if (!granted) return null;
   }
 
+  const UPLOAD_QUALITY_KEY = '@cobuddy_media_quality';
+  let resolvedQuality: PhotoQuality = options?.quality ?? 0.8;
+  let resolvedMaxDim = 1600;
+  try {
+    const savedQuality = await AsyncStorage.getItem(UPLOAD_QUALITY_KEY);
+    if (savedQuality === 'Data Saver') {
+      resolvedQuality = 0.6;
+      resolvedMaxDim = 1024;
+    } else if (savedQuality === 'High Quality') {
+      resolvedQuality = 0.9;
+      resolvedMaxDim = 2048;
+    } else if (savedQuality === 'Standard') {
+      resolvedQuality = 0.8;
+      resolvedMaxDim = 1600;
+    }
+  } catch {
+    // Fallback to defaults if AsyncStorage is unavailable
+  }
+
   const pickerOptions = {
-    mediaType: options?.mediaType ?? ('photo' as MediaType),
-    quality: options?.quality ?? (0.8 as PhotoQuality),
+    mediaType: requestedMediaType,
+    quality: resolvedQuality,
+    maxWidth: resolvedMaxDim,
+    maxHeight: resolvedMaxDim,
     videoQuality: options?.videoQuality ?? 'medium',
     durationLimit: options?.durationLimit ?? 15,
   };
@@ -157,10 +179,33 @@ export async function pickMedia(
     const asset = response.assets?.[0];
     if (!asset || !asset.uri) return null;
 
+    const rawMime = String(asset.type || '').trim().toLowerCase();
+    const isVideo = requestedMediaType === 'video' || rawMime.startsWith('video/');
+    if (!isVideo && (rawMime.includes('heic') || rawMime.includes('heif'))) {
+      Alert.alert('Unsupported Format', 'Please choose a JPG, PNG, or WebP photo (HEIC is not supported yet).');
+      return null;
+    }
+    const mime =
+      rawMime === 'image/jpg'
+        ? 'image/jpeg'
+        : rawMime || (isVideo ? 'video/mp4' : 'image/jpeg');
+    const ext =
+      mime === 'image/png'
+        ? '.png'
+        : mime === 'image/webp'
+          ? '.webp'
+          : isVideo
+            ? mime.includes('quicktime') ? '.mov' : '.mp4'
+            : '.jpg';
+    const rawName = (asset.fileName || '').trim();
+    const lowerName = rawName.toLowerCase();
+    const hasAllowedExt = /\.(jpg|jpeg|jfif|png|webp|mp4|mov)$/.test(lowerName);
+    const normalizedName = hasAllowedExt ? rawName : `upload_${Date.now()}${ext}`;
+
     return {
       uri: asset.uri,
-      type: asset.type,
-      name: asset.fileName || 'upload.jpg',
+      type: mime,
+      name: normalizedName,
       fileSize: asset.fileSize,
     };
   } catch (err: any) {

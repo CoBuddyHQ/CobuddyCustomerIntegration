@@ -18,12 +18,14 @@ class MainApplication : Application(), ReactApplication {
           // add(MyReactNativePackage())
           add(CallAudioPackage())
           add(LocationPackage())
+          add(CoBuddyNotificationsPackage())
         },
     )
   }
 
   override fun onCreate() {
     super.onCreate()
+    CoBuddyNotificationChannels.ensureCreated(this)
     loadReactNative(this)
   }
 }

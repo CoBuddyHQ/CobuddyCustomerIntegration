@@ -6,6 +6,10 @@
  */
 
 import { GitHubUpdatePrompt } from './src/components/system/GitHubUpdatePrompt';
+import { NotificationBannerHost } from './src/components/notifications/NotificationBannerHost';
+import { registerCustomerNotificationNavigator } from './src/services/notifications/notificationRouter';
+import { customerPushService } from './src/services/notifications/pushNotification.service';
+import { useAuthStore } from './src/store/slices/authStore';
 import React from 'react';
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
@@ -34,12 +38,17 @@ const navTheme = {
 
 function App() {
   console.log('[CustomerApp] App rendering...');
+  const isAuthenticated = useAuthStore((s) => Boolean(s.isAuthenticated));
   // Global lock against double hardware back presses that corrupt react-native-screens
   useHardwareBackLock();
 
   React.useEffect(() => {
     console.log('[CustomerApp] App mounted');
     customerCallManager.registerNavigationHandler((screen, params) => {
+      if (!customerNavRef.isReady()) return;
+      (customerNavRef.navigate as any)(screen, params);
+    });
+    registerCustomerNotificationNavigator((screen, params) => {
       if (!customerNavRef.isReady()) return;
       (customerNavRef.navigate as any)(screen, params);
     });
@@ -50,6 +59,14 @@ function App() {
     });
     return cleanup;
   }, []);
+
+  React.useEffect(() => {
+    if (isAuthenticated) {
+      void customerPushService.initialize();
+    } else {
+      customerPushService.cleanup();
+    }
+  }, [isAuthenticated]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.colors.background }}>
@@ -69,6 +86,7 @@ function App() {
         >
           <RootNavigator />
         </NavigationContainer>
+        <NotificationBannerHost />
         <GitHubUpdatePrompt />
       </SafeAreaProvider>
     </GestureHandlerRootView>

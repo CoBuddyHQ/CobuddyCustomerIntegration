@@ -90,11 +90,8 @@ export const ArrivalCheckInScreen = () => {
   useEffect(() => {
     if (!bookingId || hasNavigatedRef.current) return;
     let isPolling = false;
-    const pollId = setInterval(async () => {
-      if (isPolling || hasNavigatedRef.current) {
-        if (hasNavigatedRef.current) clearInterval(pollId);
-        return;
-      }
+    const pollSession = async () => {
+      if (isPolling || hasNavigatedRef.current) return;
       isPolling = true;
       try {
         let session = customerSessionId
@@ -109,23 +106,26 @@ export const ArrivalCheckInScreen = () => {
 
         if (session && (session.bookingId === bookingId || session.id === customerSessionId)) {
           if (['active', 'extending', 'completed', 'ended_early', 'cancelled'].includes(session.status)) {
-            setSessionStatus(session.status);
-            setCustomerSessionId(session.id);
+            setSessionStatus((prev) => (prev === session!.status ? prev : session!.status));
+            setCustomerSessionId((prev) => (prev === session!.id ? prev : session!.id));
             clearInterval(pollId);
           } else if (session.status === 'checked_in') {
             setHasArrived(true);
-            setCustomerSessionId(session.id);
-            if (session.passCode) setPassCode(session.passCode);
+            setCustomerSessionId((prev) => (prev === session!.id ? prev : session!.id));
+            if (session.passCode) {
+              setPassCode((prev) => (prev === session!.passCode ? prev : session!.passCode!));
+            }
           }
         }
       } catch {
-        // Keep the last confirmed state and retry on the next poll.
+        // Retry cleanly on next tick
       } finally {
         isPolling = false;
       }
-    }, 1200);
+    };
+    const pollId = setInterval(() => { void pollSession(); }, 3000);
     return () => clearInterval(pollId);
-  }, [hasArrived, bookingId, customerSessionId]);
+  }, [bookingId, customerSessionId, sessionApi]);
 
   const refreshSessionStatus = async () => {
     if (isRefreshingSession || !bookingId) return;
