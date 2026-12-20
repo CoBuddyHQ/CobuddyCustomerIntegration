@@ -332,3 +332,13 @@ npx tsc --noEmit
 * **Photo Upload & Media Fixes**: Android 13+ System Photo Picker, `Data Saver`/`Standard`/`High Quality` upload-quality preference wired into `mediaPicker.ts`, `60s` upload timeouts on Incident/Support/Profile/Chat uploads, `.webp`/MIME normalization, and distinct chat photo stages (`Uploading photo...` → `Sending message...` → `Photo sent` / `Retry`).
 * **Transparent Checkout & Honest Settings**: Checkout breakdown now explicitly shows the payment gateway fee line (`₹0 (No extra fee)` unless backend returns one). `DataCacheScreen` honestly notes that Wi-Fi-only auto-download caching is not active yet.
 * **Verification**: `tsc --noEmit` exit `0`, Jest **40/40 suites (138/138 tests) PASS**.
+
+---
+
+## 13. December 20, 2026 Update — KoBuddy Rebrand, KB Icon, Live-Camera KYC & Booking Gate (`0f5ce79`)
+
+* **KoBuddy Display Rebrand & Dual KB Icon**: App launcher label updated to **KoBuddy Customer** (`strings.xml`, 37 English i18n locale files) with the new **gold-on-navy KB** adaptive icon (`com.cobuddycustomer` package ID and release signing key preserved for in-place updates).
+* **Live-Camera-Only KYC Selfie & Dual KYC**: Removed `"Choose from Gallery"` from `SelfieCaptureScreen` (live camera only, compact framing, `"Open Camera Settings"` fallback); added **`DigiLocker | Upload Photo`** 2-tab switcher on `DocumentVerificationScreen` (camera/gallery retained for ID card upload).
+* **Mandatory KYC Booking Gate UX**: `BookingSummaryScreen` warns unverified customers with a direct `Verify Now` link and handles `403 KYC_REQUIRED` with a `"Complete KYC Verification"` action opening `KYCStack`.
+* **Fee Breakdown & Pending Icon Fixes**: `PaymentScreen` & `BookingDetailScreen` display `Discount` (when `> 0`) and gateway fee wording; replaced invalid `VerificationPendingScreen` `?` icon glyphs with verified MaterialCommunityIcons.
+* **Verification**: `tsc --noEmit` exit `0`, Jest **40/40 suites (138/138 tests) PASS**; published APK [v1.0.42](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.42) (`130.8 MB`) · [Companion v1.0.90](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.90) · [Org README](https://github.com/CoBuddyHQ/.github).
