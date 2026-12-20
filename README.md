@@ -306,7 +306,7 @@ npx tsc --noEmit
 
 ## 10. Android Beta Releases, CI/CD & Auto-Updates
 
-* **Download Customer Android Beta APKs**: [GitHub Releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Latest: [CoBuddy-Customer-v1.0.40.apk](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.40/CoBuddy-Customer-v1.0.40.apk) (`130.6 MB`, published 2026-12-17) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.40/CoBuddy-Customer-v1.0.40.apk.sha256)
+* **Download Customer Android Beta APKs**: [GitHub Releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Latest: [CoBuddy-Customer-v1.0.42.apk](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.42/CoBuddy-Customer-v1.0.42.apk) (`130.8 MB`, published 2026-12-20) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.42/CoBuddy-Customer-v1.0.42.apk.sha256)
 * **Automated CI/CD Workflow**: [CoBuddy Customer Android Beta Release](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/actions/workflows/android-beta-release.yml) — runs TypeScript + Jest checks on `main`, signs the APK using the configured `COBUDDY_RELEASE_*` repository secrets, saves the signed APK as a workflow artifact, and publishes versioned pre-releases (`v1.0.<run_number>`).
 * **In-App Update Checker**: On Android startup/foreground, [`GitHubUpdatePrompt`](src/components/system/GitHubUpdatePrompt.tsx) queries GitHub Releases via [`releaseUpdates.ts`](src/services/releaseUpdates.ts) against [`CURRENT_RELEASE_VERSION`](src/config/releaseBuild.ts) and prompts testers to download newer signed APKs (Android confirms installation).
 * **Signing & Release Setup Guide**: See [docs/ANDROID_AUTO_UPDATE.md](docs/ANDROID_AUTO_UPDATE.md).
@@ -322,7 +322,7 @@ npx tsc --noEmit
   * **Customer Azure OTP**: QA bypass OTP is currently active on `cobuddy-customer-api-avinash` (`POST /api/v1/auth/send-otp` returned `200`, `otpChannel: "bypass"`).
   * **Simulated Payments**: Direct payment bypass (`confirmBookingPayment` / `simulated_signature`) is enabled only when `NODE_ENV !== 'production'` and is rejected in production deployments.
 * **Latest Merged Changes (PR #9)**: MSG91 OTP widget integration with QA bypass, profile photo preview/URL normalization, live stale-session reconciliation, and backend S2S payment reconciliation support.
-* **Signed Android Beta Releases**: Triggered automatically on pushes to `main` via [android-beta-release.yml](.github/workflows/android-beta-release.yml) and published under [GitHub Releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) (latest: [v1.0.40](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.40)).
+* **Signed Android Beta Releases**: Triggered automatically on pushes to `main` via [android-beta-release.yml](.github/workflows/android-beta-release.yml) and published under [GitHub Releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) (latest: [v1.0.42](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.42)).
 
 ---
 
