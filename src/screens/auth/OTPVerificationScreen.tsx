@@ -23,7 +23,7 @@ export const OTPVerificationScreen = () => {
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'OTPVerificationScreen'>>();
   const { t } = useTranslation(['auth']);
-  const phone = route.params?.phone || '+91 0000000000';
+  const phone = route.params?.phone || '';
 
   const verifyOtp = useAuthStore((state) => state.verifyOtp);
   const resendOtp = useAuthStore((state) => state.resendOtp);
@@ -67,6 +67,10 @@ export const OTPVerificationScreen = () => {
   const isVerifyingRef = useRef(false);
 
   const handleVerify = useCallback(async () => {
+    if (!phone) {
+      setLocalError(t('otp.error_missing_phone', 'Phone number is missing. Go back and enter your mobile number again.'));
+      return;
+    }
     if (!validateOTP(otp) || isVerifyingRef.current) return;
     if (otpExpired) {
       setLocalError(t('otp.error_expired', 'OTP has expired. Please tap Resend OTP to get a new code.'));
@@ -107,18 +111,18 @@ export const OTPVerificationScreen = () => {
   }, [otp, otpExpired]);
 
   const handleResend = async () => {
-    if (resending || isLoading) return;
+    if (!phone || resending || isLoading) return;
     setResending(true);
-    setOtp('');
     setLocalError('');
     clearError();
     try {
       await resendOtp(phone);
+      setOtp('');
       setOtpExpired(false);
       setCountdown(OTP_EXPIRY);
       setValidityCountdown(OTP_VALIDITY_SECONDS);
     } catch {
-      // error displayed via store
+      // error displayed via store; entered OTP retained
     } finally {
       setResending(false);
     }
@@ -155,7 +159,14 @@ export const OTPVerificationScreen = () => {
           />
         </Animated.View>
 
-        {displayError ? <Text style={styles.errorText}>{displayError}</Text> : null}
+        {displayError ? (
+          <Text
+            style={styles.errorText}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite">
+            {displayError}
+          </Text>
+        ) : null}
 
         <View style={styles.resendRow}>
           {countdown > 0 ? (

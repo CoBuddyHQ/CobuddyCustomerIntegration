@@ -53,7 +53,7 @@ export function resolveCustomerTarget(
   if (bookingId) {
     return { screen: 'BookingDetailScreen', params: { bookingId } };
   }
-  return { screen: 'NotificationCenterScreen' };
+  return { screen: 'NotificationsScreen' };
 }
 
 export function routeCustomerNotificationTap(data?: Record<string, unknown>): void {

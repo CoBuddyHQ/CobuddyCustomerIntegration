@@ -53,7 +53,54 @@ export const BookingSummaryScreen = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitLockRef = useRef(false);
   const [submitError, setSubmitError] = useState('');
+  const [submitErrorRefId, setSubmitErrorRefId] = useState('');
   const [conflictType, setConflictType] = useState<'none' | 'price_changed' | 'slot_unavailable' | 'kyc_required'>('none');
+  const normalizedKycStatus = String(kycStatus || '').toLowerCase();
+  const isKycVerified = normalizedKycStatus === 'verified';
+  const showKycGate = !isKycVerified || conflictType === 'kyc_required';
+  const kycNotice = (() => {
+    if (conflictType === 'kyc_required') {
+      return {
+        icon: 'shield-check-outline',
+        title: 'Identity Verification Required',
+        body: submitError || 'Complete your KYC verification to send booking requests. Your selected details are saved here.',
+        cta: 'Complete KYC Verification',
+      };
+    }
+    if (normalizedKycStatus === 'pending') {
+      return {
+        icon: 'shield-sync-outline',
+        title: 'Verification In Progress',
+        body: 'Your KYC verification is under review. Booking requests unlock once approved, and your details stay saved.',
+        cta: 'Check KYC Status',
+      };
+    }
+    if (normalizedKycStatus === 'rejected') {
+      return {
+        icon: 'shield-alert-outline',
+        title: 'Verification Needs Attention',
+        body: 'Your previous KYC submission was not approved. Please re-verify your identity to send booking requests.',
+        cta: 'Re-verify Identity',
+      };
+    }
+    return {
+      icon: 'shield-check-outline',
+      title: 'Identity Verification Required',
+      body: 'Complete your KYC verification before sending a booking request. Your booking details stay saved.',
+      cta: 'Complete KYC Verification',
+    };
+  })();
+
+  const prevIsKycVerifiedRef = useRef(isKycVerified);
+  React.useEffect(() => {
+    const transitionedToVerified = !prevIsKycVerifiedRef.current && isKycVerified;
+    prevIsKycVerifiedRef.current = isKycVerified;
+    if (transitionedToVerified && conflictType === 'kyc_required') {
+      setConflictType('none');
+      setSubmitError('');
+      setSubmitErrorRefId('');
+    }
+  }, [isKycVerified, conflictType]);
   const [priceQuote, setPriceQuote] = useState<BookingPriceQuote | null>(null);
   const [isLoadingQuote, setIsLoadingQuote] = useState(true);
   const [quoteFailed, setQuoteFailed] = useState(false);
@@ -97,6 +144,7 @@ export const BookingSummaryScreen = () => {
   const handleSendRequest = async () => {
     if (submitLockRef.current) return;
     setSubmitError('');
+    setSubmitErrorRefId('');
     setConflictType('none');
     if (!agreedToSafety) {
       setSubmitError('Please check the safety agreement box to continue.');
@@ -199,9 +247,8 @@ export const BookingSummaryScreen = () => {
         setSubmitError(details.displayText);
       } else if (details.statusCode === 403 && (errCode === 'KYC_REQUIRED' || /kyc/i.test(details.displayText || ''))) {
         setConflictType('kyc_required');
-        setSubmitError(
-          details.displayText || 'Complete KYC verification before booking a companion.',
-        );
+        setSubmitErrorRefId(details.requestId ? details.requestId.slice(0, 8) : '');
+        setSubmitError('Complete your KYC verification to send booking requests. Your selected details are saved here.');
       } else if (details.isTimeout) {
         setSubmitError(
           `Request timed out before confirmation (${details.requestId ? `Ref ${details.requestId}` : 'HTTP 408'}). Check My Bookings before retrying to avoid duplicate requests.`,
@@ -353,70 +400,95 @@ export const BookingSummaryScreen = () => {
       </ScrollView>
 
       {/* Bottom Action Bar */}
-        <View style={styles.bottomBar}>
-        {String(kycStatus || '').toLowerCase() !== 'verified' && !submitError ? (
-          <TouchableOpacity
-            onPress={() => navigation.navigate('KYCStack' as any)}
-            style={{
-              marginBottom: 10,
-              padding: 10,
-              borderRadius: 10,
-              borderWidth: 1,
-              borderColor: theme.colors.primary,
-              backgroundColor: 'rgba(212, 175, 55, 0.1)',
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 8,
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Complete KYC verification before booking"
+      <View style={styles.bottomBar}>
+        {showKycGate ? (
+          <View
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            style={styles.kycNoticeCard}
           >
-            <Text style={{ color: theme.colors.textPrimary, fontSize: 12, flex: 1 }}>
-              KYC verification is required before sending a booking request.
-            </Text>
-            <Text style={{ color: theme.colors.primary, fontWeight: '700', fontSize: 12 }}>
-              Verify Now
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-        {submitError ? (
-          <View style={{ marginBottom: 10 }}>
-            <Text style={{ color: theme.colors.error, fontSize: 13, textAlign: 'center' }}>{submitError}</Text>
-            {conflictType === 'slot_unavailable' && (
-              <TouchableOpacity onPress={() => smartGoBack()} style={{ marginTop: 6, alignSelf: 'center' }} accessibilityRole="button">
-                <Text style={{ color: theme.colors.primary, fontWeight: '700', fontSize: 13 }}>Choose Another Time Slot</Text>
-              </TouchableOpacity>
-            )}
-            {conflictType === 'kyc_required' && (
-              <TouchableOpacity onPress={() => navigation.navigate('KYCStack' as any)} style={{ marginTop: 6, alignSelf: 'center' }} accessibilityRole="button">
-                <Text style={{ color: theme.colors.primary, fontWeight: '700', fontSize: 13 }}>Complete KYC Verification</Text>
-              </TouchableOpacity>
-            )}
+            <View style={styles.kycIconWrap}>
+              <Icon name={kycNotice.icon} size={20} color={theme.colors.primary} />
+            </View>
+            <View style={styles.kycCopy}>
+              <Text style={styles.kycTitle}>{kycNotice.title}</Text>
+              <Text style={styles.kycBody}>{kycNotice.body}</Text>
+              {submitErrorRefId ? (
+                <Text style={styles.kycRef}>Ref: {submitErrorRefId}</Text>
+              ) : null}
+            </View>
+          </View>
+        ) : submitError ? (
+          <View
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            style={styles.errorNoticeCard}
+          >
+            <Icon name="alert-circle-outline" size={20} color={theme.colors.error} style={{ marginTop: 1 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.errorNoticeText}>{submitError}</Text>
+              {conflictType === 'slot_unavailable' && (
+                <TouchableOpacity onPress={() => smartGoBack()} style={styles.inlineActionBtn} accessibilityRole="button">
+                  <Text style={styles.inlineActionText}>Choose Another Time Slot →</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         ) : quoteFailed && !isLoadingQuote ? (
-          <TouchableOpacity onPress={() => setQuoteRefresh((v) => v + 1)} style={{ marginBottom: 10, alignItems: 'center' }} accessibilityRole="button">
-            <Text style={{ color: theme.colors.error, fontSize: 13, textAlign: 'center' }}>
-              {quoteErrorMessage || 'Could not load server price quote.'}
-            </Text>
-            <Text style={{ color: theme.colors.primary, fontWeight: '700', fontSize: 13, marginTop: 4 }}>
-              Tap to retry price quote
-            </Text>
+          <TouchableOpacity
+            onPress={() => setQuoteRefresh((v) => v + 1)}
+            style={styles.errorNoticeCard}
+            accessibilityRole="button"
+          >
+            <Icon name="refresh" size={20} color={theme.colors.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.errorNoticeText}>
+                {quoteErrorMessage || 'Could not load server price quote.'}
+              </Text>
+              <Text style={styles.inlineActionText}>Tap to retry price quote</Text>
+            </View>
           </TouchableOpacity>
         ) : null}
-        <TouchableOpacity
-          style={[styles.nextBtn, (isSubmitting || isLoadingQuote || !priceQuote) && styles.nextBtnDisabled]}
-          disabled={isSubmitting || isLoadingQuote || !priceQuote}
-          onPress={handleSendRequest}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel={t('a11ySendRequest', 'Send Request')}
-        >
-          <Text style={styles.nextBtnText}>
-            {isSubmitting ? 'Sending...' : t('nextBtnText', 'Send Request')}
-          </Text>
-          <Icon name="send-outline" size={20} color={theme.colors.background} />
-        </TouchableOpacity>
+
+        {showKycGate ? (
+          <TouchableOpacity
+            style={styles.nextBtn}
+            onPress={() => navigation.navigate('KYCStack' as any)}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={kycNotice.cta}
+          >
+            <Icon name={kycNotice.icon} size={20} color={theme.colors.background} />
+            <Text
+              style={styles.nextBtnText}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+            >
+              {kycNotice.cta}
+            </Text>
+            <Icon name="arrow-right" size={20} color={theme.colors.background} />
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={[styles.nextBtn, (isSubmitting || isLoadingQuote || !priceQuote) && styles.nextBtnDisabled]}
+            disabled={isSubmitting || isLoadingQuote || !priceQuote}
+            onPress={handleSendRequest}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={t('a11ySendRequest', 'Send Request')}
+          >
+            <Text
+              style={styles.nextBtnText}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+            >
+              {isSubmitting ? 'Sending...' : t('nextBtnText', 'Send Request')}
+            </Text>
+            <Icon name="send-outline" size={20} color={theme.colors.background} />
+          </TouchableOpacity>
+        )}
       </View>
     </SafeAreaView>
   );
@@ -629,28 +701,98 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   bottomBar: {
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 20,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.05)',
+    borderTopColor: 'rgba(255,255,255,0.06)',
     backgroundColor: theme.colors.surface,
+  },
+  kycNoticeCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    marginBottom: 14,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(212, 175, 55, 0.35)',
+    backgroundColor: 'rgba(212, 175, 55, 0.08)',
+  },
+  kycIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(212, 175, 55, 0.16)',
+  },
+  kycCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  kycTitle: {
+    color: theme.colors.primary,
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 3,
+  },
+  kycBody: {
+    color: theme.colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  kycRef: {
+    color: theme.colors.textSecondary,
+    fontSize: 11,
+    opacity: 0.7,
+    marginTop: 6,
+  },
+  errorNoticeCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginBottom: 14,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+    backgroundColor: 'rgba(239, 68, 68, 0.09)',
+  },
+  errorNoticeText: {
+    color: theme.colors.error,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  inlineActionBtn: {
+    marginTop: 8,
+    alignSelf: 'flex-start',
+  },
+  inlineActionText: {
+    color: theme.colors.primary,
+    fontWeight: '700',
+    fontSize: 13,
   },
   nextBtn: {
     backgroundColor: theme.colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 56,
-    borderRadius: 28,
-    gap: 12,
+    minHeight: 54,
+    paddingHorizontal: 16,
+    borderRadius: 27,
+    gap: 10,
   },
   nextBtnDisabled: {
     backgroundColor: 'rgba(255,255,255,0.1)',
   },
   nextBtnText: {
     color: theme.colors.background,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: 'bold',
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
+    flexShrink: 1,
+    textAlign: 'center',
   },
   nextBtnTextDisabled: {
     color: 'rgba(255,255,255,0.4)',

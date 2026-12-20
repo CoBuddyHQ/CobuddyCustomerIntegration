@@ -22,7 +22,7 @@ import { useSafetyStore } from '../../store/slices/safetyStore';
 import { selectCompleteOnboarding } from '../../store/selectors/authSelectors';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { validatePhone, validateName } from '../../utils/validation';
+import { validatePhone, validateName, normalizePhoneToE164 } from '../../utils/validation';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -110,10 +110,10 @@ export const TrustedContactsScreen = () => {
 
     setIsSubmitting(true);
     try {
-      const cleanPhone = newPhone.replace(/\D/g, '');
+      const e164Phone = normalizePhoneToE164(newPhone) || newPhone.trim();
       const created = await safetyApi.addTrustedContact({
         name: newName.trim(),
-        phone: cleanPhone,
+        phone: e164Phone,
         relationship: newRel,
       });
       if (!created?.id) throw new Error('The server did not confirm the saved contact.');
@@ -121,7 +121,7 @@ export const TrustedContactsScreen = () => {
       addTrustedContact({
         id: created.id,
         name: created.name || newName.trim(),
-        phone: created.phone || cleanPhone,
+        phone: created.phone || e164Phone,
         relationship: created.relationship || newRel,
       });
 
@@ -163,9 +163,10 @@ export const TrustedContactsScreen = () => {
             totalSteps={5}
             rightNode={
               <TouchableOpacity
-                onPress={() => completeOnboarding()}
+                onPress={handleCompleteOnboarding}
+                disabled={isCompleting}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('contacts.a11yOptions', 'More options')}>
+                activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('contacts.a11ySkip', 'Skip emergency contacts')}>
                 <Text style={styles.skipText}>{t('contacts.btn_skip')}</Text>
               </TouchableOpacity>
             }
@@ -255,40 +256,56 @@ export const TrustedContactsScreen = () => {
         {/* Add Contact Bottom Sheet */}
         <AppBottomSheet
           visible={showAddSheet}
-          onClose={() => setShowAddSheet(false)}
+          onClose={() => {
+            setShowAddSheet(false);
+            setNewName('');
+            setNewPhone('');
+            setNewRel('Friend');
+            setErrorMsg('');
+          }}
           title={t('contacts.sheet_title')}>
           <View style={sheet.content}>
             <View style={sheet.inputGroup}>
-              <Input 
+              <Input
                 label={t('contacts.label_name')}
                 placeholder={t('contacts.placeholder_name')}
                 value={newName}
-                onChangeText={setNewName}
+                onChangeText={(val) => { setNewName(val); if (errorMsg) setErrorMsg(''); }}
               />
             </View>
             <View style={sheet.inputGroup}>
-              <Input 
+              <Input
                 label={t('contacts.label_phone')}
                 placeholder={t('contacts.placeholder_phone')}
                 keyboardType="phone-pad"
                 value={newPhone}
-                onChangeText={setNewPhone}
+                onChangeText={(val) => { setNewPhone(val); if (errorMsg) setErrorMsg(''); }}
               />
             </View>
             <Text style={sheet.inputLabel}>{t('contacts.label_rel')}</Text>
             <View style={sheet.relationshipRow}>
               {RELATIONSHIPS.map((rel) => (
-                <TouchableOpacity 
+                <TouchableOpacity
                   key={rel}
                   style={[sheet.relChip, newRel === rel && sheet.relChipActive]}
-                  onPress={() => setNewRel(rel)} accessibilityRole="button" accessibilityLabel={t('contacts.a11ySelectRel', 'Select relationship')}>
+                  onPress={() => setNewRel(rel)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: newRel === rel }}
+                  accessibilityLabel={t(`contacts.rel_${rel.toLowerCase()}`, rel)}>
                   <Text style={[sheet.relChipText, newRel === rel && sheet.relChipTextActive]}>{t(`contacts.rel_${rel.toLowerCase()}`, rel)}</Text>
                 </TouchableOpacity>
               ))}
             </View>
             <View style={{ marginTop: 12 }}>
-              {errorMsg ? <Text style={{ color: theme.colors.error, fontSize: 13, marginBottom: 12, textAlign: 'center' }}>{errorMsg}</Text> : null}
-              <Button title={t('contacts.btn_save')} onPress={handleAddSubmit} disabled={!newName || !newPhone || isSubmitting} loading={isSubmitting} />
+              {errorMsg ? (
+                <Text
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                  style={{ color: theme.colors.error, fontSize: 13, marginBottom: 12, textAlign: 'center' }}>
+                  {errorMsg}
+                </Text>
+              ) : null}
+              <Button title={t('contacts.btn_save')} onPress={handleAddSubmit} disabled={!newName.trim() || !newPhone.trim() || isSubmitting} loading={isSubmitting} />
             </View>
           </View>
         </AppBottomSheet>

@@ -55,11 +55,14 @@ export const PhoneLoginScreen = () => {
   const handleChangePhone = (text: string) => {
     let digits = text.replace(/\D/g, '');
     const ccDigits = countryCode.code.replace(/\D/g, '');
+    if (digits.startsWith('00') && digits.length > countryCode.maxLength + 2) {
+      digits = digits.slice(2);
+    }
     if (digits.length > countryCode.maxLength && ccDigits && digits.startsWith(ccDigits)) {
       digits = digits.slice(ccDigits.length);
     }
     if (digits.length > countryCode.maxLength && digits.startsWith('0')) {
-      digits = digits.slice(1);
+      digits = digits.replace(/^0+/, '');
     }
     setPhone(digits.slice(0, countryCode.maxLength));
     if (localError) { setLocalError(''); }
@@ -138,14 +141,22 @@ export const PhoneLoginScreen = () => {
               placeholder={t('phone.placeholder')}
               placeholderTextColor={theme.colors.textSecondary}
               keyboardType="phone-pad"
-              maxLength={16}
+              maxLength={20}
               returnKeyType="done"
               onSubmitEditing={handleSendOTP}
               autoFocus={true}
+              accessibilityLabel={t('phone.label_mobile', 'Mobile number')}
             />
           </TouchableOpacity>
 
-          {displayError ? <Text style={styles.errorText}>{displayError}</Text> : null}
+          {displayError ? (
+            <Text
+              style={styles.errorText}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite">
+              {displayError}
+            </Text>
+          ) : null}
 
           {/* Trust note */}
           <View style={styles.trustNote}>
@@ -182,6 +193,9 @@ export const PhoneLoginScreen = () => {
               ]}
               onPress={() => {
                 setCountryCode(item);
+                setPhone((prev) => prev.slice(0, item.maxLength));
+                setLocalError('');
+                if (error) { clearError(); }
                 setPickerVisible(false);
               }} accessibilityRole="button" accessibilityLabel={`${item.flag} ${t(`phone.countries.${item.nameKey}`, item.defaultName as string)} ${item.code}`}>
               <Text style={styles.pickerFlag}>{item.flag}</Text>

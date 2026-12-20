@@ -498,7 +498,7 @@ class CustomerCallManager {
         if (this.handledCallIds.has(signal.callId) || !targetId) return;
         const activeCustomerId = (() => {
           try {
-            return require('../../store/slices/authStore').useAuthStore?.getState?.()?.customer?.id || null;
+            return require('../../store/slices/authStore').useAuthStore?.getState?.()?.user?.id || null;
           } catch {
             return null;
           }

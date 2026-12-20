@@ -7,6 +7,7 @@
 
 import { GitHubUpdatePrompt } from './src/components/system/GitHubUpdatePrompt';
 import { NotificationBannerHost } from './src/components/notifications/NotificationBannerHost';
+import { ThemedAlertHost } from './src/components/ui/ThemedAlertHost';
 import { registerCustomerNotificationNavigator } from './src/services/notifications/notificationRouter';
 import { customerPushService } from './src/services/notifications/pushNotification.service';
 import { useAuthStore } from './src/store/slices/authStore';
@@ -87,6 +88,7 @@ function App() {
           <RootNavigator />
         </NavigationContainer>
         <NotificationBannerHost />
+        <ThemedAlertHost />
         <GitHubUpdatePrompt />
       </SafeAreaProvider>
     </GestureHandlerRootView>

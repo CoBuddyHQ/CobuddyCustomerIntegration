@@ -17,7 +17,7 @@ import { BottomActionBar } from '../../components/ui/BottomActionBar';
 import { AppBottomSheet } from '../../components/ui/AppBottomSheet';
 import { OnboardingHeader } from '../../components/onboarding/OnboardingHeader';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { validateName, validateDOB } from '../../utils/validation';
+import { validateName, validateDOB, parseStrictDOB, calculateExactAge } from '../../utils/validation';
 import { useTranslation } from 'react-i18next';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
@@ -116,15 +116,14 @@ export const BasicProfileSetupScreen = () => {
 
     setIsSaving(true);
     try {
-      // Parse age from DD/MM/YYYY dob
-      const parts = dob.split('/');
-      const birthYear = parseInt(parts[2], 10);
-      const age = new Date().getFullYear() - birthYear;
+      // Parse exact age from DD/MM/YYYY dob (month/day aware)
+      const parsedDob = parseStrictDOB(dob);
+      const age = parsedDob ? calculateExactAge(parsedDob) : 0;
 
-      const updated = await profileApi.updateProfile({ name, city, gender, age, bio, dob });
+      const updated = await profileApi.updateProfile({ name: name.trim(), city: city.trim(), gender, age, bio: bio.trim(), dob: dob.trim() });
 
       // Update local store
-      updateUser({ name, city, gender, age, bio, ...(updated || {}) });
+      updateUser({ name: name.trim(), city: city.trim(), gender, age, bio: bio.trim(), ...(updated || {}) });
 
       // Navigate to next onboarding step
       navigation.navigate('InterestSelectionScreen');

@@ -22,6 +22,8 @@ import { discoveryApi } from '../../services/api';
 import type { CompanionCard } from '../../services/api/discovery.api';
 import { formatReadableSlug, formatReviewHighlightLabel } from '../../utils/companionProfileMapper';
 import { extractErrorDetails } from '../../utils/errorHandler';
+import { resolveMediaUrl } from '../../utils/chatMedia';
+import { CUSTOMER_BASE_URL } from '../../services/api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -137,7 +139,7 @@ export function normalizeSavedProfile(rawInput: any): NormalizedSavedProfile | n
     id,
     name,
     age,
-    photoUri: rawPhoto && /^https?:\/\//i.test(rawPhoto) ? rawPhoto : null,
+    photoUri: resolveMediaUrl(rawPhoto, CUSTOMER_BASE_URL) || null,
     rateLabel,
     ratingLabel,
     reviewsCount,

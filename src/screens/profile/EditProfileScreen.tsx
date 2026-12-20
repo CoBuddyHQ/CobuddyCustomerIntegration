@@ -293,10 +293,10 @@ export const EditProfileScreen = () => {
       );
       return;
     }
-    if (!form.name.trim()) {
+    if (!form.name.trim() || form.name.trim().length < 2) {
       Alert.alert(
         t('errorTitle', 'Error'),
-        t('errorEmptyName', 'Display name cannot be empty.'),
+        t('errorEmptyName', 'Enter a valid display name (at least 2 characters).'),
       );
       return;
     }
@@ -603,12 +603,11 @@ export const EditProfileScreen = () => {
                 placeholder={t('placeholder.SaySomethingAbo', 'Say something about yourself...')}
                 placeholderTextColor={theme.colors.textSecondary}
                 multiline
-                maxLength={150}
+                maxLength={300}
                 textAlignVertical="top"
               />
               <Text style={styles.helperText}>
-                {form.bio.length}
-                {t('profile.charactersLimit', '/150 characters')}
+                {form.bio.length}/300 characters
               </Text>
             </View>
 

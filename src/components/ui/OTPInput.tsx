@@ -18,7 +18,7 @@ interface OTPInputProps {
 }
 
 export const OTPInput = ({
-  length = 4,
+  length = 6,
   value,
   onChange,
   autoFocus = true,
@@ -52,7 +52,9 @@ export const OTPInput = ({
           onChange(cleaned);
         }}
         keyboardType="number-pad"
-        maxLength={length}
+        textContentType="oneTimeCode"
+        autoComplete="sms-otp"
+        maxLength={length * 2 + 2}
         caretHidden
         style={styles.hiddenInput}
         onFocus={() => setIsFocused(true)}

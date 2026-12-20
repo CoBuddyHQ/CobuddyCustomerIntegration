@@ -72,7 +72,7 @@ export const ProfileScreen = () => {
     email: profile?.email || null,
     profileCompleteness: typeof profile?.profileCompleteness === 'number' ? profile.profileCompleteness : completionPercentage,
     trustScore: typeof profile?.trustScore === 'number' ? profile.trustScore : null,
-    kycStatus: authKyc || profile?.kycStatus || 'unverified',
+    kycStatus: profile?.kycStatus || authKyc || 'unverified',
     walletBalance: walletBal,
     reviewsCount: typeof profile?.reviewsCount === 'number' ? profile.reviewsCount : null,
     totalMeetups: typeof profile?.totalSessions === 'number' ? profile.totalSessions : null,

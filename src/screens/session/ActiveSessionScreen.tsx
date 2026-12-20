@@ -51,6 +51,7 @@ export const ActiveSessionScreen = () => {
   const [liveCoords, setLiveCoords] = useState<DeviceCoordinates | null>(null);
   const [liveLocationNote, setLiveLocationNote] = useState<string>('Location sharing is off.');
   const [liveUpdatedMs, setLiveUpdatedMs] = useState<number | null>(null);
+  const liveUpdatedMsRef = useRef<number | null>(null);
   const gpsWatchCleanupRef = useRef<(() => void) | null>(null);
 
   const stopCustomerLiveLocation = React.useCallback(
@@ -111,7 +112,9 @@ export const ActiveSessionScreen = () => {
         async (coords) => {
           if (cancelled) return;
           setLiveCoords(coords);
-          setLiveUpdatedMs(Date.now());
+          const nowMs = Date.now();
+          liveUpdatedMsRef.current = nowMs;
+          setLiveUpdatedMs(nowMs);
           try {
             await sessionApi.updateSessionLocation(sessionData.id, {
               latitude: coords.latitude,
@@ -145,7 +148,9 @@ export const ActiveSessionScreen = () => {
 
     const staleTimer = setInterval(() => {
       setLiveLocationStatus((cur) =>
-        cur === 'live' && liveUpdatedMs && Date.now() - liveUpdatedMs > 45_000 ? 'stale' : cur,
+        cur === 'live' && liveUpdatedMsRef.current && Date.now() - liveUpdatedMsRef.current > 45_000
+          ? 'stale'
+          : cur,
       );
     }, 5000);
 
@@ -155,7 +160,7 @@ export const ActiveSessionScreen = () => {
       gpsWatchCleanupRef.current?.();
       gpsWatchCleanupRef.current = null;
     };
-  }, [liveLocationConsent, sessionLoadState, sessionData?.id, liveUpdatedMs]);
+  }, [liveLocationConsent, sessionLoadState, sessionData?.id]);
 
   useEffect(() => {
     return () => {

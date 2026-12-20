@@ -96,7 +96,7 @@ export interface AuthState {
   /**
    * Mark onboarding as complete (after BasicProfileSetupScreen save).
    */
-  completeOnboarding: () => void;
+  completeOnboarding: (data?: any) => Promise<void>;
 
   /**
    * Update KYC status in store (called after kyc.api calls).

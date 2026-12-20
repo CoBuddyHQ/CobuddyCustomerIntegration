@@ -103,9 +103,13 @@ export const LegalConsentScreen = () => {
 
   const livePolicies = Array.isArray(admin.publishedPolicies) ? admin.publishedPolicies : [];
 
+  const policySignature = livePolicies.map((p) => `${p.id}:${p.version}`).join('|');
+  useEffect(() => {
+    idempotencyKeyRef.current = null;
+  }, [policySignature]);
+
   const DOCS: LegalDoc[] = useMemo(() => {
     if (livePolicies.length > 0) {
-      idempotencyKeyRef.current = null;
       return livePolicies.map((p) => {
         const key = String(p.docKey || p.type || p.id).toUpperCase();
         const meta = DOC_META[key] || { icon: '📄', desc: `Version ${p.version || '1.0'}` };
@@ -124,9 +128,10 @@ export const LegalConsentScreen = () => {
   }, [livePolicies]);
 
   const CONSENTS = [
-    { id: 'tos', label: t('consent.checkbox.tos', "I agree to CoBuddy's Terms & Conditions") },
-    { id: 'public', label: t('consent.checkbox.public', 'I understand CoBuddy supports public-only meetups and verified experiences') },
-    { id: 'safety', label: t('consent.checkbox.safety', 'I agree to follow community safety and privacy guidelines') },
+    { id: 'tos', label: t('consent.checkbox.tos', "I agree to KoBuddy's Terms & Conditions") },
+    { id: 'privacy', label: t('consent.checkbox.privacy', "I have read and accept KoBuddy's Privacy Policy") },
+    { id: 'public', label: t('consent.checkbox.public', 'I understand KoBuddy supports public-only meetups and verified experiences') },
+    { id: 'safety', label: t('consent.checkbox.safety', 'I agree to follow community safety guidelines') },
   ];
 
   const allChecked = CONSENTS.every((c) => checked[c.id]) && DOCS.length > 0;
@@ -146,10 +151,9 @@ export const LegalConsentScreen = () => {
     try {
       const res = await profileApi.submitLegalConsent({
         tosAccepted: !!checked['tos'],
-        privacyAccepted: !!checked['safety'],
+        privacyAccepted: !!checked['privacy'],
         communityGuidelinesAccepted: !!checked['public'],
-        safetyAgreementAccepted: !!checked['public'] && !!checked['safety'],
-        allAccepted: true,
+        safetyAgreementAccepted: !!checked['safety'],
         acceptedPolicies: DOCS.map((doc) => ({
           policyId: doc.id,
           docKey: doc.docKey,
@@ -245,7 +249,10 @@ export const LegalConsentScreen = () => {
                 key={c.id}
                 style={styles.consentRow}
                 onPress={() => toggle(c.id)}
-                activeOpacity={0.75} accessibilityRole="button" accessibilityLabel={c.label}>
+                activeOpacity={0.75}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: active }}
+                accessibilityLabel={c.label}>
                 <View style={[styles.checkbox, active && styles.checkboxChecked]}>
                   {active && <Icon name="check" size={16} color={theme.colors.background} />}
                 </View>

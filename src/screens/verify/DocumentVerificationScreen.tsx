@@ -28,6 +28,8 @@ import { FlowTracker } from '../../services/flowTracker';
 import * as kycApi from '../../services/api/kyc.api';
 import { pickMedia } from '../../utils/mediaPicker';
 import { extractErrorDetails } from '../../utils/errorHandler';
+import { validateKycDocNumber, validateName } from '../../utils/validation';
+import { useAuthStore } from '../../store/slices/authStore';
 import { formatKycDocLabel, useAdminValues } from '../../config/adminValues';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 
@@ -72,7 +74,7 @@ export const DocumentVerificationScreen = () => {
         icon: 'fingerprint',
         label: 'Aadhaar',
         helper: 'Quick, secure verification through DigiLocker using Aadhaar OTP and consent.',
-        requiresBackDoc: false,
+        requiresBackDoc: true,
       },
       {
         id: 'PAN',
@@ -217,18 +219,17 @@ export const DocumentVerificationScreen = () => {
 
   const formatDocNumber = (val: string, type: DocType) => {
     if (type === 'AADHAAR') {
-      const cleaned = val.replace(/\D/g, '');
-      const match = cleaned.match(/^(\d{0,4})(\d{0,4})(\d{0,4})$/);
-      if (match) return [match[1], match[2], match[3]].filter(v => v).join(' ');
-      return cleaned;
+      const cleaned = val.replace(/\D/g, '').slice(0, 16);
+      const groups = cleaned.match(/.{1,4}/g);
+      return groups ? groups.join(' ') : cleaned;
     }
     if (type === 'PAN') return val.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
-    return val.toUpperCase();
+    return val.toUpperCase().replace(/[^A-Z0-9\s-]/g, '').slice(0, 20);
   };
 
   const getMaxLength = () => {
     switch (selectedDoc) {
-      case 'AADHAAR': return 14;
+      case 'AADHAAR': return 19;
       case 'PAN': return 10;
       default: return 20;
     }
@@ -287,11 +288,14 @@ export const DocumentVerificationScreen = () => {
     DOC_TYPES.find((d) => d.id === selectedDoc)?.requiresBackDoc ??
     (selectedDoc === 'AADHAAR' || selectedDoc === 'DRIVING_LICENSE' || selectedDoc === 'VOTER_ID');
 
+  const docNumberFormatError = docNumber.trim().length > 0 ? validateKycDocNumber(selectedDoc as any, docNumber) : null;
+  const legalNameFormatError = legalName.trim().length > 0 && !validateName(legalName) ? 'Enter your full legal name (2–100 letters).' : null;
+
   const canSubmit = () => {
     if (!frontUri) return false;
     if (requiresBack && !backUri) return false;
-    if (docNumber.trim().length < 4) return false;
-    if (legalName.trim().length < 2) return false;
+    if (validateKycDocNumber(selectedDoc as any, docNumber) !== null) return false;
+    if (!validateName(legalName)) return false;
     return true;
   };
 
@@ -524,6 +528,7 @@ export const DocumentVerificationScreen = () => {
                   disabled={dlLoading}
                   onPress={() => {
                     if (currentDlStatus === 'VERIFIED') {
+                      useAuthStore.getState().setKycStatus('verified');
                       navigation.replace('VerificationSuccessScreen');
                     } else if (currentDlStatus === 'VERIFIED_SANDBOX') {
                       smartGoBack();
@@ -575,8 +580,15 @@ export const DocumentVerificationScreen = () => {
                         onChangeText={(val) => { setLegalName(val); setSubmitError(null); }}
                         placeholder="Enter full name as printed on ID"
                         placeholderTextColor={theme.colors.textSecondary}
+                        maxLength={100}
                         autoCapitalize="words"
+                        accessibilityLabel="Full legal name as printed on ID"
                       />
+                      {legalNameFormatError ? (
+                        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: theme.colors.error, fontSize: 12, marginTop: 4 }}>
+                          {legalNameFormatError}
+                        </Text>
+                      ) : null}
 
                       <Text style={styles.uploadFieldLabel}>{activeDoc.label.toUpperCase()} NUMBER</Text>
                       <TextInput
@@ -591,7 +603,13 @@ export const DocumentVerificationScreen = () => {
                         maxLength={getMaxLength()}
                         keyboardType={selectedDoc === 'AADHAAR' ? 'number-pad' : 'default'}
                         autoCapitalize="characters"
+                        accessibilityLabel={`${activeDoc.label} number`}
                       />
+                      {docNumberFormatError ? (
+                        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: theme.colors.error, fontSize: 12, marginTop: 4 }}>
+                          {docNumberFormatError}
+                        </Text>
+                      ) : null}
 
                       <TouchableOpacity
                         accessibilityRole="button"
@@ -651,7 +669,7 @@ export const DocumentVerificationScreen = () => {
                       </View>
 
                       {submitError ? (
-                        <View style={[styles.dlBanner, styles.dlBannerError]}>
+                        <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.dlBanner, styles.dlBannerError]}>
                           <Icon name="alert-circle-outline" size={18} color={theme.colors.error} />
                           <Text style={[styles.dlBannerText, { color: theme.colors.error }]}>{submitError}</Text>
                         </View>
@@ -717,9 +735,14 @@ export const DocumentVerificationScreen = () => {
                   style={[styles.modalOption, selected && styles.modalOptionSelected]}
                   onPress={() => {
                     setDropdownOpen(false);
-                    setSelectedDoc(opt.id);
-                    setDocNumber('');
-                    setSubmitError(null);
+                    if (opt.id !== selectedDoc) {
+                      setSelectedDoc(opt.id);
+                      setDocNumber('');
+                      setFrontUri(null);
+                      setBackUri(null);
+                      setDlConsent(false);
+                      setSubmitError(null);
+                    }
                   }}
                 >
                   <Icon

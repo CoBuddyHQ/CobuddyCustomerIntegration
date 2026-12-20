@@ -366,8 +366,9 @@ export const BookingDetailScreen = () => {
             </TouchableOpacity>
           )}
 
+          {isPaid && (
           <TouchableOpacity 
-            style={isPaid ? styles.primaryBtn : [styles.secondaryBtn, { width: '100%', borderColor: theme.colors.primary, backgroundColor: 'rgba(212, 175, 55, 0.08)' }]} 
+            style={styles.primaryBtn} 
             onPress={() => {
               const rootNav = (navigation.getParent() || navigation) as any;
               rootNav.navigate('LiveSessionStack', {
@@ -378,9 +379,10 @@ export const BookingDetailScreen = () => {
             accessibilityRole="button" 
             accessibilityLabel={t('a11yViewUpcomingMeetup', 'View Meetup & Check-in')}
           >
-            <Icon name="map-marker-check" size={20} color={isPaid ? theme.colors.background : theme.colors.primary} />
-            <Text style={isPaid ? styles.primaryBtnText : [styles.secondaryBtnText, { color: theme.colors.primary, marginLeft: 8 }]}>Meetup & Check-in</Text>
+            <Icon name="map-marker-check" size={20} color={theme.colors.background} />
+            <Text style={styles.primaryBtnText}>Meetup & Check-in</Text>
           </TouchableOpacity>
+          )}
 
           <View style={styles.actionRow}>
             <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, width: undefined, backgroundColor: 'rgba(212, 175, 55, 0.1)', borderColor: theme.colors.primary, flexDirection: 'row', gap: 6 }]} onPress={handleMessage} accessibilityRole="button" accessibilityLabel={t('a11yMessage', 'Message')}>
