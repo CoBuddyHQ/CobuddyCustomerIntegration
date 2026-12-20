@@ -260,7 +260,7 @@ export const AccountSettingsScreen = () => {
               <View style={styles.divider} />
 
               <View style={styles.inputBlock}>
-                <Text style={styles.inputLabel}>{t('email', 'Email Address')}</Text>
+                <Text style={styles.inputLabel}>{t('email', 'Receipt Email (saved on device)')}</Text>
                 <View style={{flexDirection: 'row', gap: 8}}>
                   <TextInput 
                     style={styles.input}

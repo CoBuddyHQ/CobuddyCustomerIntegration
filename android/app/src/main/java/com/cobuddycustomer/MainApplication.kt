@@ -19,6 +19,7 @@ class MainApplication : Application(), ReactApplication {
           add(CallAudioPackage())
           add(LocationPackage())
           add(CoBuddyNotificationsPackage())
+          add(CoBuddyBiometricPackage())
         },
     )
   }

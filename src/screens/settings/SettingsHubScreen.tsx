@@ -1,11 +1,13 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Alert, Switch } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
+import { useThemeColors } from '../../theme/colors';
+import { useThemeStore } from '../../theme/themeStore';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useAuthStore } from '../../store/slices/authStore';
 import { accountApi } from '../../services/api';
@@ -36,6 +38,8 @@ interface DevTestItem {
 export const SettingsHubScreen = () => { 
   const { t } = useTranslation('settings.hub');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { colors, isDark } = useThemeColors();
+  const toggleMode = useThemeStore((s) => s.toggleMode);
   const [appLangCode, setAppLangCode] = useState(i18n.language || 'en');
 
   useFocusEffect(
@@ -123,19 +127,42 @@ export const SettingsHubScreen = () => {
   };
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
 
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t('headerTitle', 'Settings')}</Text>
+        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{t('headerTitle', 'Settings')}</Text>
         <View style={styles.backBtn} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>APPEARANCE</Text>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={styles.row}>
+              <View style={styles.iconWrap}>
+                <Icon name={isDark ? 'weather-night' : 'white-balance-sunny'} size={22} color={colors.primary} />
+              </View>
+              <View style={styles.meta}>
+                <Text style={[styles.title, { color: colors.textPrimary }]}>Dark Mode</Text>
+                <Text style={[styles.sub, { color: colors.textSecondary }]}>
+                  {isDark ? 'Dark gold theme active (saved on device)' : 'Light theme active (navigation, Settings & App Lock)'}
+                </Text>
+              </View>
+              <Switch
+                value={isDark}
+                onValueChange={toggleMode}
+                trackColor={{ false: '#CBD5E1', true: colors.primary }}
+                thumbColor="#FFFFFF"
+                accessibilityLabel="Toggle dark mode"
+              />
+            </View>
+          </View>
+        </View>
+
         {/* Privacy Banner */}
         <View style={styles.privacyBanner}>
             <View style={styles.privacyHeader}>
@@ -165,24 +192,24 @@ export const SettingsHubScreen = () => {
 
         {SETTING_SECTIONS.map((section) => (
           <View key={section.title} style={styles.section}>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
-            <View style={styles.card}>
+            <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>{section.title}</Text>
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               {section.items.map((item, index) => (
                 <TouchableOpacity 
                   key={item.id} 
-                  style={[styles.row, index !== section.items.length - 1 && styles.borderBottom]}
+                  style={[styles.row, index !== section.items.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.border }]}
                   activeOpacity={0.7}
                   onPress={() => item.action ? item.action() : item.route ? navigation.navigate(item.route as never) : null}
                   disabled={!item.route && !item.action} accessibilityRole="button" accessibilityLabel={item.title}
                 >
                   <View style={styles.iconWrap}>
-                    <Icon name={item.icon} size={22} color={theme.colors.primary} />
+                    <Icon name={item.icon} size={22} color={colors.primary} />
                   </View>
                   <View style={styles.meta}>
-                    <Text style={styles.title}>{item.title}</Text>
-                    {item.sub ? <Text style={styles.sub}>{item.sub}</Text> : null}
+                    <Text style={[styles.title, { color: colors.textPrimary }]}>{item.title}</Text>
+                    {item.sub ? <Text style={[styles.sub, { color: colors.textSecondary }]}>{item.sub}</Text> : null}
                   </View>
-                  {item.route ? <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} /> : null}
+                  {item.route ? <Icon name="chevron-right" size={20} color={colors.textSecondary} /> : null}
                 </TouchableOpacity>
               ))}
             </View>

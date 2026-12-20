@@ -1,223 +1,251 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Animated, Platform, Alert } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Animated, Platform, Alert, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { theme } from '../../theme';
+import { useThemeColors } from '../../theme/colors';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { accountApi } from '../../services/api';
 import { extractErrorMessage } from '../../utils/errorHandler';
+import { useAppLockStore, type AppLockTimeout } from '../../store/slices/appLockStore';
+import { checkBiometricAvailability, type BiometricAvailability } from '../../services/security/biometricService';
 
-const APPLOCK_HIDE_KEY = '@cobuddy_applock_hide_screen';
-const APPLOCK_TIMEOUT_KEY = '@cobuddy_applock_timeout';
+const CustomSwitch = ({ value, onValueChange, label, activeColor, trackColor }: { value: boolean; onValueChange: (val: boolean) => void; label?: string; activeColor: string; trackColor: string }) => {
+  const translateX = useRef(new Animated.Value(value ? 20 : 0)).current;
+  useEffect(() => {
+    Animated.timing(translateX, {
+      toValue: value ? 20 : 0,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+  }, [value, translateX]);
 
-const CustomSwitch = ({ value, onValueChange, label }: { value: boolean, onValueChange: (val: boolean) => void, label?: string }) => {
-    const translateX = useRef(new Animated.Value(value ? 20 : 0)).current;
-
-    useEffect(() => {
-        Animated.timing(translateX, {
-            toValue: value ? 20 : 0,
-            duration: 200,
-            useNativeDriver: true,
-        }).start();
-    }, [value, translateX]);
-
-    return (
-        <TouchableOpacity 
-            activeOpacity={0.8}
-            onPress={() => onValueChange(!value)}
-            style={[
-                styles.switchContainer, 
-                { backgroundColor: value ? theme.colors.primary : 'rgba(255,255,255,0.1)' }
-            ]} accessibilityRole="button" accessibilityLabel={label || 'Toggle switch'}
-        >
-            <Animated.View style={[
-                styles.switchThumb,
-                { transform: [{ translateX }] }
-            ]} />
-        </TouchableOpacity>
-    );
+  return (
+    <TouchableOpacity
+      activeOpacity={0.8}
+      onPress={() => onValueChange(!value)}
+      style={[styles.switchContainer, { backgroundColor: value ? activeColor : trackColor }]}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      accessibilityLabel={label || 'Toggle switch'}
+    >
+      <Animated.View style={[styles.switchThumb, { transform: [{ translateX }] }]} />
+    </TouchableOpacity>
+  );
 };
-
-
 
 export const AppLockScreen = () => {
   const { t } = useTranslation('settings.appLock');
+  const { smartGoBack } = useSmartNavigation();
+  const { colors, isDark } = useThemeColors();
+  const {
+    enabled: appLockEnabled,
+    timeout: timeoutSelected,
+    hideScreen: hideScreenEnabled,
+    enableWithBiometric,
+    disableLock,
+    setTimeoutOption,
+    setHideScreen,
+    syncEnabledFromServer,
+  } = useAppLockStore();
 
-  const TIMEOUT_OPTIONS = [
+  const [availability, setAvailability] = useState<BiometricAvailability | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const TIMEOUT_OPTIONS: { id: AppLockTimeout; label: string }[] = [
     { id: 'immediate', label: t('timeout.immediately', 'Immediately') },
     { id: '1min', label: t('timeout.after1min', 'After 1 minute') },
     { id: '5min', label: t('timeout.after5min', 'After 5 minutes') },
     { id: '15min', label: t('timeout.after15min', 'After 15 minutes') },
   ];
-  const { smartGoBack } = useSmartNavigation();
-  
-  const [appLockEnabled, setAppLockEnabled] = useState(false);
-  const [hideScreenEnabled, setHideScreenEnabled] = useState(true);
-  const [timeoutSelected, setTimeoutSelected] = useState('immediate');
 
   useEffect(() => {
     let active = true;
-    accountApi.getAccountSettings()
+    void checkBiometricAvailability().then((res) => {
+      if (active) setAvailability(res);
+    });
+    accountApi
+      .getAccountSettings()
       .then((s) => {
-        if (active && s) {
-          setAppLockEnabled(Boolean((s as any).appLockEnabled));
+        if (active && s && typeof (s as any).appLockEnabled === 'boolean') {
+          syncEnabledFromServer(Boolean((s as any).appLockEnabled));
         }
       })
       .catch(() => {});
-    Promise.all([
-      AsyncStorage.getItem(APPLOCK_HIDE_KEY),
-      AsyncStorage.getItem(APPLOCK_TIMEOUT_KEY),
-    ])
-      .then(([hideVal, timeoutVal]) => {
-        if (!active) return;
-        if (hideVal !== null && hideVal !== undefined) {
-          setHideScreenEnabled(hideVal === 'true');
-        }
-        if (timeoutVal) {
-          setTimeoutSelected(timeoutVal);
-        }
-      })
-      .catch(() => {});
-    return () => { active = false; };
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [syncEnabledFromServer]);
 
   const handleToggleAppLock = async (nextVal: boolean) => {
-    const prev = appLockEnabled;
-    setAppLockEnabled(nextVal);
+    if (busy) return;
+    setBusy(true);
     try {
-      await accountApi.updateAccountSettings({ appLockEnabled: nextVal });
+      if (nextVal) {
+        const res = await enableWithBiometric();
+        if (!res.success) {
+          if (res.notEnrolled) {
+            Alert.alert('Set Up Phone Lock First', res.error || 'Add a fingerprint or screen lock first.', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Open Settings', onPress: () => void Linking.openSettings().catch(() => {}) },
+            ]);
+          } else if (res.error && res.error !== 'Cancelled.') {
+            Alert.alert('Biometric Unavailable', res.error);
+          }
+          return;
+        }
+      } else {
+        await disableLock();
+      }
+      await accountApi.updateAccountSettings({ appLockEnabled: nextVal }).catch(() => {});
     } catch (err) {
-      setAppLockEnabled(prev);
       Alert.alert(t('errorTitle', 'Update failed'), extractErrorMessage(err));
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleSelectTimeout = (optionId: string) => {
-    setTimeoutSelected(optionId);
-    AsyncStorage.setItem(APPLOCK_TIMEOUT_KEY, optionId).catch(() => {});
-  };
-
-  const handleToggleHideScreen = (nextVal: boolean) => {
-    setHideScreenEnabled(nextVal);
-    AsyncStorage.setItem(APPLOCK_HIDE_KEY, String(nextVal)).catch(() => {});
-  };
-
   const biometricIcon = Platform.OS === 'ios' ? 'face-recognition' : 'fingerprint';
-  const biometricName = Platform.OS === 'ios' ? 'Face ID' : t('biometricLockName', 'Biometric Lock');
+  const biometricName = Platform.OS === 'ios' ? 'Face ID' : t('biometricLockName', 'Fingerprint / Screen Lock');
+  const sensorStatusText = !availability
+    ? 'Checking device lock sensor...'
+    : availability.biometricReady
+      ? 'Fingerprint / biometric sensor ready on this device.'
+      : availability.canUseDeviceCredential
+        ? 'Screen lock (PIN/Pattern) ready. Add a fingerprint in Phone Settings for faster unlock.'
+        : availability.status === 'NONE_ENROLLED'
+          ? 'No fingerprint or screen lock set up on this phone yet.'
+          : 'Biometric prompt unavailable in this build or device.';
+
+  const trackOff = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(17,24,39,0.18)';
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
 
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t('appLock', 'App Lock')}</Text>
+        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{t('appLock', 'App Lock')}</Text>
         <View style={styles.backBtn} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
         <View style={styles.heroSection}>
-            <View style={styles.iconWrap}>
-                <Icon name={biometricIcon} size={40} color={theme.colors.primary} />
-            </View>
-            <Text style={styles.heroTitle}>{t('enhancedSec', 'Enhanced Security')}</Text>
-            <Text style={styles.heroSub}>{t('protectYourChatsAndBookings', 'Protect your chats and bookings. When enabled, you\'ll need to use your device\'s biometric lock to open CoBuddy.')}</Text>
+          <View style={[styles.iconWrap, { borderColor: colors.primary }]}>
+            <Icon name={biometricIcon} size={40} color={colors.primary} />
+          </View>
+          <Text style={[styles.heroTitle, { color: colors.textPrimary }]}>{t('enhancedSec', 'Enhanced Security')}</Text>
+          <Text style={[styles.heroSub, { color: colors.textSecondary }]}>
+            {t('protectYourChatsAndBookings', "Protect your chats and bookings. When enabled, you'll need to verify with your fingerprint or phone lock to open KoBuddy.")}
+          </Text>
+          <Text style={[styles.sensorNote, { color: availability?.available ? colors.success : colors.warning }]}>
+            {sensorStatusText}
+          </Text>
         </View>
 
-        <Text style={styles.sectionTitle}>{t('appAccess', 'APP ACCESS')}</Text>
-        
-        <View style={styles.card}>
-            <View style={styles.settingRow}>
-                <View style={styles.settingTextContent}>
-                    <Text style={styles.settingTitle}>{t('requireBiometric', 'Require {{biometric}}', { biometric: biometricName })}</Text>
-                    <Text style={styles.settingDesc}>{t('appAccessDesc', 'Use your device credentials to unlock the app.')}</Text>
-                </View>
-                <CustomSwitch value={appLockEnabled} onValueChange={(v) => void handleToggleAppLock(v)} label={t('a11yAppLockToggle', 'Toggle app lock')} />
+        <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>{t('appAccess', 'APP ACCESS')}</Text>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.settingRow}>
+            <View style={styles.settingTextContent}>
+              <Text style={[styles.settingTitle, { color: colors.textPrimary }]}>
+                {t('requireBiometric', 'Require {{biometric}}', { biometric: biometricName })}
+              </Text>
+              <Text style={[styles.settingDesc, { color: colors.textSecondary }]}>
+                {t('appAccessDesc', 'Lock app on launch and after returning from background.')}
+              </Text>
             </View>
+            <CustomSwitch
+              value={appLockEnabled}
+              onValueChange={(v) => void handleToggleAppLock(v)}
+              label={t('a11yAppLockToggle', 'Toggle app lock')}
+              activeColor={colors.primary}
+              trackColor={trackOff}
+            />
+          </View>
         </View>
 
         {appLockEnabled && (
-            <>
-                <Text style={styles.sectionTitle}>{t('autoLockTime', 'AUTO-LOCK TIME')}</Text>
-                <View style={styles.card}>
-                    {TIMEOUT_OPTIONS.map((option, index) => {
-                        const isSelected = timeoutSelected === option.id;
-                        return (
-                            <TouchableOpacity 
-                                key={option.id} 
-                                style={[styles.timeoutRow, index > 0 && styles.timeoutRowBorder]}
-                                onPress={() => handleSelectTimeout(option.id)}
-                                activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={option.label}
-                            >
-                                <Text style={styles.timeoutLabel}>{option.label}</Text>
-                                <View style={styles.radioContainer}>
-                                    {isSelected && <View style={styles.radioInner} />}
-                                </View>
-                            </TouchableOpacity>
-                        );
-                    })}
-                </View>
-            </>
+          <>
+            <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>{t('autoLockTime', 'AUTO-LOCK TIME')}</Text>
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {TIMEOUT_OPTIONS.map((option, index) => {
+                const isSelected = timeoutSelected === option.id;
+                return (
+                  <TouchableOpacity
+                    key={option.id}
+                    style={[styles.timeoutRow, index > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}
+                    onPress={() => setTimeoutOption(option.id)}
+                    activeOpacity={0.7}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isSelected }}
+                    accessibilityLabel={option.label}
+                  >
+                    <Text style={[styles.timeoutLabel, { color: colors.textPrimary }]}>{option.label}</Text>
+                    <View style={[styles.radioContainer, { borderColor: isSelected ? colors.primary : colors.textSecondary }]}>
+                      {isSelected && <View style={[styles.radioInner, { backgroundColor: colors.primary }]} />}
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </>
         )}
 
-        <Text style={styles.sectionTitle}>{t('privacy', 'PRIVACY')}</Text>
-        
-        <View style={styles.card}>
-            <View style={styles.settingRow}>
-                <View style={styles.settingTextContent}>
-                    <Text style={styles.settingTitle}>{t('hideScreen', 'Hide Screen in App Switcher')}</Text>
-                    <Text style={styles.settingDesc}>{t('hideScreenDesc', 'Blur the app content when viewing recent apps to prevent shoulder surfing.')}</Text>
-                </View>
-                <CustomSwitch value={hideScreenEnabled} onValueChange={handleToggleHideScreen} label={t('a11yHideScreenToggle', 'Toggle hide screen in app switcher')} />
+        <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>{t('privacy', 'PRIVACY')}</Text>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.settingRow}>
+            <View style={styles.settingTextContent}>
+              <Text style={[styles.settingTitle, { color: colors.textPrimary }]}>{t('hideScreen', 'Hide Screen in App Switcher')}</Text>
+              <Text style={[styles.settingDesc, { color: colors.textSecondary }]}>
+                {t('hideScreenDesc', 'Blocks screenshots and recent-apps preview using Android FLAG_SECURE.')}
+              </Text>
             </View>
+            <CustomSwitch
+              value={hideScreenEnabled}
+              onValueChange={(v) => void setHideScreen(v)}
+              label={t('a11yHideScreenToggle', 'Toggle hide screen in app switcher')}
+              activeColor={colors.primary}
+              trackColor={trackOff}
+            />
+          </View>
         </View>
 
         <View style={styles.footerNote}>
-            <Icon name="shield-check-outline" size={16} color={theme.colors.textSecondary} />
-            <Text style={styles.footerText}>{t('cobuddyNeverStoresYourBiometric', 'Auto-lock timeout and hide-screen preview are stored locally on this device only. Your biometric credentials stay on your device.')}</Text>
+          <Icon name="shield-check-outline" size={16} color={colors.textSecondary} />
+          <Text style={[styles.footerText, { color: colors.textSecondary }]}>
+            {t('cobuddyNeverStoresYourBiometric', 'Biometric verification runs strictly inside Android OS. KoBuddy never stores fingerprints or screen lock PINs.')}
+          </Text>
         </View>
-
       </ScrollView>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  root: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1 },
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  
+  headerTitle: { fontSize: 18, fontWeight: 'bold' },
   scrollContent: { padding: 16, paddingBottom: 40 },
-  
-  heroSection: { alignItems: 'center', marginBottom: 32, marginTop: 10 },
-  iconWrap: { width: 72, height: 72, borderRadius: 36, backgroundColor: 'rgba(212,175,55,0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 16, borderWidth: 1, borderColor: 'rgba(212,175,55,0.3)' },
-  heroTitle: { fontSize: 22, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 8 },
-  heroSub: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 22, paddingHorizontal: 20 },
-
-  sectionTitle: { fontSize: 11, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1, marginBottom: 12, marginTop: 24, marginLeft: 8 },
-  
-  card: { backgroundColor: theme.colors.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, padding: 16 },
-  
+  heroSection: { alignItems: 'center', marginBottom: 24, marginTop: 10 },
+  iconWrap: { width: 72, height: 72, borderRadius: 36, backgroundColor: 'rgba(212,175,55,0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 16, borderWidth: 1 },
+  heroTitle: { fontSize: 22, fontWeight: 'bold', marginBottom: 8 },
+  heroSub: { fontSize: 14, textAlign: 'center', lineHeight: 22, paddingHorizontal: 20 },
+  sensorNote: { fontSize: 12, fontWeight: '600', textAlign: 'center', marginTop: 10, paddingHorizontal: 16 },
+  sectionTitle: { fontSize: 11, fontWeight: 'bold', letterSpacing: 1, marginBottom: 12, marginTop: 24, marginLeft: 8 },
+  card: { borderRadius: 16, borderWidth: 1, padding: 16 },
   settingRow: { flexDirection: 'row', alignItems: 'center' },
   settingTextContent: { flex: 1, marginRight: 16 },
-  settingTitle: { fontSize: 16, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 4 },
-  settingDesc: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 18 },
-
+  settingTitle: { fontSize: 16, fontWeight: '600', marginBottom: 4 },
+  settingDesc: { fontSize: 13, lineHeight: 18 },
+  switchContainer: { width: 50, height: 30, borderRadius: 15, padding: 3, justifyContent: 'center' },
+  switchThumb: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF' },
   timeoutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14 },
-  timeoutRowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border },
-  timeoutLabel: { fontSize: 15, color: theme.colors.textPrimary },
-  radioContainer: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: theme.colors.primary, justifyContent: 'center', alignItems: 'center' },
-  radioInner: { width: 12, height: 12, borderRadius: 6, backgroundColor: theme.colors.primary },
-
-  switchContainer: { width: 46, height: 26, borderRadius: 13, padding: 2, justifyContent: 'center' },
-  switchThumb: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 2, elevation: 2 },
-
-  footerNote: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 8, marginTop: 40, paddingHorizontal: 20, opacity: 0.7 },
-  footerText: { flex: 1, fontSize: 12, color: theme.colors.textSecondary, lineHeight: 18, textAlign: 'center' }
+  timeoutLabel: { fontSize: 15, fontWeight: '500' },
+  radioContainer: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  radioInner: { width: 10, height: 10, borderRadius: 5 },
+  footerNote: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 24, paddingHorizontal: 8 },
+  footerText: { flex: 1, fontSize: 12, lineHeight: 17 },
 });

@@ -11,6 +11,8 @@ import {
   ActivityIndicator,
   Share,
   ScrollView,
+  FlatList,
+  Modal,
   RefreshControl,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -55,12 +57,12 @@ export const CompanionProfileScreen = ({
   const { width, height, fontScale } = useWindowDimensions();
   const availableWidth = width - insets.left - insets.right;
   const compactLayout = availableWidth / Math.max(fontScale, 1) < 360 || fontScale >= 1.25;
-  const heroPhotoHeight = Math.max(200, Math.min(height * 0.3, 340));
+  const heroPhotoHeight = Math.max(240, Math.min(height * 0.36, 380));
   const headerContentHeight = Math.max(56, 26 * fontScale + 18);
 
-  const [heroHeight, setHeroHeight] = useState(heroPhotoHeight + 170);
   const [bottomBarHeight, setBottomBarHeight] = useState(110);
-  const photoScrollRef = useRef<ScrollView>(null);
+  const photoScrollRef = useRef<FlatList<string>>(null);
+  const viewerScrollRef = useRef<FlatList<string>>(null);
   const latestRequestIdRef = useRef(0);
   const favoriteLockRef = useRef(false);
 
@@ -71,6 +73,8 @@ export const CompanionProfileScreen = ({
   const [isFavorite, setIsFavorite] = useState(false);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [viewerVisible, setViewerVisible] = useState(false);
+  const [viewerIndex, setViewerIndex] = useState(0);
   const [failedPhotoUrls, setFailedPhotoUrls] = useState<Record<string, boolean>>({});
   const [loadedPhotoUrls, setLoadedPhotoUrls] = useState<Record<string, boolean>>({});
   const [showMenuSheet, setShowMenuSheet] = useState(false);
@@ -192,15 +196,23 @@ export const CompanionProfileScreen = ({
     }, [companionId, isAuthenticated]),
   );
 
+  const prevWidthRef = useRef(width);
   useEffect(() => {
     if (activePhotoIndex >= Math.max(1, visiblePhotos.length)) {
       setActivePhotoIndex(0);
+      photoScrollRef.current?.scrollToOffset({ offset: 0, animated: false });
     }
-  }, [visiblePhotos.length, activePhotoIndex]);
+    if (viewerIndex >= Math.max(1, visiblePhotos.length)) {
+      setViewerIndex(0);
+    }
+  }, [visiblePhotos.length, activePhotoIndex, viewerIndex]);
 
   useEffect(() => {
-    photoScrollRef.current?.scrollTo({ x: activePhotoIndex * width, animated: false });
-  }, [activePhotoIndex, width]);
+    if (prevWidthRef.current !== width) {
+      prevWidthRef.current = width;
+      photoScrollRef.current?.scrollToOffset({ offset: activePhotoIndex * width, animated: false });
+    }
+  }, [width, activePhotoIndex]);
 
   const handleToggleFavorite = async () => {
     if (!companionId || favoriteLockRef.current) return;
@@ -341,8 +353,9 @@ export const CompanionProfileScreen = ({
     { useNativeDriver: false },
   );
 
+  const headerHeightEstimate = heroPhotoHeight + 150;
   const headerOpacity = scrollY.interpolate({
-    inputRange: [0, Math.max(1, heroHeight - 100), Math.max(2, heroHeight - 50)],
+    inputRange: [0, Math.max(1, headerHeightEstimate - 100), Math.max(2, headerHeightEstimate - 50)],
     outputRange: [0, 0, 1],
     extrapolate: 'clamp',
   });
@@ -448,20 +461,10 @@ export const CompanionProfileScreen = ({
         ]}
       >
         {/* Edge-to-Edge Hero */}
-        <View
-          style={styles.heroContainer}
-          onLayout={(event) => setHeroHeight(event.nativeEvent.layout.height)}
-        >
-          <Animated.ScrollView
-            ref={photoScrollRef}
-            style={StyleSheet.absoluteFill}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={onMomentumScrollEnd}
-          >
+        <View style={styles.heroContainer}>
+          <View style={[styles.heroPhotoStage, { height: heroPhotoHeight }]}>
             {visiblePhotos.length === 0 ? (
-              <View style={[styles.heroFallback, { width, height: heroHeight }]}>
+              <View style={[styles.heroFallback, { width, height: heroPhotoHeight }]}>
                 <View style={styles.heroFallbackRing}>
                   <Text style={styles.heroFallbackInitial}>
                     {profile.name.charAt(0).toUpperCase()}
@@ -470,54 +473,103 @@ export const CompanionProfileScreen = ({
                 <Text style={styles.heroFallbackCaption}>Verified Profile</Text>
               </View>
             ) : (
-              visiblePhotos.map((photoUrl: string) => (
-                <View key={photoUrl} style={{ width, height: heroHeight }}>
-                  {!loadedPhotoUrls[photoUrl] && (
-                    <View style={[styles.heroFallback, StyleSheet.absoluteFill]}>
-                      <View style={styles.heroFallbackRing}>
-                        <Text style={styles.heroFallbackInitial}>
-                          {profile.name.charAt(0).toUpperCase()}
-                        </Text>
+              <FlatList
+                ref={photoScrollRef}
+                data={visiblePhotos}
+                keyExtractor={(item, idx) => `${item}-${idx}`}
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                initialNumToRender={2}
+                maxToRenderPerBatch={2}
+                windowSize={3}
+                getItemLayout={(_data, index) => ({
+                  length: width,
+                  offset: width * index,
+                  index,
+                })}
+                onMomentumScrollEnd={onMomentumScrollEnd}
+                renderItem={({ item: photoUrl, index }) => (
+                  <TouchableOpacity
+                    activeOpacity={0.92}
+                    onPress={() => {
+                      setViewerIndex(index);
+                      setViewerVisible(true);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View photo ${index + 1} of ${visiblePhotos.length}`}
+                    style={{ width, height: heroPhotoHeight }}
+                  >
+                    {!loadedPhotoUrls[photoUrl] && (
+                      <View style={[styles.heroFallback, StyleSheet.absoluteFill]}>
+                        <View style={styles.heroFallbackRing}>
+                          <Text style={styles.heroFallbackInitial}>
+                            {profile.name.charAt(0).toUpperCase()}
+                          </Text>
+                        </View>
+                        <Text style={styles.heroFallbackCaption}>Verified Profile</Text>
                       </View>
-                      <Text style={styles.heroFallbackCaption}>Verified Profile</Text>
-                    </View>
-                  )}
-                  <Image
-                    source={{ uri: photoUrl }}
-                    onLoad={() =>
-                      setLoadedPhotoUrls((prev) =>
-                        prev[photoUrl] ? prev : { ...prev, [photoUrl]: true },
-                      )
-                    }
-                    onError={() =>
-                      setFailedPhotoUrls((prev) =>
-                        prev[photoUrl] ? prev : { ...prev, [photoUrl]: true },
-                      )
-                    }
-                    style={[
-                      styles.heroImage,
-                      { width, height: heroHeight },
-                      !loadedPhotoUrls[photoUrl] && styles.heroImageHidden,
-                    ]}
-                  />
-                </View>
-              ))
+                    )}
+                    <Image
+                      source={{ uri: photoUrl }}
+                      onLoad={() =>
+                        setLoadedPhotoUrls((prev) =>
+                          prev[photoUrl] ? prev : { ...prev, [photoUrl]: true },
+                        )
+                      }
+                      onError={() =>
+                        setFailedPhotoUrls((prev) =>
+                          prev[photoUrl] ? prev : { ...prev, [photoUrl]: true },
+                        )
+                      }
+                      style={[
+                        styles.heroImage,
+                        { width, height: heroPhotoHeight },
+                        !loadedPhotoUrls[photoUrl] && styles.heroImageHidden,
+                      ]}
+                    />
+                  </TouchableOpacity>
+                )}
+              />
             )}
-          </Animated.ScrollView>
 
-          {visiblePhotos.length > 0 && (
-            <>
-              <View pointerEvents="none" style={styles.heroTopScrim} />
-              <View pointerEvents="none" style={styles.heroScrimUpper} />
-              <View pointerEvents="none" style={styles.heroScrimMid} />
-            </>
-          )}
+            {visiblePhotos.length > 0 && (
+              <>
+                <View pointerEvents="none" style={styles.heroTopScrim} />
+                <View pointerEvents="none" style={styles.heroBottomScrim} />
+              </>
+            )}
+
+            {visiblePhotos.length > 1 && (
+              <View
+                style={[
+                  styles.paginationContainer,
+                  { left: insets.left + 16, right: insets.right + 16 },
+                ]}
+                pointerEvents="none"
+              >
+                <View style={styles.paginationDotsPill}>
+                  {visiblePhotos.map((u: string, i: number) => (
+                    <View
+                      key={`${u}-${i}`}
+                      style={[styles.dot, activePhotoIndex === i && styles.paginationActiveDot]}
+                    />
+                  ))}
+                </View>
+                <View style={styles.photoCounterPill}>
+                  <Icon name="image-multiple-outline" size={12} color="#FFF" />
+                  <Text style={styles.photoCounterText}>
+                    {activePhotoIndex + 1}/{visiblePhotos.length}
+                  </Text>
+                </View>
+              </View>
+            )}
+          </View>
 
           <View
             style={[
               styles.heroOverlay,
               {
-                marginTop: heroPhotoHeight,
                 paddingLeft: insets.left + (compactLayout ? 16 : 24),
                 paddingRight: insets.right + (compactLayout ? 16 : 24),
               },
@@ -574,24 +626,74 @@ export const CompanionProfileScreen = ({
               </View>
             </View>
           </View>
-
-          {visiblePhotos.length > 1 && (
-            <View
-              style={[
-                styles.paginationContainer,
-                { left: insets.left + 24, right: insets.right + 24 },
-              ]}
-              pointerEvents="none"
-            >
-              {visiblePhotos.map((u: string, i: number) => (
-                <View
-                  key={u}
-                  style={[styles.dot, activePhotoIndex === i && styles.paginationActiveDot]}
-                />
-              ))}
-            </View>
-          )}
         </View>
+
+        <Modal
+          visible={viewerVisible}
+          transparent
+          animationType="fade"
+          statusBarTranslucent
+          onRequestClose={() => setViewerVisible(false)}
+        >
+          <View style={styles.viewerBackdrop}>
+            <View style={[styles.viewerTopBar, { paddingTop: Math.max(insets.top, 16) + 8 }]}>
+              <Text style={styles.viewerCounter}>
+                {visiblePhotos.length > 0 ? `${viewerIndex + 1} / ${visiblePhotos.length}` : ''}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setViewerVisible(false)}
+                style={styles.viewerCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close photo viewer"
+              >
+                <Icon name="close" size={24} color="#FFF" />
+              </TouchableOpacity>
+            </View>
+
+            <FlatList
+              ref={viewerScrollRef}
+              data={visiblePhotos}
+              keyExtractor={(item, idx) => `viewer-${item}-${idx}`}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              initialScrollIndex={Math.min(viewerIndex, Math.max(0, visiblePhotos.length - 1))}
+              getItemLayout={(_data, index) => ({
+                length: width,
+                offset: width * index,
+                index,
+              })}
+              onMomentumScrollEnd={(e) => {
+                const next = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width));
+                if (next >= 0 && next < visiblePhotos.length) {
+                  setViewerIndex(next);
+                  setActivePhotoIndex(next);
+                  photoScrollRef.current?.scrollToOffset({ offset: next * width, animated: false });
+                }
+              }}
+              renderItem={({ item: photoUrl }) => (
+                <View style={[styles.viewerSlide, { width, height: height * 0.78 }]}>
+                  <Image
+                    source={{ uri: photoUrl }}
+                    resizeMode="contain"
+                    style={{ width, height: height * 0.78 }}
+                  />
+                </View>
+              )}
+            />
+
+            {visiblePhotos.length > 1 && (
+              <View style={[styles.viewerDotsRow, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
+                {visiblePhotos.map((u: string, i: number) => (
+                  <View
+                    key={`vdot-${u}-${i}`}
+                    style={[styles.dot, viewerIndex === i && styles.paginationActiveDot]}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
+        </Modal>
 
         {/* Content Body */}
         <View
@@ -1184,6 +1286,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#101326',
   },
+  heroPhotoStage: {
+    width: '100%',
+    position: 'relative',
+    overflow: 'hidden',
+    backgroundColor: '#101326',
+  },
   heroImage: {
     resizeMode: 'cover',
   },
@@ -1193,8 +1301,7 @@ const styles = StyleSheet.create({
   heroFallback: {
     backgroundColor: '#12152A',
     alignItems: 'center',
-    justifyContent: 'flex-start',
-    paddingTop: 52,
+    justifyContent: 'center',
     gap: 10,
   },
   heroFallbackRing: {
@@ -1224,33 +1331,25 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: 110,
-    backgroundColor: 'rgba(11, 13, 26, 0.56)',
-  },
-  heroScrimUpper: {
-    position: 'absolute',
-    bottom: 185,
-    left: 0,
-    right: 0,
-    height: 105,
+    height: 96,
     backgroundColor: 'rgba(11, 13, 26, 0.45)',
   },
-  heroScrimMid: {
+  heroBottomScrim: {
     position: 'absolute',
-    bottom: 100,
+    bottom: 0,
     left: 0,
     right: 0,
-    height: 130,
-    backgroundColor: 'rgba(11, 13, 26, 0.78)',
+    height: 72,
+    backgroundColor: 'rgba(11, 13, 26, 0.48)',
   },
   heroOverlay: {
     position: 'relative',
     width: '100%',
-    minHeight: 165,
-    backgroundColor: 'rgba(11, 13, 26, 0.94)',
+    minHeight: 150,
+    backgroundColor: '#0B0D1A',
     justifyContent: 'flex-end',
-    paddingTop: 22,
-    paddingBottom: 26,
+    paddingTop: 16,
+    paddingBottom: 28,
   },
   heroDetails: {
     gap: 6,
@@ -1331,14 +1430,74 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 12,
     flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  paginationDotsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: 'rgba(11, 13, 26, 0.62)',
+  },
+  photoCounterPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
+    backgroundColor: 'rgba(11, 13, 26, 0.68)',
+  },
+  photoCounterText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  viewerBackdrop: {
+    flex: 1,
+    backgroundColor: '#05070E',
+    justifyContent: 'space-between',
+  },
+  viewerTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+  },
+  viewerCounter: {
+    color: '#FFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  viewerCloseBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewerSlide: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewerDotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    paddingTop: 12,
   },
   dot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.35)',
+    backgroundColor: 'rgba(255,255,255,0.45)',
   },
   paginationActiveDot: {
     backgroundColor: theme.colors.primary,

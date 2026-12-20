@@ -352,3 +352,13 @@ npx tsc --noEmit
 * **Themed Alerts & Audit Fixes**: Added dark-gold `ThemedAlertHost`, session/call/notification router fixes, `BookingDetailScreen` paid-gate guard, and `SavedProfilesScreen` hardening.
 * **Verification**: `tsc --noEmit` exit `0`, Jest **44/44 suites (148/148 tests) PASS** (`_worktrees/` excluded). Pushing to `main` triggers [android-beta-release.yml](.github/workflows/android-beta-release.yml) for the next signed APK.
 * **Paired Companion Fix (Dec 21, 2026)**: Companion `msg91-widget.ts` now handles MSG91 `invisibleVerified` tokens server-side (matching Customer's verified widget flow).
+
+---
+
+## 15. December 21, 2026 (Batch 2) — Gallery Carousel, Native Biometric App Lock & Dark/Light Theme
+
+* **Companion Profile Carousel & Lightbox (`CompanionProfileScreen.tsx`)**: Separated the `heroPhotoHeight` image stage from `heroOverlay` so `• • •` pagination dots stay visible above `statsRow`, added a `1/N` counter pill, lazy `FlatList` paging for up to 10 photos, swipe-snap fix, and a tap-to-open full-screen photo viewer `Modal`.
+* **Native Android Biometric Lock & `FLAG_SECURE`**: Added `CoBuddyBiometricModule.kt` (`androidx.biometric:biometric:1.1.0`, `USE_BIOMETRIC`), `biometricService.ts`, `appLockStore.ts`, and `AppLockGate.tsx`. `AppLockScreen` now requires real Android fingerprint/face/screen-lock verification before enabling, enforces cold-start & background timeout locking, and applies native `FLAG_SECURE` for Hide Screen in App Switcher.
+* **Real Dark / Light Theme Toggle**: Added `themeStore.ts`, `lightColors`/`useThemeColors()`, and a **Dark Mode** switch in `SettingsHubScreen` updating `NavigationContainer`, `StatusBar`, `AppLockGate`, `SettingsHubScreen`, and `AppLockScreen` live. *(Legacy static `StyleSheet` screens remain dark pending refactor.)*
+* **Refund Copy & Settings Honesty**: Fixed `CancelBookingScreen` to state original payment method (`5–7 business days`) instead of instant wallet credit; clarified `Receipt Email (saved on device)` in `AccountSettingsScreen`.
+* **Verification**: `tsc --noEmit` exit `0`; `appLockAndTheme` (`3/3`), `App.test`, `themedAlertHost`, `companionProfileScreen`, `bookingPaymentPreview` (**13/13**) PASS. Current published APK: [v1.0.43](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.43) · Paired Companion: [v1.0.94](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.94). Pushing to `main` builds the next signed APK with native `CoBuddyBiometricModule`.

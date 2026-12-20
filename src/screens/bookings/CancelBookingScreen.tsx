@@ -197,7 +197,7 @@ export const CancelBookingScreen = () => {
               </Text>
             ) : booking.paymentStatus === 'completed' && eligibleRefundAmount > 0 ? (
               <Text style={styles.warningDesc}>
-                {refundText}{refundPercent}% eligible — ₹{eligibleRefundAmount.toLocaleString('en-IN')} will be refunded to your CoBuddy Wallet immediately upon cancellation.
+                {refundText}{refundPercent}% eligible — ₹{eligibleRefundAmount.toLocaleString('en-IN')} will be initiated back to your original payment method (typically 5–7 business days).
               </Text>
             ) : (
               <Text style={styles.warningDesc}>
