@@ -6,11 +6,11 @@ const session = (status: Session['status'], id = 'session-1'): Session => ({
 });
 
 describe('confirmed customer session termination', () => {
-  it.each(['completed', 'cancelled'] as const)('accepts an explicit %s state for the requested session', status => {
+  it.each(['completed', 'cancelled','ended_early'] as const)('accepts an explicit %s state for the requested session', status => {
     expect(isConfirmedTerminalSession(session(status), 'session-1')).toBe(true);
   });
   it('does not treat a missing read as completion', () => expect(isConfirmedTerminalSession(null, 'session-1')).toBe(false));
-  it('does not treat a different current session as completion', () => expect(isConfirmedTerminalSession(session('active', 'other'), 'session-1')).toBe(false));
+  it('does not treat a different current session as completion', () => expect(isConfirmedTerminalSession(session('completed', 'other'), 'session-1')).toBe(false));
   it('does not treat an ongoing session as completion', () => expect(isConfirmedTerminalSession(session('active'), 'session-1')).toBe(false));
   it('rejects a session belonging to another booking', () => expect(isSessionForBooking(session('active'), 'booking-2')).toBe(false));
   it('accepts only an explicitly completed session for the success screen', () => {

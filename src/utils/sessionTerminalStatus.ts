@@ -4,7 +4,7 @@ export function isConfirmedTerminalSession(session: Session | null, expectedSess
   return Boolean(
     session &&
     (!expectedSessionId || session.id === expectedSessionId) &&
-    (session.status === 'completed' || session.status === 'cancelled'),
+    (isConfirmedCompletedStatus(session.status) || session.status === 'cancelled'),
   );
 }
 
