@@ -14,6 +14,7 @@ import {
   AppState,
   Linking,
   Modal,
+  Image,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -91,6 +92,7 @@ export const DocumentVerificationScreen = () => {
   }, [admin.kycDocTypeOptions]);
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [verifyMode, setVerifyMode] = useState<'digilocker' | 'upload'>('digilocker');
 
   React.useEffect(() => {
     syncRemoteConfigAndMasterData(true).catch(() => {});
@@ -353,7 +355,11 @@ export const DocumentVerificationScreen = () => {
                     </View>
                     <Icon name="chevron-down" size={22} color={theme.colors.primary} />
                   </TouchableOpacity>
-                  <Text style={styles.dropdownHelper}>{activeDoc.helper}</Text>
+                  <Text style={styles.dropdownHelper}>
+                    {verifyMode === 'upload'
+                      ? `Upload clear photos of your ${activeDoc.label} for manual review by CoBuddy Admin.`
+                      : activeDoc.helper}
+                  </Text>
                 </>
               );
             })()}
@@ -361,6 +367,43 @@ export const DocumentVerificationScreen = () => {
             {(() => {
               const activeDoc = DOC_TYPES.find((d) => d.id === selectedDoc) || DOC_TYPES[0];
               return (
+                <>
+                  <View style={styles.modeSwitch} accessibilityRole="tablist">
+                    <TouchableOpacity
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: verifyMode === 'digilocker' }}
+                      style={[styles.modeTab, verifyMode === 'digilocker' && styles.modeTabActive]}
+                      onPress={() => { setVerifyMode('digilocker'); setSubmitError(null); }}
+                      activeOpacity={0.85}
+                    >
+                      <Icon
+                        name="shield-check-outline"
+                        size={16}
+                        color={verifyMode === 'digilocker' ? theme.colors.background : theme.colors.textSecondary}
+                      />
+                      <Text style={[styles.modeTabText, verifyMode === 'digilocker' && styles.modeTabTextActive]}>
+                        DigiLocker
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: verifyMode === 'upload' }}
+                      style={[styles.modeTab, verifyMode === 'upload' && styles.modeTabActive]}
+                      onPress={() => { setVerifyMode('upload'); setDlError(null); }}
+                      activeOpacity={0.85}
+                    >
+                      <Icon
+                        name="camera-outline"
+                        size={16}
+                        color={verifyMode === 'upload' ? theme.colors.background : theme.colors.textSecondary}
+                      />
+                      <Text style={[styles.modeTabText, verifyMode === 'upload' && styles.modeTabTextActive]}>
+                        Upload Photo
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {verifyMode === 'digilocker' ? (
               <View style={styles.dlWrap}>
                 <Text style={styles.dlTitle}>DigiLocker {activeDoc.label} Verification</Text>
                 {isCurrentDlVerified ? (
@@ -518,13 +561,129 @@ export const DocumentVerificationScreen = () => {
                   </TouchableOpacity>
                 ) : null}
               </View>
+                  ) : (
+                    <View style={styles.dlWrap}>
+                      <Text style={styles.dlTitle}>Upload {activeDoc.label} Photo</Text>
+                      <Text style={styles.dlDesc}>
+                        Upload clear photos of your {activeDoc.label}. Your submission goes to CoBuddy Admin for manual review.
+                      </Text>
+
+                      <Text style={styles.uploadFieldLabel}>FULL LEGAL NAME (AS ON ID)</Text>
+                      <TextInput
+                        style={styles.uploadInput}
+                        value={legalName}
+                        onChangeText={(val) => { setLegalName(val); setSubmitError(null); }}
+                        placeholder="Enter full name as printed on ID"
+                        placeholderTextColor={theme.colors.textSecondary}
+                        autoCapitalize="words"
+                      />
+
+                      <Text style={styles.uploadFieldLabel}>{activeDoc.label.toUpperCase()} NUMBER</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={docNumber}
+                        onChangeText={(val) => {
+                          setDocNumber(formatDocNumber(val, selectedDoc));
+                          setSubmitError(null);
+                        }}
+                        placeholder={getPlaceholder()}
+                        placeholderTextColor={theme.colors.textSecondary}
+                        maxLength={getMaxLength()}
+                        keyboardType={selectedDoc === 'AADHAAR' ? 'number-pad' : 'default'}
+                        autoCapitalize="characters"
+                      />
+
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={`Upload front side of ${activeDoc.label}`}
+                        style={[styles.uploadSlot, frontUri && styles.uploadSlotDone]}
+                        onPress={() => handleSelectFile('front')}
+                        activeOpacity={0.85}
+                      >
+                        {frontUri ? (
+                          <Image source={{ uri: frontUri }} style={styles.uploadThumb} resizeMode="cover" />
+                        ) : (
+                          <View style={styles.uploadIconBox}>
+                            <Icon name="camera-plus-outline" size={22} color={theme.colors.primary} />
+                          </View>
+                        )}
+                        <View style={styles.uploadSlotMeta}>
+                          <Text style={styles.uploadSlotTitle}>Front Side{frontUri ? ' · Ready' : ''}</Text>
+                          <Text style={styles.uploadSlotSub}>
+                            {frontUri ? 'Tap to replace photo' : 'Camera or gallery (clear, all corners visible)'}
+                          </Text>
+                        </View>
+                        <Icon name={frontUri ? 'check-circle' : 'chevron-right'} size={20} color={frontUri ? theme.colors.success : theme.colors.textSecondary} />
+                      </TouchableOpacity>
+
+                      {requiresBack ? (
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel={`Upload back side of ${activeDoc.label}`}
+                          style={[styles.uploadSlot, backUri && styles.uploadSlotDone]}
+                          onPress={() => handleSelectFile('back')}
+                          activeOpacity={0.85}
+                        >
+                          {backUri ? (
+                            <Image source={{ uri: backUri }} style={styles.uploadThumb} resizeMode="cover" />
+                          ) : (
+                            <View style={styles.uploadIconBox}>
+                              <Icon name="camera-plus-outline" size={22} color={theme.colors.primary} />
+                            </View>
+                          )}
+                          <View style={styles.uploadSlotMeta}>
+                            <Text style={styles.uploadSlotTitle}>Back Side{backUri ? ' · Ready' : ''}</Text>
+                            <Text style={styles.uploadSlotSub}>
+                              {backUri ? 'Tap to replace photo' : 'Camera or gallery (address / QR clearly visible)'}
+                            </Text>
+                          </View>
+                          <Icon name={backUri ? 'check-circle' : 'chevron-right'} size={20} color={backUri ? theme.colors.success : theme.colors.textSecondary} />
+                        </TouchableOpacity>
+                      ) : null}
+
+                      <View style={styles.tipsInline}>
+                        {UPLOAD_TIPS.map((tip) => (
+                          <View key={tip.label} style={styles.tipInlineRow}>
+                            <Icon name={tip.icon} size={15} color={theme.colors.primary} />
+                            <Text style={styles.tipInlineText}>{tip.label}</Text>
+                          </View>
+                        ))}
+                      </View>
+
+                      {submitError ? (
+                        <View style={[styles.dlBanner, styles.dlBannerError]}>
+                          <Icon name="alert-circle-outline" size={18} color={theme.colors.error} />
+                          <Text style={[styles.dlBannerText, { color: theme.colors.error }]}>{submitError}</Text>
+                        </View>
+                      ) : null}
+
+                      <TouchableOpacity
+                        style={[styles.ctaBtn, styles.dlPrimaryBtn, (!canSubmit() || isSubmitting) && styles.ctaBtnDisabled]}
+                        disabled={!canSubmit() || isSubmitting}
+                        onPress={() => void handleSubmit()}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Submit ${activeDoc.label} photo for Admin review`}
+                      >
+                        {isSubmitting ? (
+                          <ActivityIndicator size="small" color={theme.colors.background} />
+                        ) : (
+                          <Text style={styles.ctaBtnText}>Submit {activeDoc.label} for Review</Text>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </>
               );
             })()}
           </View>
 
           <View style={styles.securityNote}>
             <Icon name="lock" size={13} color={theme.colors.textSecondary} />
-            <Text style={styles.securityText}>{t('yourInformationIsEncryptedAnd', 'Your verification is processed securely through DigiLocker.')}</Text>
+            <Text style={styles.securityText}>
+              {verifyMode === 'digilocker'
+                ? t('yourInformationIsEncryptedAnd', 'Your verification is processed securely through DigiLocker.')
+                : 'Uploaded ID photos are encrypted and sent only to authorized CoBuddy Admin reviewers.'}
+            </Text>
           </View>
 
           <View style={{ height: Math.max(insets.bottom, 20) + 12 }} />
@@ -805,4 +964,75 @@ const styles = StyleSheet.create({
   },
   modalOptionLabel: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
   modalOptionSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2, lineHeight: 16 },
+  modeSwitch: {
+    flexDirection: 'row',
+    backgroundColor: theme.colors.background,
+    borderRadius: 12,
+    padding: 4,
+    marginTop: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    gap: 4,
+  },
+  modeTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 9,
+  },
+  modeTabActive: {
+    backgroundColor: theme.colors.primary,
+  },
+  modeTabText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
+  },
+  modeTabTextActive: {
+    color: theme.colors.background,
+  },
+  uploadFieldLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    color: theme.colors.textSecondary,
+    marginTop: 4,
+  },
+  uploadInput: {
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    color: theme.colors.textPrimary,
+    fontSize: 15,
+  },
+  uploadIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: 'rgba(212, 175, 55, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  uploadThumb: {
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+    backgroundColor: theme.colors.surface,
+  },
+  tipsInline: {
+    gap: 6,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: 'rgba(212, 175, 55, 0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 175, 55, 0.18)',
+  },
+  tipInlineRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tipInlineText: { fontSize: 12, color: theme.colors.textSecondary },
 });

@@ -39,19 +39,19 @@ export const VerificationPendingScreen = () => {
   const verified = kycStatus?.status === 'verified' || kycStatus?.status === 'approved';
   const reviewSteps = [
     {
-      icon: kycStatus?.documentSubmitted ? 'file-document-check' : 'file-document-outline',
+      icon: kycStatus?.documentSubmitted ? 'file-check' : 'file-document-outline',
       label: t('steps.documentVerification', 'Document evidence'),
       status: kycStatus ? (kycStatus.documentSubmitted ? 'Evidence stored' : 'Not submitted') : 'Unavailable',
       done: Boolean(kycStatus?.documentSubmitted),
     },
     {
-      icon: kycStatus?.selfieSubmitted ? 'image-check-outline' : 'image-outline',
+      icon: kycStatus?.selfieSubmitted ? 'face-recognition' : 'camera-front',
       label: t('steps.selfieLiveness', 'Selfie evidence'),
       status: kycStatus ? (kycStatus.selfieSubmitted ? 'Evidence stored' : 'Not submitted') : 'Unavailable',
       done: Boolean(kycStatus?.selfieSubmitted),
     },
     {
-      icon: kycStatus?.livenessSubmitted ? 'video-check-outline' : 'video-outline',
+      icon: kycStatus?.livenessSubmitted ? 'shield-check' : 'account-check-outline',
       label: t('steps.profileReview', 'Liveness evidence'),
       status: kycStatus ? (kycStatus.livenessSubmitted ? 'Evidence stored; no automated assessment' : 'Not submitted') : 'Unavailable',
       done: Boolean(kycStatus?.livenessSubmitted),

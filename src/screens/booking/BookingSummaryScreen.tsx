@@ -53,7 +53,7 @@ export const BookingSummaryScreen = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitLockRef = useRef(false);
   const [submitError, setSubmitError] = useState('');
-  const [conflictType, setConflictType] = useState<'none' | 'price_changed' | 'slot_unavailable'>('none');
+  const [conflictType, setConflictType] = useState<'none' | 'price_changed' | 'slot_unavailable' | 'kyc_required'>('none');
   const [priceQuote, setPriceQuote] = useState<BookingPriceQuote | null>(null);
   const [isLoadingQuote, setIsLoadingQuote] = useState(true);
   const [quoteFailed, setQuoteFailed] = useState(false);
@@ -197,6 +197,11 @@ export const BookingSummaryScreen = () => {
       } else if (details.statusCode === 409) {
         setConflictType('slot_unavailable');
         setSubmitError(details.displayText);
+      } else if (details.statusCode === 403 && (errCode === 'KYC_REQUIRED' || /kyc/i.test(details.displayText || ''))) {
+        setConflictType('kyc_required');
+        setSubmitError(
+          details.displayText || 'Complete KYC verification before booking a companion.',
+        );
       } else if (details.isTimeout) {
         setSubmitError(
           `Request timed out before confirmation (${details.requestId ? `Ref ${details.requestId}` : 'HTTP 408'}). Check My Bookings before retrying to avoid duplicate requests.`,
@@ -349,12 +354,43 @@ export const BookingSummaryScreen = () => {
 
       {/* Bottom Action Bar */}
         <View style={styles.bottomBar}>
+        {String(kycStatus || '').toLowerCase() !== 'verified' && !submitError ? (
+          <TouchableOpacity
+            onPress={() => navigation.navigate('KYCStack' as any)}
+            style={{
+              marginBottom: 10,
+              padding: 10,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: theme.colors.primary,
+              backgroundColor: 'rgba(212, 175, 55, 0.1)',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Complete KYC verification before booking"
+          >
+            <Text style={{ color: theme.colors.textPrimary, fontSize: 12, flex: 1 }}>
+              KYC verification is required before sending a booking request.
+            </Text>
+            <Text style={{ color: theme.colors.primary, fontWeight: '700', fontSize: 12 }}>
+              Verify Now
+            </Text>
+          </TouchableOpacity>
+        ) : null}
         {submitError ? (
           <View style={{ marginBottom: 10 }}>
             <Text style={{ color: theme.colors.error, fontSize: 13, textAlign: 'center' }}>{submitError}</Text>
             {conflictType === 'slot_unavailable' && (
               <TouchableOpacity onPress={() => smartGoBack()} style={{ marginTop: 6, alignSelf: 'center' }} accessibilityRole="button">
                 <Text style={{ color: theme.colors.primary, fontWeight: '700', fontSize: 13 }}>Choose Another Time Slot</Text>
+              </TouchableOpacity>
+            )}
+            {conflictType === 'kyc_required' && (
+              <TouchableOpacity onPress={() => navigation.navigate('KYCStack' as any)} style={{ marginTop: 6, alignSelf: 'center' }} accessibilityRole="button">
+                <Text style={{ color: theme.colors.primary, fontWeight: '700', fontSize: 13 }}>Complete KYC Verification</Text>
               </TouchableOpacity>
             )}
           </View>

@@ -328,6 +328,7 @@ export const PaymentScreen: React.FC = () => {
   const baseTotal = booking?.pricing?.baseTotal;
   const platformFee = booking?.pricing?.platformFee;
   const taxes = booking?.pricing?.taxAmount;
+  const discountAmount = Number((booking?.pricing as any)?.discountAmount ?? (booking as any)?.discountAmount ?? 0);
   const totalAmount = booking?.pricing?.totalAmount ?? booking?.totalAmount;
   const hasPriceBreakdown = [durationHours, baseRate, baseTotal, platformFee, taxes]
     .every((value) => typeof value === 'number' && Number.isFinite(value));
@@ -446,12 +447,19 @@ export const PaymentScreen: React.FC = () => {
             <Text style={styles.feeValue}>{formatBookingAmount(taxes)}</Text>
           </View>
 
+          {Number.isFinite(discountAmount) && discountAmount > 0 ? (
+            <View style={styles.feeRow}>
+              <Text style={[styles.feeLabel, { color: theme.colors.success }]}>Discount</Text>
+              <Text style={[styles.feeValue, { color: theme.colors.success }]}>-{formatBookingAmount(discountAmount)}</Text>
+            </View>
+          ) : null}
+
           <View style={styles.feeRow}>
             <Text style={styles.feeLabel}>Payment gateway fee</Text>
             <Text style={styles.feeValue}>
               {Number((booking as any)?.paymentFee || (booking as any)?.gatewayFee || 0) > 0
                 ? formatBookingAmount(Number((booking as any)?.paymentFee || (booking as any)?.gatewayFee))
-                : '₹0 (No extra fee)'}
+                : '₹0 (Absorbed by CoBuddy)'}
             </Text>
           </View>
           </> : (

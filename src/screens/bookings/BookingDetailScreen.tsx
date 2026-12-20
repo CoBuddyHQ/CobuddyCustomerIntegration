@@ -213,6 +213,8 @@ export const BookingDetailScreen = () => {
         sessionRate: formatBookingAmount(apiBooking.pricing?.baseTotal),
         platformFee: formatBookingAmount(apiBooking.pricing?.platformFee),
         taxes: formatBookingAmount(apiBooking.pricing?.taxAmount),
+        discountAmount: Number((apiBooking.pricing as any)?.discountAmount ?? (apiBooking as any)?.discountAmount ?? 0),
+        gatewayFeeAmount: Number((apiBooking as any)?.paymentFee ?? (apiBooking as any)?.gatewayFee ?? 0),
         total: formatBookingAmount(apiBooking.pricing?.totalAmount ?? apiBooking.totalAmount),
         paymentStatus: normalizePaymentState(apiBooking.paymentStatus),
         createdAt: apiBooking.createdAt && Number.isFinite(new Date(apiBooking.createdAt).getTime())
@@ -734,6 +736,20 @@ export const BookingDetailScreen = () => {
           <View style={styles.paymentRow}>
             <Text style={styles.paymentLabel}>{t('taxes', 'Taxes')}</Text>
             <Text style={styles.paymentValue}>{data.taxes}</Text>
+          </View>
+          {Number.isFinite(data.discountAmount) && data.discountAmount > 0 ? (
+            <View style={styles.paymentRow}>
+              <Text style={[styles.paymentLabel, { color: theme.colors.success }]}>{t('discount', 'Discount')}</Text>
+              <Text style={[styles.paymentValue, { color: theme.colors.success }]}>-{formatBookingAmount(data.discountAmount)}</Text>
+            </View>
+          ) : null}
+          <View style={styles.paymentRow}>
+            <Text style={styles.paymentLabel}>{t('gatewayFee', 'Payment gateway fee')}</Text>
+            <Text style={styles.paymentValue}>
+              {Number.isFinite(data.gatewayFeeAmount) && data.gatewayFeeAmount > 0
+                ? formatBookingAmount(data.gatewayFeeAmount)
+                : '₹0 (Absorbed by CoBuddy)'}
+            </Text>
           </View>
           
           <View style={styles.divider} />

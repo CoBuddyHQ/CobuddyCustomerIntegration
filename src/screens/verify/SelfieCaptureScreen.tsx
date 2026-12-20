@@ -10,6 +10,7 @@ import {
   Alert,
   Image,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +35,7 @@ export const SelfieCaptureScreen = () => {
   const [selfieUri, setSelfieUri] = useState<string | null>(null);
   const [photoCaptured, setPhotoCaptured] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCapturing, setIsCapturing] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const submitLockRef = useRef(false);
 
@@ -41,43 +43,22 @@ export const SelfieCaptureScreen = () => {
     FlowTracker.saveActiveScreen('SelfieCaptureScreen');
   }, []);
 
-  const handleCapture = () => {
+  const handleCapture = async () => {
+    if (isCapturing || isSubmitting) return;
+    setIsCapturing(true);
     setSubmitError(null);
-    Alert.alert(
-      'Selfie Verification',
-      'Take a selfie or select an image for verification:',
-      [
-        {
-          text: 'Take Selfie',
-          onPress: async () => {
-            try {
-              const res = await pickMedia('camera');
-              if (res?.uri) {
-                setSelfieUri(res.uri);
-                setPhotoCaptured(true);
-              }
-            } catch (err) {
-              setSubmitError(extractErrorDetails(err).displayText);
-            }
-          },
-        },
-        {
-          text: 'Choose from Gallery',
-          onPress: async () => {
-            try {
-              const res = await pickMedia('gallery');
-              if (res?.uri) {
-                setSelfieUri(res.uri);
-                setPhotoCaptured(true);
-              }
-            } catch (err) {
-              setSubmitError(extractErrorDetails(err).displayText);
-            }
-          },
-        },
-        { text: 'Cancel', style: 'cancel' },
-      ],
-    );
+    try {
+      // Live camera only — gallery uploads are disabled for KYC selfies.
+      const res = await pickMedia('camera', { mediaType: 'photo', quality: 0.8 });
+      if (res?.uri) {
+        setSelfieUri(res.uri);
+        setPhotoCaptured(true);
+      }
+    } catch (err) {
+      setSubmitError(extractErrorDetails(err).displayText);
+    } finally {
+      setIsCapturing(false);
+    }
   };
 
   const handleRetake = () => {
@@ -141,8 +122,10 @@ export const SelfieCaptureScreen = () => {
 
         {!photoCaptured && (
           <View style={styles.tipsBox}>
-            <Icon name="lightbulb-on-outline" size={20} color={theme.colors.primary} />
-            <Text style={styles.tipsText}>{t('tipsText', 'Face the camera directly and center your face in the oval.')}</Text>
+            <Icon name="camera-outline" size={20} color={theme.colors.primary} />
+            <Text style={styles.tipsText}>
+              {t('tipsText', 'Live camera only (gallery disabled). Face the camera directly in good lighting and center your face in the frame.')}
+            </Text>
           </View>
         )}
 
@@ -157,8 +140,18 @@ export const SelfieCaptureScreen = () => {
                 borderWidth: 1,
                 borderColor: theme.colors.error,
                 backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                width: '100%',
               }}>
               <Text style={{ color: theme.colors.error, fontSize: 13 }}>{submitError}</Text>
+              <TouchableOpacity
+                onPress={() => Linking.openSettings().catch(() => {})}
+                style={{ marginTop: 6 }}
+                accessibilityRole="button"
+                accessibilityLabel="Open device settings for camera permission">
+                <Text style={{ color: theme.colors.primary, fontSize: 13, fontWeight: '600' }}>
+                  Open Camera Settings
+                </Text>
+              </TouchableOpacity>
             </View>
           ) : null}
           {photoCaptured ? (
@@ -190,12 +183,17 @@ export const SelfieCaptureScreen = () => {
             </View>
           ) : (
             <TouchableOpacity
-              style={styles.captureBtn}
+              style={[styles.captureBtn, isCapturing && { opacity: 0.6 }]}
               onPress={handleCapture}
+              disabled={isCapturing}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel={t('a11yCaptureSelfie', 'Capture selfie photo')}>
-              <View style={styles.captureInnerBtn} />
+              accessibilityLabel={t('a11yCaptureSelfie', 'Capture live selfie photo')}>
+              {isCapturing ? (
+                <ActivityIndicator size="small" color={theme.colors.primary} />
+              ) : (
+                <View style={styles.captureInnerBtn} />
+              )}
             </TouchableOpacity>
           )}
         </View>
@@ -230,35 +228,36 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingTop: 8,
     alignItems: 'center',
-    paddingBottom: 40,
+    paddingBottom: 28,
   },
   title: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: 'bold',
     color: theme.colors.textPrimary,
-    marginBottom: 8,
+    marginBottom: 6,
     textAlign: 'center',
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: 13,
     color: theme.colors.textSecondary,
-    lineHeight: 20,
+    lineHeight: 19,
     textAlign: 'center',
-    marginBottom: 30,
+    marginBottom: 16,
     paddingHorizontal: 10,
   },
   cameraContainer: {
     justifyContent: 'center',
     alignItems: 'center',
     width: '100%',
-    marginBottom: 20,
+    marginBottom: 16,
   },
   cameraFrame: {
-    width: width * 0.7,
-    height: width * 0.95,
-    borderRadius: 140,
+    width: Math.min(width * 0.64, 240),
+    height: Math.min(width * 0.82, 300),
+    borderRadius: 120,
     borderWidth: 2,
     borderColor: theme.colors.border,
     alignItems: 'center',
@@ -314,7 +313,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     width: '100%',
-    marginBottom: 30,
+    marginBottom: 18,
   },
   tipsText: {
     fontSize: 13,
