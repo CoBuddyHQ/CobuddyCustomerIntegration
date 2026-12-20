@@ -4,7 +4,7 @@
   "inputPublicTitle": "Public Review",
   "inputPublicDesc": "This will appear on {{name}}'s profile.",
   "inputPrivateTitle": "Private Feedback (Optional)",
-  "inputPrivateDesc": "Share anything with the CoBuddy Safety Team. The companion will NOT see this.",
+  "inputPrivateDesc": "Share anything with the KoBuddy Safety Team. The companion will NOT see this.",
   "submitBtn": "Submit & Finish",
   "placeholder": {
     "WhatDidYouEnjoy": "What did you enjoy the most?",

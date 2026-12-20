@@ -1,7 +1,7 @@
 {
-  "incomingText": "CoBuddy Voice Call",
+  "incomingText": "KoBuddy Voice Call",
   "statusText": "Ringing...",
   "a11yPhoneHangup": "Phone Hangup",
   "a11yCall": "Call",
-  "secureCallNotice": "Calls are secured and masked by CoBuddy."
+  "secureCallNotice": "Calls are secured and masked by KoBuddy."
 }

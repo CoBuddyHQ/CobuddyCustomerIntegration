@@ -1,11 +1,11 @@
 {
   "headerTitle": "Deactivate Account",
-  "subTitle": "Take a break from CoBuddy.",
+  "subTitle": "Take a break from KoBuddy.",
   "point1": "  Your profile will be hidden from everyone.",
   "point2": "  Active bookings will be cancelled.",
   "point3": "  You can reactivate anytime by logging in.",
   "deactivateBtn": "Deactivate My Account",
-  "breakTitle": "Take a break from CoBuddy",
+  "breakTitle": "Take a break from KoBuddy",
   "profileHidden": "Profile hidden",
   "profileHiddenSub": "No one will be able to see your profile or book you.",
   "pendingBookings": "Pending bookings",

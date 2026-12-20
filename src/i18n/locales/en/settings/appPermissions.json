@@ -1,6 +1,6 @@
 {
   "headerTitle": "Device Permissions",
-  "subTitle": "Manage how CoBuddy interacts with your device.",
+  "subTitle": "Manage how KoBuddy interacts with your device.",
   "location": "Location Services",
   "locationDesc": "Required for finding nearby companions and SOS features.",
   "camera": "Camera & Photos",
@@ -15,7 +15,7 @@
   "optional": "OPTIONAL",
   "alertTitleRevokePermissio": "Revoke Permission",
   "alertMsgTodisablethispermiss": "To disable this permission, please go to your device Settings.",
-  "manageWhatDataCobuddyCan": "Manage what data CoBuddy can access. We only ask for permissions that are essential to providing you a safe and seamless experience.",
+  "manageWhatDataCobuddyCan": "Manage what data KoBuddy can access. We only ask for permissions that are essential to providing you a safe and seamless experience.",
   "title": {
     "LocationAccess": "Location Access",
     "PushNotificatio": "Push Notifications",

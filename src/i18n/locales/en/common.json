@@ -1,5 +1,5 @@
 {
-  "appName": "CoBuddy",
+  "appName": "KoBuddy",
   "chatInput": {
     "placeholder": "Message...",
     "shareContent": "Share Content",
@@ -7,13 +7,13 @@
     "photo": "Photo",
     "document": "Document",
     "location": "Location",
-    "sentCamera": "\ud83d\udcf7 Sent a photo",
-    "sentPhoto": "\ud83d\uddbc\ufe0f Sent an image",
-    "sentDocument": "\ud83d\udcc4 Sent a document",
-    "sentLocation": "\ud83d\udccd Shared a location"
+    "sentCamera": "📷 Sent a photo",
+    "sentPhoto": "🖼️ Sent an image",
+    "sentDocument": "📄 Sent a document",
+    "sentLocation": "📍 Shared a location"
   },
   "companionCard": {
-    "statsMuted": "\u2022 {{reviews}} reviews \u2022 {{sessions}} sessions",
+    "statsMuted": "• {{reviews}} reviews • {{sessions}} sessions",
     "fromRate": "From ",
     "viewProfile": "View Profile"
   },

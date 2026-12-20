@@ -40,15 +40,15 @@
     },
     "f5": {
       "q": "How is my payment secured?",
-      "a": "All booking payments are secured in CoBuddy Escrow and settled after your meetup completes."
+      "a": "All booking payments are secured in KoBuddy Escrow and settled after your meetup completes."
     },
     "f6": {
       "q": "When will I get my refund?",
-      "a": "Eligible cancellation refunds are credited directly back to your CoBuddy Wallet balance."
+      "a": "Eligible cancellation refunds are credited directly back to your KoBuddy Wallet balance."
     },
     "f7": {
       "q": "What payment methods do you accept?",
-      "a": "We accept UPI IDs, Debit/Credit Cards, NetBanking, and CoBuddy Wallet balance."
+      "a": "We accept UPI IDs, Debit/Credit Cards, NetBanking, and KoBuddy Wallet balance."
     },
     "f8": {
       "q": "How does the SOS feature work?",

@@ -1,6 +1,6 @@
 {
   "title": "Our Commitment\nTo You",
-  "subtitle": "CoBuddy is built on trust, respect, and mutual consent. Please review our core principles.",
+  "subtitle": "KoBuddy is built on trust, respect, and mutual consent. Please review our core principles.",
   "item1_title": "Verified Profiles",
   "item1_desc": "Every member is ID-verified to ensure a safe environment.",
   "item2_title": "Zero Tolerance",
@@ -14,7 +14,7 @@
     "SafetyAgreement": "Safety Agreement"
   },
   "read": "READ  →",
-  "cobuddyIsDesignedAroundTrust": "CoBuddy is designed around trust, verification, and safety-first public experiences.",
+  "cobuddyIsDesignedAroundTrust": "KoBuddy is designed around trust, verification, and safety-first public experiences.",
   "a11yReadDoc": "Read document",
   "docs": {
     "terms": {
@@ -22,19 +22,19 @@
       "desc": "Our legal framework for usage and liability.",
       "s1": {
         "h": "Eligibility",
-        "b": "You must be 18 years or older to use CoBuddy. By registering, you confirm you meet this requirement and have the legal capacity to enter into this agreement."
+        "b": "You must be 18 years or older to use KoBuddy. By registering, you confirm you meet this requirement and have the legal capacity to enter into this agreement."
       },
       "s2": {
         "h": "Permitted Use",
-        "b": "CoBuddy connects members for trusted public-only experiences including dining, cultural outings, networking, and wellness activities. The platform is strictly for platonic, professional companionship in verified public settings."
+        "b": "KoBuddy connects members for trusted public-only experiences including dining, cultural outings, networking, and wellness activities. The platform is strictly for platonic, professional companionship in verified public settings."
       },
       "s3": {
         "h": "Account Responsibility",
-        "b": "You are responsible for all activity under your account. Do not share credentials. CoBuddy reserves the right to suspend accounts for any breach of these terms without prior notice."
+        "b": "You are responsible for all activity under your account. Do not share credentials. KoBuddy reserves the right to suspend accounts for any breach of these terms without prior notice."
       },
       "s4": {
         "h": "Limitation of Liability",
-        "b": "CoBuddy acts as a connection platform only. We are not liable for conduct between members during or after sessions. Sessions are undertaken at your own discretion."
+        "b": "KoBuddy acts as a connection platform only. We are not liable for conduct between members during or after sessions. Sessions are undertaken at your own discretion."
       }
     },
     "privacy": {
@@ -66,7 +66,7 @@
       },
       "s2": {
         "h": "Public Venues Only",
-        "b": "For safety, all first-time meetings must occur in CoBuddy-verified public venues. Never request a companion to meet in private or isolated settings."
+        "b": "For safety, all first-time meetings must occur in KoBuddy-verified public venues. Never request a companion to meet in private or isolated settings."
       },
       "s3": {
         "h": "Zero Tolerance Policy",
@@ -79,8 +79,8 @@
     }
   },
   "checkbox": {
-    "tos": "I agree to CoBuddy's Terms & Conditions",
-    "public": "I understand CoBuddy supports public-only meetups and verified experiences",
+    "tos": "I agree to KoBuddy's Terms & Conditions",
+    "public": "I understand KoBuddy supports public-only meetups and verified experiences",
     "safety": "I agree to follow community safety and respectful behavior guidelines"
   }
 }

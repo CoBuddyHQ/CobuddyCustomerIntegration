@@ -21,7 +21,7 @@
   "placeholder": {
     "HowWillTheCompa": "How will the companion recognize you? Any special requests?"
   },
-  "safetyAgreement": "I agree to meet in a public place and strictly follow the CoBuddy safety guidelines.",
+  "safetyAgreement": "I agree to meet in a public place and strictly follow the KoBuddy safety guidelines.",
   "devDesc": "If FALSE, pressing \"Send Request\" will trigger the KYC interceptor.",
   "a11yGoBack": "Go back",
   "a11yIAgreeToMeetInAPublicPl": "I agree to meet in a public pl...",

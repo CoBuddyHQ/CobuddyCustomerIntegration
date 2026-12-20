@@ -20,11 +20,11 @@
       "desc": "Always be in control of how you get to and from the meetup. Do not rely entirely on the companion for transportation."
     },
     "g5": {
-      "title": "Keep Chat on CoBuddy",
+      "title": "Keep Chat on KoBuddy",
       "desc": "Do not move your conversation to WhatsApp or SMS before meeting. Our chat filters protect you from scams and inappropriate content."
     }
   },
-  "weveBuiltCobuddyToBe": "We've built CoBuddy to be a safe community, but personal safety starts with you. Please follow these essential guidelines.",
+  "weveBuiltCobuddyToBe": "We've built KoBuddy to be a safe community, but personal safety starts with you. Please follow these essential guidelines.",
   "a11yGoBack": "Go back",
   "a11yContactTrustSafetyTeam": "Contact Trust & Safety Team"
 }

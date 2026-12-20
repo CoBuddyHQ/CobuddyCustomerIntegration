@@ -1,5 +1,5 @@
 {
-  "headerTitle": "CoBuddy Concierge",
+  "headerTitle": "KoBuddy Concierge",
   "onlineText": "Typically replies in 2 mins",
   "dateText": "TODAY",
   "a11yGoBack": "Go back",
@@ -13,7 +13,7 @@
     "generalHelp": "General Help"
   },
   "botMsg": {
-    "hi": "Hi! I am the CoBuddy Support Bot. How can I help you today?",
+    "hi": "Hi! I am the KoBuddy Support Bot. How can I help you today?",
     "emergency": "If you have an emergency, please use the SOS button on the home screen or type your issue below.",
     "assistShortly": "Our team will assist you shortly. Please hold on."
   }

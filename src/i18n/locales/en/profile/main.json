@@ -17,7 +17,7 @@
   "langEnglish": "English",
   "langHindi": "Hindi",
   "logoutTitle": "Log Out",
-  "logoutMessage": "Are you sure you want to log out of CoBuddy?",
+  "logoutMessage": "Are you sure you want to log out of KoBuddy?",
   "logoutCancel": "Cancel",
   "logoutConfirm": "Log Out",
   "loggedOutTitle": "Logged Out",
@@ -25,7 +25,7 @@
   "shareProfileTitle": "Share Profile",
   "comingSoonMessage": "Coming soon!",
   "headerTitle": "My Profile",
-  "cobuddyV100Build42": "CoBuddy v1.0.0 (Build 42)",
+  "cobuddyV100Build42": "KoBuddy v1.0.0 (Build 42)",
   "errorTitle": "Error",
   "a11ySettings": "Settings",
   "a11yNext": "Next",
@@ -75,5 +75,5 @@
     "legalAgreementsSub": "Terms of Service & Privacy"
   },
   "a11yEmail": "Email: {{email}}",
-  "shareMessage": "Check out {{name}}'s profile on CoBuddy! A great companion from {{location}}. Join CoBuddy today."
+  "shareMessage": "Check out {{name}}'s profile on KoBuddy! A great companion from {{location}}. Join KoBuddy today."
 }

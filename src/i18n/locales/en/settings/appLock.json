@@ -1,6 +1,6 @@
 {
   "headerTitle": "App Lock & Security",
-  "biometricDesc": "Require biometric authentication (Face ID / Fingerprint) to open CoBuddy.",
+  "biometricDesc": "Require biometric authentication (Face ID / Fingerprint) to open KoBuddy.",
   "paymentLockDesc": "Require PIN / Biometric when making payments or releasing escrow.",
   "appLock": "App Lock",
   "enhancedSec": "Enhanced Security",
@@ -10,8 +10,8 @@
   "privacy": "PRIVACY",
   "hideScreen": "Hide Screen in App Switcher",
   "hideScreenDesc": "Blur the app content when viewing recent apps to prevent shoulder surfing.",
-  "protectYourChatsAndBookings": "Protect your chats and bookings. When enabled, you'll need to use your device's biometric lock to open CoBuddy.",
-  "cobuddyNeverStoresYourBiometric": "CoBuddy never stores your biometric data. It is securely handled by your device's OS.",
+  "protectYourChatsAndBookings": "Protect your chats and bookings. When enabled, you'll need to use your device's biometric lock to open KoBuddy.",
+  "cobuddyNeverStoresYourBiometric": "KoBuddy never stores your biometric data. It is securely handled by your device's OS.",
   "a11yAction": "Action",
   "a11yGoBack": "Go back",
   "requireBiometric": "Require Biometric",

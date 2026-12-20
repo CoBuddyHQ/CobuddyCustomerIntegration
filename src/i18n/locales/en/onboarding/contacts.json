@@ -2,7 +2,7 @@
   "header": "Trusted Contacts",
   "btn_skip": "Skip",
   "title": "Safety Guardian",
-  "subtitle": "Add someone you trust. CoBuddy can record this contact for emergency follow-up; external SMS delivery is not currently configured.",
+  "subtitle": "Add someone you trust. KoBuddy can record this contact for emergency follow-up; external SMS delivery is not currently configured.",
   "btn_add": "Add Another Contact",
   "privacy": "No SMS or emergency notification is sent from this app build.",
   "btn_complete": "Complete Setup",
