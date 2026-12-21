@@ -8,7 +8,17 @@
 
 The **CoBuddy Customer Mobile App** is the flagship cross-platform mobile application for customers seeking vetted, trusted companions for social activities, dining, events, city tours, and lifestyle experiences. Built on modern **React Native** and **TypeScript**, the app features real-time companion discovery, secure multi-step booking lifecycles, KYC identity verification, in-app chat, payment processing, and safety emergency dispatch.
 
-> **Latest Signed Android Beta:** [**CoBuddy-Customer-v1.0.44.apk**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.44/CoBuddy-Customer-v1.0.44.apk) (`130.8 MB`, `2026-12-20`) · [Release notes](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.44) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.44/CoBuddy-Customer-v1.0.44.apk.sha256) · Paired Companion: [**v1.0.99**](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.99)
+### Signed Android beta [v1.0.48](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.48)
+
+[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer_v1.0.48-arm64-v8a.apk) (44.73 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.101](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.101)
+
+For a 64-bit ARM phone, choose **arm64-v8a**. Choose **x86_64** for an x86_64 emulator. Use **Universal** for 32-bit devices or if you are unsure. Install one APK per app.
+
+| Android device | Download and checksum |
+|:--|:--|
+| 64-bit ARM phone (`arm64-v8a`) | [Download 44.73 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer_v1.0.48-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer_v1.0.48-arm64-v8a.apk.sha256) |
+| x86_64 emulator | [Download 49.23 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer_v1.0.48-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer_v1.0.48-x86_64.apk.sha256) |
+| Universal | [Download 130.83 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer-v1.0.48.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer-v1.0.48.apk.sha256) |
 
 ---
 
@@ -302,15 +312,15 @@ npm test -- --watch
 # Run TypeScript type-checking
 npx tsc --noEmit
 ```
-* **Current Status**: **40 / 40 Jest suites (138 / 138 tests) passing**, **0 TypeScript errors**.
+* TypeScript passed. All 161 tests in 45 Jest suites passed for [v1.0.48](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.48).
 
 ---
 
 ## 10. Android Beta Releases, CI/CD & Auto-Updates
 
-* **Download Customer Android Beta APKs**: [GitHub Releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Latest: [CoBuddy-Customer-v1.0.44.apk](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.44/CoBuddy-Customer-v1.0.44.apk) (`130.8 MB`, published 2026-12-20) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.44/CoBuddy-Customer-v1.0.44.apk.sha256)
+* [**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer_v1.0.48-arm64-v8a.apk) · [Other builds and checksums](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.48)
 * **Automated CI/CD Workflow**: [CoBuddy Customer Android Beta Release](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/actions/workflows/android-beta-release.yml) — runs TypeScript + Jest checks on `main`, signs the APK using the configured `COBUDDY_RELEASE_*` repository secrets, saves the signed APK as a workflow artifact, and publishes versioned pre-releases (`v1.0.<run_number>`).
-* **In-App Update Checker**: On Android startup/foreground, [`GitHubUpdatePrompt`](src/components/system/GitHubUpdatePrompt.tsx) queries GitHub Releases via [`releaseUpdates.ts`](src/services/releaseUpdates.ts) against [`CURRENT_RELEASE_VERSION`](src/config/releaseBuild.ts) and prompts testers to download newer signed APKs (Android confirms installation).
+* [GitHubUpdatePrompt](src/components/system/GitHubUpdatePrompt.tsx) checks the [release feed](src/services/releaseUpdates.ts) at launch and on return to the foreground. It selects the matching APK when available, falling back to Universal. Older builds offer Universal on the first update. Android asks for installation confirmation.
 * **Signing & Release Setup Guide**: See [docs/ANDROID_AUTO_UPDATE.md](docs/ANDROID_AUTO_UPDATE.md).
 * **Companion App & Organization**: [CoBuddy Companion Repository](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration) · [Companion Releases](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases) · [CoBuddyHQ Overview](https://github.com/CoBuddyHQ)
 
@@ -324,7 +334,7 @@ npx tsc --noEmit
   * **Customer Azure OTP**: QA bypass OTP is currently active on `cobuddy-customer-api-avinash` (`POST /api/v1/auth/send-otp` returned `200`, `otpChannel: "bypass"`).
   * **Simulated Payments**: Direct payment bypass (`confirmBookingPayment` / `simulated_signature`) is enabled only when `NODE_ENV !== 'production'` and is rejected in production deployments.
 * **Latest Merged Changes (PR #9)**: MSG91 OTP widget integration with QA bypass, profile photo preview/URL normalization, live stale-session reconciliation, and backend S2S payment reconciliation support.
-* **Signed Android Beta Releases**: Triggered automatically on pushes to `main` via [android-beta-release.yml](.github/workflows/android-beta-release.yml) and published under [GitHub Releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) (latest: [v1.0.44](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.44)).
+* See [Android beta releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) for versioned APKs and checksums.
 
 ---
 
