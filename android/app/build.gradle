@@ -89,6 +89,19 @@ android {
             buildStagingDirectory cmakeStagingDir
         }
     }
+    // Keep local debug, bundle and CodeQL builds unchanged. Retain all four
+    // architectures in the universal APK for older beta installations.
+    if (project.findProperty("cobuddySplitApks") == "true") {
+        splits {
+            abi {
+                enable true
+                reset()
+                include "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                universalApk true
+            }
+        }
+    }
+
     defaultConfig {
         applicationId "com.cobuddycustomer"
         minSdkVersion rootProject.ext.minSdkVersion
