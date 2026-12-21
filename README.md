@@ -8,6 +8,8 @@
 
 The **CoBuddy Customer Mobile App** is the flagship cross-platform mobile application for customers seeking vetted, trusted companions for social activities, dining, events, city tours, and lifestyle experiences. Built on modern **React Native** and **TypeScript**, the app features real-time companion discovery, secure multi-step booking lifecycles, KYC identity verification, in-app chat, payment processing, and safety emergency dispatch.
 
+> **Latest Signed Android Beta:** [**CoBuddy-Customer-v1.0.44.apk**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.44/CoBuddy-Customer-v1.0.44.apk) (`130.8 MB`, `2026-12-20`) · [Release notes](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.44) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.44/CoBuddy-Customer-v1.0.44.apk.sha256) · Paired Companion: [**v1.0.99**](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.99)
+
 ---
 
 ## Table of Contents
@@ -306,7 +308,7 @@ npx tsc --noEmit
 
 ## 10. Android Beta Releases, CI/CD & Auto-Updates
 
-* **Download Customer Android Beta APKs**: [GitHub Releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Latest: [CoBuddy-Customer-v1.0.42.apk](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.42/CoBuddy-Customer-v1.0.42.apk) (`130.8 MB`, published 2026-12-20) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.42/CoBuddy-Customer-v1.0.42.apk.sha256)
+* **Download Customer Android Beta APKs**: [GitHub Releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Latest: [CoBuddy-Customer-v1.0.44.apk](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.44/CoBuddy-Customer-v1.0.44.apk) (`130.8 MB`, published 2026-12-20) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.44/CoBuddy-Customer-v1.0.44.apk.sha256)
 * **Automated CI/CD Workflow**: [CoBuddy Customer Android Beta Release](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/actions/workflows/android-beta-release.yml) — runs TypeScript + Jest checks on `main`, signs the APK using the configured `COBUDDY_RELEASE_*` repository secrets, saves the signed APK as a workflow artifact, and publishes versioned pre-releases (`v1.0.<run_number>`).
 * **In-App Update Checker**: On Android startup/foreground, [`GitHubUpdatePrompt`](src/components/system/GitHubUpdatePrompt.tsx) queries GitHub Releases via [`releaseUpdates.ts`](src/services/releaseUpdates.ts) against [`CURRENT_RELEASE_VERSION`](src/config/releaseBuild.ts) and prompts testers to download newer signed APKs (Android confirms installation).
 * **Signing & Release Setup Guide**: See [docs/ANDROID_AUTO_UPDATE.md](docs/ANDROID_AUTO_UPDATE.md).
@@ -322,7 +324,7 @@ npx tsc --noEmit
   * **Customer Azure OTP**: QA bypass OTP is currently active on `cobuddy-customer-api-avinash` (`POST /api/v1/auth/send-otp` returned `200`, `otpChannel: "bypass"`).
   * **Simulated Payments**: Direct payment bypass (`confirmBookingPayment` / `simulated_signature`) is enabled only when `NODE_ENV !== 'production'` and is rejected in production deployments.
 * **Latest Merged Changes (PR #9)**: MSG91 OTP widget integration with QA bypass, profile photo preview/URL normalization, live stale-session reconciliation, and backend S2S payment reconciliation support.
-* **Signed Android Beta Releases**: Triggered automatically on pushes to `main` via [android-beta-release.yml](.github/workflows/android-beta-release.yml) and published under [GitHub Releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) (latest: [v1.0.42](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.42)).
+* **Signed Android Beta Releases**: Triggered automatically on pushes to `main` via [android-beta-release.yml](.github/workflows/android-beta-release.yml) and published under [GitHub Releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) (latest: [v1.0.44](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.44)).
 
 ---
 
@@ -361,4 +363,4 @@ npx tsc --noEmit
 * **Native Android Biometric Lock & `FLAG_SECURE`**: Added `CoBuddyBiometricModule.kt` (`androidx.biometric:biometric:1.1.0`, `USE_BIOMETRIC`), `biometricService.ts`, `appLockStore.ts`, and `AppLockGate.tsx`. `AppLockScreen` now requires real Android fingerprint/face/screen-lock verification before enabling, enforces cold-start & background timeout locking, and applies native `FLAG_SECURE` for Hide Screen in App Switcher.
 * **Real Dark / Light Theme Toggle**: Added `themeStore.ts`, `lightColors`/`useThemeColors()`, and a **Dark Mode** switch in `SettingsHubScreen` updating `NavigationContainer`, `StatusBar`, `AppLockGate`, `SettingsHubScreen`, and `AppLockScreen` live. *(Legacy static `StyleSheet` screens remain dark pending refactor.)*
 * **Refund Copy & Settings Honesty**: Fixed `CancelBookingScreen` to state original payment method (`5–7 business days`) instead of instant wallet credit; clarified `Receipt Email (saved on device)` in `AccountSettingsScreen`.
-* **Verification**: `tsc --noEmit` exit `0`; `appLockAndTheme` (`3/3`), `App.test`, `themedAlertHost`, `companionProfileScreen`, `bookingPaymentPreview` (**13/13**) PASS. Published APK: [v1.0.44](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.44) (run `50679556778` **success**, `21f3173`, native `CoBuddyBiometricModule` compiled) · Paired Companion: [v1.0.96](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.96) *(next build `50729446166` queued from `440f873`)*.
+* **Verification**: `tsc --noEmit` exit `0`; `appLockAndTheme` (`3/3`), `App.test`, `themedAlertHost`, `companionProfileScreen`, `bookingPaymentPreview` (**13/13**) PASS. Published APK: [v1.0.44](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.44) (run `50679556778` **success**, `21f3173`, native `CoBuddyBiometricModule` compiled) · Paired Companion: [v1.0.99](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.99) (run `50729446166` **success**, `440f873`).
