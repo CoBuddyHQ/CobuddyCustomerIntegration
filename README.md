@@ -8,17 +8,17 @@
 
 The **CoBuddy Customer Mobile App** is the flagship cross-platform mobile application for customers seeking vetted, trusted companions for social activities, dining, events, city tours, and lifestyle experiences. Built on modern **React Native** and **TypeScript**, the app features real-time companion discovery, secure multi-step booking lifecycles, KYC identity verification, in-app chat, payment processing, and safety emergency dispatch.
 
-### Signed Android beta [v1.0.50](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.50)
+### Signed Android beta [v1.0.51](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.51)
 
-[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.50/CoBuddy-Customer_v1.0.50-arm64-v8a.apk) (44.74 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.104](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.104)
+[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.51/CoBuddy-Customer_v1.0.51-arm64-v8a.apk) (44.73 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.105](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.105)
 
 For a 64-bit ARM phone, choose **arm64-v8a**. Choose **x86_64** for an x86_64 emulator. Use **Universal** for 32-bit devices or if you are unsure. Install one APK per app.
 
 | Android device | Download and checksum |
 |:--|:--|
-| 64-bit ARM phone (`arm64-v8a`) | [Download 44.74 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.50/CoBuddy-Customer_v1.0.50-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.50/CoBuddy-Customer_v1.0.50-arm64-v8a.apk.sha256) |
-| x86_64 emulator | [Download 49.25 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.50/CoBuddy-Customer_v1.0.50-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.50/CoBuddy-Customer_v1.0.50-x86_64.apk.sha256) |
-| Universal | [Download 130.84 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.50/CoBuddy-Customer-v1.0.50.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.50/CoBuddy-Customer-v1.0.50.apk.sha256) |
+| 64-bit ARM phone (`arm64-v8a`) | [Download 44.73 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.51/CoBuddy-Customer_v1.0.51-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.51/CoBuddy-Customer_v1.0.51-arm64-v8a.apk.sha256) |
+| x86_64 emulator | [Download 49.23 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.51/CoBuddy-Customer_v1.0.51-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.51/CoBuddy-Customer_v1.0.51-x86_64.apk.sha256) |
+| Universal | [Download 130.83 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.51/CoBuddy-Customer-v1.0.51.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.51/CoBuddy-Customer-v1.0.51.apk.sha256) |
 
 ---
 
@@ -312,13 +312,13 @@ npm test -- --watch
 # Run TypeScript type-checking
 npx tsc --noEmit
 ```
-* TypeScript passed. All 162 tests in 45 Jest suites passed in CI for [v1.0.50](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.50).
+* TypeScript passed. All 162 tests in 45 Jest suites passed in CI for [v1.0.51](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.51).
 
 ---
 
 ## 10. Android Beta Releases, CI/CD & Auto-Updates
 
-* [**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.50/CoBuddy-Customer_v1.0.50-arm64-v8a.apk) · [Other builds and checksums](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.50)
+* [**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.51/CoBuddy-Customer_v1.0.51-arm64-v8a.apk) · [Other builds and checksums](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.51)
 * **Automated CI/CD Workflow**: [CoBuddy Customer Android Beta Release](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/actions/workflows/android-beta-release.yml) — runs TypeScript + Jest checks on `main`, signs the APK using the configured `COBUDDY_RELEASE_*` repository secrets, saves the signed APK as a workflow artifact, and publishes versioned pre-releases (`v1.0.<run_number>`).
 * [GitHubUpdatePrompt](src/components/system/GitHubUpdatePrompt.tsx) checks the [release feed](src/services/releaseUpdates.ts) at launch and on return to the foreground. It selects the matching APK when available, falling back to Universal. Older builds offer Universal on the first update. Android asks for installation confirmation.
 * **Signing & Release Setup Guide**: See [docs/ANDROID_AUTO_UPDATE.md](docs/ANDROID_AUTO_UPDATE.md).
@@ -396,3 +396,10 @@ npx tsc --noEmit
 * **Audio + Video Calling & Return-to-Call**: Fixed WebRTC `getUserMedia`/`addTrack` race and API 30+ `RECORD_AUDIO` FGS crash, added `FOREGROUND_SERVICE_CAMERA` + `Return`/`Hang Up` notification actions (`CallForegroundService.kt`), `setProximityDisabled`, event-driven `ActiveCallBanner.tsx` (`zIndex: 10000`), light-mode contrast fix, and full **Video Calling** (`ENABLE_VIDEO_CALL: true`, `<RTCView>` PiP, flip/toggle camera, audio→video upgrade consent modal).
 * **Latency & Polling**: Socket-gated `AppState`-aware fallback polls (`10s` chat, `20s` call, `30s` push/home, `10s` booking detail) and cached startup sync (`syncRemoteConfigAndMasterData(false)`).
 * **Verification**: `tsc --noEmit` exit `0`; CI Jest **45/45 suites (162/162 tests) PASS**. Published: [v1.0.50](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.50) (run `50750774625` **success**, `5db65f9`, ARM64 `44.74 MB` / x86_64 `49.25 MB` / Universal `130.84 MB`) · Paired Companion: [v1.0.104](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.104) (run `50750786933` **success**, `d9112dd`) · Azure deploys: Customer `50751176518`, Companion `50751186666` (**success**).
+
+---
+
+## 18. December 21, 2026 (Batch 4.1) — Video Calling Removed (Audio-Only Voice Calling Kept)
+
+* **Removed Video Calling**: Set `ENABLE_VIDEO_CALL: false`, removed `FOREGROUND_SERVICE_CAMERA` and `camera` FGS type from `AndroidManifest.xml`/`CallForegroundService.kt`, removed `<RTCView>` / camera toggle / flip / audio→video upgrade modal from `VoiceCallScreen.tsx`, removed Video Call button from `CompanionChatScreen.tsx`, and simplified `customerCallManager.ts` + `ActiveCallBanner.tsx` to voice-only while retaining **all audio calling fixes and notification `Return`/`Hang Up` actions**.
+* **Published**: [v1.0.51](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.51) (run `50755154072` **success**, `0d4f8f5`, ARM64 `44.73 MB` / x86_64 `49.23 MB` / Universal `130.83 MB`) · Paired Companion: [v1.0.105](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.105) (run `50755164094` **success**, `40b7d9d`) · Azure deploys: Customer `50755133894`, Companion `50755142639` (**success**).
