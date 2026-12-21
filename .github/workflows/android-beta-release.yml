@@ -96,7 +96,7 @@ jobs:
             printf 'GOOGLE_MAPS_API_KEY=%s\n' "$GOOGLE_MAPS_API_KEY"
             printf 'RAZORPAY_KEY_ID=%s\n' "$RAZORPAY_KEY_ID"
           } > .env
-      - name: Build signed Android APK
+      - name: Build signed Android APKs
         working-directory: android
         env:
           ORG_GRADLE_PROJECT_COBUDDY_RELEASE_STORE_FILE: release.keystore
@@ -105,31 +105,32 @@ jobs:
           ORG_GRADLE_PROJECT_COBUDDY_RELEASE_KEY_PASSWORD: ${{ secrets.COBUDDY_RELEASE_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          if ! ./gradlew :app:assembleRelease --no-daemon; then
+          if ! ./gradlew :app:assembleRelease -PcobuddySplitApks=true --no-daemon; then
             rm -rf ~/.gradle/caches/modules-2/metadata-*
-            ./gradlew :app:assembleRelease --no-daemon --refresh-dependencies
+            ./gradlew :app:assembleRelease -PcobuddySplitApks=true --no-daemon --refresh-dependencies
           fi
-      - name: Upload signed APK artifact
+      - name: Verify signatures, native architectures and 16 KB ZIP alignment
+        run: python3 scripts/prepare_android_beta.py
+      - name: Upload signed APKs and checksums
         uses: actions/upload-artifact@v4
         with:
           name: CoBuddy-Customer-signed-${{ github.run_number }}
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: dist/android-beta/
           if-no-files-found: error
           retention-days: 30
-      - name: Publish pre-release with APK and SHA-256
+      - name: Publish signed universal, arm64-v8a and x86_64 APKs with SHA-256
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           tag="v${COBUDDY_VERSION_NAME}"
-          asset="CoBuddy-Customer-v${COBUDDY_VERSION_NAME}.apk"
-          cp android/app/build/outputs/apk/release/app-release.apk "$asset"
-          sha256sum "$asset" > "$asset.sha256"
+          cd dist/android-beta
+          sha256sum --check *.sha256
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "::notice::Release $tag already exists; refusing to overwrite it."
             exit 0
           fi
-          gh release create "$tag" "$asset" "$asset.sha256" \
+          gh release create "$tag" *.apk *.sha256 \
             --target "$GITHUB_SHA" --prerelease \
             --title "CoBuddy Customer $tag (Android beta)" \
-            --notes "Automated signed Android beta build from commit $GITHUB_SHA. Test only; Android requires user confirmation to install."
+            --notes "Automated signed Android beta build from commit $GITHUB_SHA. Use arm64-v8a on 64-bit ARM phones and x86_64 on Intel/AMD emulators. If unsure, use the APK without an ABI suffix (universal). Android will ask you to confirm installation."

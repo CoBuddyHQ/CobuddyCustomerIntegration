@@ -10,15 +10,16 @@ This repository ships a **sideloaded beta APK** using GitHub Actions and GitHub 
    - `COBUDDY_RELEASE_STORE_PASSWORD`: keystore password
    - `COBUDDY_RELEASE_KEY_ALIAS`: signing key alias
    - `COBUDDY_RELEASE_KEY_PASSWORD`: key password
-3. Merge the feature PR into `main`.
-4. In **Actions → CoBuddy Android Beta Release → Run workflow**, run once to test signing, build and publishing. Successful runs publish a **pre-release**, not a production release.
-5. After verifying the APK on test devices, create repository **Actions variable** `COBUDDY_AUTO_BETA=true` to publish a new signed beta on each successful push to `main`. Without this variable, pushes run validation only.
+3. On a push to `main` or a manual workflow run, the beta job signs and publishes a pre-release after validation. Pull requests run validation without using the release key.
 
-## How it works
+## Android APK selection
 
-- `main` push → type-check and unit tests.
-- With `COBUDDY_AUTO_BETA=true`, passing checks → version stamp `1.0.<workflow run number>`, Android versionCode `100000 + run number`, signed APK, SHA-256, GitHub pre-release.
-- App starts or returns to foreground (at most once per six hours while running) → checks public GitHub releases → offers a newer APK → user downloads and explicitly approves installation.
+- Choose **arm64-v8a** for a 64-bit ARM phone or **x86_64** for an x86_64 emulator. The APK with no ABI suffix is universal and also includes 32-bit ARM and x86.
+- To check a connected device, run `adb shell getprop ro.product.cpu.abi`. Install only one APK per version.
+- The app reads the primary ABI from Android and matches the exact tag, filename and repository URL. A missing ABI or missing matching split falls back to the universal APK. Older clients only recognize the universal filename.
+- `./gradlew :app:assembleRelease -PcobuddySplitApks=true` enables splits for this build. The release job uses a common version name, version code and signing key for all variants. Local debug and normal bundle builds keep their existing settings.
+- The workflow checks native library folders, signatures and ZIP alignment before publishing three APKs and their SHA-256 files. Download a matching checksum and run `sha256sum -c <filename>.apk.sha256` from the download folder.
+- The app checks GitHub at launch and on return to the foreground, at most once per six hours. Android prompts for installation.
 
 ## Security and limitations
 
@@ -26,6 +27,5 @@ This repository ships a **sideloaded beta APK** using GitHub Actions and GitHub 
 - Preserve signing keys and their backups permanently; losing a key prevents updates to existing installations.
 - GitHub API has anonymous rate limits; for high-volume production usage move version metadata to a dedicated backend or CDN.
 - Do not place secrets in JS or GitHub Releases. A release is public.
-- Release creation is opt-in because payment, identity, safety and other production-sensitive flows need full testing.
 - A release workflow failing validation or signing will **not** publish an APK.
 - iOS updates are not supported by this Android-only implementation.
