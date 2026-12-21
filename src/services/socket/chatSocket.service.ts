@@ -4,13 +4,30 @@ import { BASE_URL, TokenStorage } from '../api';
 
 type Socket = any;
 
+export interface ChatLifecycleHandlers {
+  onDelivered?: (payload: any) => void;
+  onRead?: (payload: any) => void;
+  onEdited?: (payload: any) => void;
+  onDeleted?: (payload: any) => void;
+}
+
 class ChatSocketService {
   private socket: Socket | null = null;
   private currentConversationId: string | null = null;
   private onMessageHandler: ((msg: any) => void) | null = null;
+  private lifecycleHandlers: ChatLifecycleHandlers = {};
   private onCallSignalHandler: ((signal: any) => void) | null = null;
   private onConnectHandler: (() => void) | null = null;
+  private onSessionRevokedHandler: ((payload: any) => void) | null = null;
   private seenMessageKeys = new Set<string>();
+
+  setSessionRevokedHandler(handler: ((payload: any) => void) | null) {
+    this.onSessionRevokedHandler = handler;
+  }
+
+  isConnected(): boolean {
+    return Boolean(this.socket?.connected);
+  }
 
   private async ensureSocket(): Promise<Socket | null> {
     if (this.socket) {
@@ -43,9 +60,20 @@ class ChatSocketService {
       this.onConnectHandler?.();
     });
 
+    this.socket.on('session_revoked', (payload: any) => {
+      this.onSessionRevokedHandler?.(payload);
+    });
+
     const handleIncomingMessage = (msg: any) => {
+      if (!msg) return;
+      // Auto-ack delivery when a companion/staff message reaches this device
+      if (msg.senderType && msg.senderType !== 'customer' && msg.conversationId && msg.id) {
+        this.socket?.emit('mark_delivered', {
+          conversationId: msg.conversationId,
+          messageIds: [msg.id],
+        });
+      }
       if (
-        msg &&
         this.onMessageHandler &&
         (!msg.conversationId || msg.conversationId === this.currentConversationId)
       ) {
@@ -70,8 +98,32 @@ class ChatSocketService {
 
     this.socket.on('receive_message', handleIncomingMessage);
     this.socket.on('new_message', handleIncomingMessage);
+    this.socket.on('message_delivered', (payload: any) => {
+      this.lifecycleHandlers.onDelivered?.(payload);
+    });
+    this.socket.on('messages_read', (payload: any) => {
+      this.lifecycleHandlers.onRead?.(payload);
+    });
+    this.socket.on('message_edited', (payload: any) => {
+      this.lifecycleHandlers.onEdited?.(payload);
+    });
+    this.socket.on('message_deleted', (payload: any) => {
+      this.lifecycleHandlers.onDeleted?.(payload);
+    });
     this.socket.on('call_signal', handleCallSignal);
     return this.socket;
+  }
+
+  emitMarkDelivered(conversationId: string, messageIds?: string[]) {
+    if (this.socket?.connected && conversationId) {
+      this.socket.emit('mark_delivered', { conversationId, messageIds });
+    }
+  }
+
+  emitMarkRead(conversationId: string) {
+    if (this.socket?.connected && conversationId) {
+      this.socket.emit('mark_read', { conversationId });
+    }
   }
 
   async connectGlobal(onCallSignal: (signal: any) => void, onConnect?: () => void) {
@@ -83,12 +135,17 @@ class ChatSocketService {
     }
   }
 
-  async connect(conversationId: string, onMessage: (msg: any) => void) {
+  async connect(
+    conversationId: string,
+    onMessage: (msg: any) => void,
+    lifecycleHandlers?: ChatLifecycleHandlers,
+  ) {
     if (this.currentConversationId && this.currentConversationId !== conversationId && this.socket) {
       this.socket.emit('leave_conversation', { conversationId: this.currentConversationId });
     }
     this.currentConversationId = conversationId;
     this.onMessageHandler = onMessage;
+    this.lifecycleHandlers = lifecycleHandlers || {};
 
     const sock = await this.ensureSocket();
     if (sock?.connected) {
@@ -102,6 +159,7 @@ class ChatSocketService {
     }
     this.currentConversationId = null;
     this.onMessageHandler = null;
+    this.lifecycleHandlers = {};
     if (!this.onCallSignalHandler && this.socket) {
       this.socket.disconnect();
       this.socket = null;
@@ -111,6 +169,7 @@ class ChatSocketService {
   disconnectAll() {
     this.onCallSignalHandler = null;
     this.onMessageHandler = null;
+    this.lifecycleHandlers = {};
     if (this.socket) {
       if (this.currentConversationId) {
         this.socket.emit('leave_conversation', { conversationId: this.currentConversationId });

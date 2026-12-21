@@ -33,6 +33,22 @@ export function resolveCustomerTarget(
   }
 
   const route = typeof data.route === 'string' && data.route.trim() ? data.route.trim() : '';
+  if (route === 'VoiceCallScreen' || route === 'IncomingCallScreen') {
+    return {
+      screen: route,
+      params: {
+        companionName: data.peerName || data.companionName || 'Companion',
+        callerName: data.peerName || data.callerName || 'Companion',
+        companionId: data.companionId,
+        bookingId: data.bookingId,
+        conversationId: data.conversationId,
+        callId: data.callId,
+        callType: data.callType === 'video' ? 'video' : 'audio',
+        isIncoming: data.direction === 'incoming',
+        ...parsedParams,
+      },
+    };
+  }
   if (route) {
     return { screen: route, params: parsedParams };
   }

@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -144,8 +144,8 @@ export const HomeDashboardScreen = () => {
     useCallback(() => {
       loadHomeDataRef.current(false);
       const interval = setInterval(() => {
-        loadHomeDataRef.current(false);
-      }, 15000);
+        if (AppState.currentState === 'active') loadHomeDataRef.current(false);
+      }, 30000);
       return () => clearInterval(interval);
     }, [])
   );

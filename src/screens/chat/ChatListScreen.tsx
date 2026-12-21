@@ -8,6 +8,7 @@ import {
   RefreshControl,
   TouchableOpacity,
   StatusBar,
+  Image,
   Modal,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -15,6 +16,7 @@ import {useNavigation, useFocusEffect} from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { chatApi, bookingApi, Conversation } from '../../services/api';
+import { resolveCompanionMediaUrl } from '../../utils/chatMedia';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
@@ -81,6 +83,7 @@ export const ChatListScreen = () => {
     bookingId: c.bookingId,
     name: c.displayName || c.companionName || 'Companion',
     companionId: c.companionId || '',
+    avatarUrl: resolveCompanionMediaUrl(c.avatar || c.companionAvatar || null),
     lastMessage: c.lastMessage || 'Tap to chat',
     time: c.lastMessageAt
       ? new Date(c.lastMessageAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -89,7 +92,7 @@ export const ChatListScreen = () => {
     isOnline: !!c.isOnline,
     activity: c.activity || c.activityName,
     isTyping: false,
-    readReceipt: (c.unreadCount === 0 ? "read" : "sent") as string,
+    readReceipt: '' as string,
   }));
 
 
@@ -166,7 +169,14 @@ export const ChatListScreen = () => {
               activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('a11yGoToCompanionchat', 'Go to CompanionChat')}>
               
               <View style={styles.convoAvatar}>
-                <Text style={styles.convoAvatarText}>{chat.name.charAt(0)}</Text>
+                {chat.avatarUrl ? (
+                  <Image
+                    source={{ uri: chat.avatarUrl }}
+                    style={{ width: 46, height: 46, borderRadius: 23 }}
+                  />
+                ) : (
+                  <Text style={styles.convoAvatarText}>{chat.name.charAt(0)}</Text>
+                )}
                 {chat.isOnline && <View style={styles.convoOnlineDot} />}
               </View>
 

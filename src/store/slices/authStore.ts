@@ -142,6 +142,15 @@ export const useAuthStore = create<AuthState>((set, get) => {
     get()._clearAuth();
   });
 
+  // Wire real-time session_revoked push from backend socket so 2nd device logs out immediately
+  try {
+    const { chatSocketService } = require('../../services/socket/chatSocket.service');
+    chatSocketService?.setSessionRevokedHandler?.(() => {
+      void TokenStorage.clearAll().catch(() => {});
+      get()._clearAuth();
+    });
+  } catch {}
+
   return {
     // ─── Initial state ───────────────────────────────────────────────────────
     user: null,
@@ -165,6 +174,12 @@ export const useAuthStore = create<AuthState>((set, get) => {
     _clearAuth: () => {
       try {
         require('../../services/call/customerCallManager').customerCallManager?.resetForLogout?.();
+      } catch {}
+      try {
+        require('../../services/socket/chatSocket.service').chatSocketService?.disconnectAll?.();
+      } catch {}
+      try {
+        require('./accountStatusStore').useAccountStatusStore?.getState?.().clearAccountStatus?.();
       } catch {}
       resetCustomerSessionStores();
       set({

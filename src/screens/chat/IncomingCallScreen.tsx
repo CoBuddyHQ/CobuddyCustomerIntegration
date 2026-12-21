@@ -20,6 +20,7 @@ export const IncomingCallScreen = () => {
   const route = useRoute<RouteProp<RootStackParamList, 'IncomingCallScreen'>>();
   const callerName = route.params?.callerName || 'Companion';
   const callId = route.params?.callId;
+  const callType = (route.params as any)?.callType === 'video' ? 'video' : 'audio';
   const bookingId = route.params?.bookingId;
   const conversationId = route.params?.conversationId;
   const handledRef = useRef(false);
@@ -69,8 +70,9 @@ export const IncomingCallScreen = () => {
           bookingId,
           conversationId,
           callId: post.callId || callId,
+          callType: post.callType || callType,
           isIncoming: true,
-        });
+        } as any);
       } else {
         smartGoBack();
       }
@@ -90,10 +92,10 @@ export const IncomingCallScreen = () => {
 
   return (
     <SafeAreaView style={styles.root}>
-      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor="#000" />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       
       <View style={styles.topSection}>
-        <Text style={styles.incomingText}>{t('incomingText', 'CoBuddy Voice Call')}</Text>
+        <Text style={styles.incomingText}>{callType === 'video' ? 'KoBuddy Video Call' : t('incomingText', 'KoBuddy Voice Call')}</Text>
         <Text style={styles.callerName}>{callerName}</Text>
         <Text style={styles.statusText}>{t('statusText', 'Ringing...')}</Text>
       </View>
@@ -124,7 +126,7 @@ export const IncomingCallScreen = () => {
 };
 
 const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
-          root: { flex: 1, backgroundColor: '#000', justifyContent: 'space-between', paddingVertical: 40 },
+          root: { flex: 1, backgroundColor: _tc.background, justifyContent: 'space-between', paddingVertical: 40 },
           
           topSection: { alignItems: 'center', marginTop: 60 },
           incomingText: { fontSize: 14, color: _tc.textSecondary, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 12 },

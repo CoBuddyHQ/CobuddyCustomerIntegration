@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StatusBar, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StatusBar, ActivityIndicator, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
@@ -103,7 +103,9 @@ export const BookingDetailScreen = () => {
           });
       };
       pollBooking(true);
-      interval = setInterval(() => pollBooking(false), 4000);
+      interval = setInterval(() => {
+        if (AppState.currentState === 'active') pollBooking(false);
+      }, 10000);
       return () => {
         isMounted = false;
         if (interval) clearInterval(interval);

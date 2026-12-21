@@ -67,9 +67,9 @@ function App() {
       (customerNavRef.navigate as any)(screen, params);
     });
     queryClient.initPersistence().catch(() => {});
-    syncRemoteConfigAndMasterData(true).catch(() => {});
+    syncRemoteConfigAndMasterData(false).catch(() => {});
     const cleanup = initAppStateSync(async () => {
-      await syncRemoteConfigAndMasterData(true);
+      await syncRemoteConfigAndMasterData(false);
     });
     return cleanup;
   }, []);

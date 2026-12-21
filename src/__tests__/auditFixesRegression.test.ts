@@ -16,6 +16,6 @@ describe('Customer audit regression fixes', () => {
       photoUrl: '/uploads/public/avatar.jpg',
     });
     expect(normalized?.photoUri).toContain('/uploads/public/avatar.jpg');
-    expect(normalized?.photoUri).toContain(new URL(CUSTOMER_BASE_URL).origin);
+    expect(normalized?.photoUri).toContain('cobuddy-companion-api-avinash');
   });
 });

@@ -10,11 +10,18 @@ export interface Conversation {
   type: 'companion' | 'concierge';
   companionId?: string;
   companionName?: string;
+  displayName?: string;
   bookingId?: string;
   lastMessage?: string;
   lastMessageAt?: string;
   unreadCount?: number;
+  avatar?: string | null;
   companionAvatar?: string | null;
+  customerLastReadAt?: string | null;
+  companionLastReadAt?: string | null;
+  customerLastDeliveredAt?: string | null;
+  companionLastDeliveredAt?: string | null;
+  isOnline?: boolean;
 }
 
 export interface ChatMessage {
@@ -27,6 +34,12 @@ export interface ChatMessage {
   attachmentUrl?: string;
   attachmentType?: string;
   isRead: boolean;
+  deliveredAt?: string | null;
+  readAt?: string | null;
+  editedAt?: string | null;
+  isDeleted?: boolean;
+  deletedAt?: string | null;
+  status?: 'sending' | 'sent' | 'delivered' | 'read' | 'deleted' | 'failed';
   createdAt: string;
 }
 
@@ -95,16 +108,60 @@ export const sendMessage = async (
   return res.data;
 };
 
-// ─── Mark conversation as read ────────────────────────────────────────────────
-export const markConversationAsRead = async (conversationId: string): Promise<{ message: string }> => {
-  const res = await apiClient.patch<{ message: string }>(`/chat/conversations/${conversationId}/read`);
+// ─── Mark conversation as delivered / read ───────────────────────────────────
+export const markConversationAsDelivered = async (
+  conversationId: string,
+  messageIds?: string[],
+): Promise<{ success?: boolean; deliveredAt?: string }> => {
+  const res = await apiClient.patch<{ success?: boolean; deliveredAt?: string }>(
+    `/chat/conversations/${conversationId}/delivered`,
+    { messageIds },
+  );
+  return res.data;
+};
+
+export const markConversationAsRead = async (
+  conversationId: string,
+): Promise<{ message?: string; readAt?: string }> => {
+  const res = await apiClient.patch<{ message?: string; readAt?: string }>(
+    `/chat/conversations/${conversationId}/read`,
+  );
+  return res.data;
+};
+
+// ─── Edit / Unsend message ────────────────────────────────────────────────────
+export const editMessage = async (
+  conversationId: string,
+  messageId: string,
+  text: string,
+): Promise<ChatMessage> => {
+  const res = await apiClient.patch<ChatMessage>(
+    `/chat/conversations/${conversationId}/messages/${encodeURIComponent(messageId)}`,
+    { text },
+  );
+  return res.data;
+};
+
+export const deleteMessage = async (
+  conversationId: string,
+  messageId: string,
+): Promise<{ success?: boolean; messageId?: string; deletedAt?: string; message?: ChatMessage }> => {
+  const res = await apiClient.delete(
+    `/chat/conversations/${conversationId}/messages/${encodeURIComponent(messageId)}`,
+  );
   return res.data;
 };
 
 // ─── Relay real-time call signal ─────────────────────────────────────────────
 export const sendCallSignal = async (
   targetId: string,
-  dto: { callId: string; event: string; bookingId?: string; data?: any },
+  dto: {
+    callId: string;
+    event: string;
+    callType?: 'audio' | 'video';
+    bookingId?: string;
+    data?: any;
+  },
 ): Promise<{ relayed?: boolean; callId?: string; event?: string }> => {
   const res = await apiClient.post<{ relayed?: boolean; callId?: string; event?: string }>(
     `/chat/conversations/${targetId}/call/signal`,

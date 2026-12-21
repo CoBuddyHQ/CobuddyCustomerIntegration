@@ -69,7 +69,7 @@ export const RootNavigator = () => {
     if (!isHydrated) return;
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        void syncRemoteConfigAndMasterData(true).catch(() => {});
+        void syncRemoteConfigAndMasterData(false).catch(() => {});
         if (isAuthenticated || isAccountRestricted) {
           void useAccountStatusStore.getState().refreshStatus();
         }
@@ -96,10 +96,10 @@ export const RootNavigator = () => {
         }
       });
       const pollTimer = setInterval(() => {
-        if (AppState.currentState === 'active') {
+        if (AppState.currentState === 'active' && !chatSocketService.isConnected()) {
           void customerCallManager.checkPendingCall();
         }
-      }, 8000);
+      }, 20000);
       (pollTimer as any)?.unref?.();
       return () => {
         sub.remove();

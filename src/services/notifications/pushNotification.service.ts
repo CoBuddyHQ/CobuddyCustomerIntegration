@@ -185,8 +185,10 @@ class CustomerPushNotificationService {
     if (this.pollTimer) return;
     void this.checkForNewNotifications();
     this.pollTimer = setInterval(() => {
-      void this.checkForNewNotifications();
-    }, 25_000);
+      if (AppState.currentState === 'active') {
+        void this.checkForNewNotifications();
+      }
+    }, 30_000);
   }
 
   async checkForNewNotifications(): Promise<void> {

@@ -1,6 +1,6 @@
 export const featureFlags = {
   ENABLE_VOICE_CALL: true,
-  ENABLE_VIDEO_CALL: false,
+  ENABLE_VIDEO_CALL: true,
   ENABLE_TIPPING: true,
   ENABLE_WALLET_TOPUP: true,
   ENABLE_INCIDENT_REPORTING: true,

@@ -10,8 +10,11 @@ export type CustomerCallStatus =
   | 'connected'
   | 'ended';
 
+export type CallType = 'audio' | 'video';
+
 export interface CustomerActiveCallState {
   callId: string | null;
+  callType: CallType;
   conversationId: string;
   bookingId?: string;
   companionId?: string;
@@ -23,6 +26,12 @@ export interface CustomerActiveCallState {
   startedAtMs: number | null;
   isMuted: boolean;
   isSpeaker: boolean;
+  isCameraEnabled: boolean;
+  isFrontCamera: boolean;
+  isRemoteCameraEnabled: boolean;
+  localStreamURL: string | null;
+  remoteStreamURL: string | null;
+  pendingVideoUpgradeFromPeer: boolean;
   hasAudioStream: boolean;
   endReason?: string;
 }
@@ -52,7 +61,24 @@ async function ensureAudioPermission(): Promise<boolean> {
     const granted = await PermissionsAndroid.request(
       PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
     );
-    if (granted === undefined) return true; // Jest / mocked PermissionsAndroid
+    if (granted === undefined) return true;
+    return granted === PermissionsAndroid.RESULTS.GRANTED;
+  } catch {
+    return false;
+  }
+}
+
+async function ensureCameraPermission(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  try {
+    const already = await PermissionsAndroid.check?.(
+      PermissionsAndroid.PERMISSIONS.CAMERA,
+    );
+    if (already) return true;
+    const granted = await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.CAMERA,
+    );
+    if (granted === undefined) return true;
     return granted === PermissionsAndroid.RESULTS.GRANTED;
   } catch {
     return false;
@@ -62,6 +88,7 @@ async function ensureAudioPermission(): Promise<boolean> {
 class CustomerCallManager {
   private state: CustomerActiveCallState = {
     callId: null,
+    callType: 'audio',
     conversationId: '',
     peerName: 'Companion',
     direction: 'outgoing',
@@ -70,6 +97,12 @@ class CustomerCallManager {
     startedAtMs: null,
     isMuted: false,
     isSpeaker: false,
+    isCameraEnabled: false,
+    isFrontCamera: true,
+    isRemoteCameraEnabled: false,
+    localStreamURL: null,
+    remoteStreamURL: null,
+    pendingVideoUpgradeFromPeer: false,
     hasAudioStream: false,
   };
 
@@ -82,7 +115,9 @@ class CustomerCallManager {
   private pendingOffer: any = null;
   private ringTimeout: ReturnType<typeof setTimeout> | null = null;
   private connectTimeout: ReturnType<typeof setTimeout> | null = null;
+  private disconnectedTimer: ReturnType<typeof setTimeout> | null = null;
   private iceRestartAttempted = false;
+  private hasStartedConnectedAudio = false;
   private seenSignals = new Set<string>();
   private handledCallIds = new Set<string>();
   private cachedIceServers: any[] | null = null;
@@ -101,6 +136,19 @@ class CustomerCallManager {
     }
   }
 
+  private buildForegroundPayload(callType: CallType = this.state.callType) {
+    return {
+      route: this.state.status === 'ringing_in' ? 'IncomingCallScreen' : 'VoiceCallScreen',
+      callId: this.state.callId,
+      callType,
+      bookingId: this.state.bookingId,
+      conversationId: this.state.conversationId,
+      companionId: this.state.companionId,
+      peerName: this.state.peerName,
+      direction: this.state.direction,
+    };
+  }
+
   resetForLogout() {
     this.outgoingGeneration++;
     this.isStartingOutgoing = false;
@@ -111,6 +159,7 @@ class CustomerCallManager {
     this.iceCachedAt = 0;
     this.emitState({
       callId: null,
+      callType: 'audio',
       conversationId: '',
       bookingId: undefined,
       companionId: undefined,
@@ -122,6 +171,12 @@ class CustomerCallManager {
       startedAtMs: null,
       isMuted: false,
       isSpeaker: false,
+      isCameraEnabled: false,
+      isFrontCamera: true,
+      isRemoteCameraEnabled: false,
+      localStreamURL: null,
+      remoteStreamURL: null,
+      pendingVideoUpgradeFromPeer: false,
       hasAudioStream: false,
       endReason: undefined,
     });
@@ -158,6 +213,10 @@ class CustomerCallManager {
       clearTimeout(this.connectTimeout);
       this.connectTimeout = null;
     }
+    if (this.disconnectedTimer) {
+      clearTimeout(this.disconnectedTimer);
+      this.disconnectedTimer = null;
+    }
   }
 
   private markConnected(hasAudio = true) {
@@ -165,18 +224,37 @@ class CustomerCallManager {
       clearTimeout(this.connectTimeout);
       this.connectTimeout = null;
     }
-    callAudio.startCallAudio(this.state.isSpeaker);
-    callAudio.startForegroundCall(`In call with ${this.state.peerName || 'Companion'}`, 'Tap to return to call');
+    if (this.disconnectedTimer) {
+      clearTimeout(this.disconnectedTimer);
+      this.disconnectedTimer = null;
+    }
+    const alreadyConnected = this.state.status === 'connected' && this.hasStartedConnectedAudio;
+    const startedAtMs = this.state.startedAtMs ?? Date.now();
+    if (!alreadyConnected) {
+      this.hasStartedConnectedAudio = true;
+      callAudio.setProximityDisabled(this.state.callType === 'video');
+      callAudio.startCallAudio(this.state.isSpeaker);
+      callAudio.startForegroundCall(
+        `In ${this.state.callType === 'video' ? 'video ' : ''}call with ${this.state.peerName || 'Companion'}`,
+        'Tap to return to call',
+        {
+          callType: this.state.callType,
+          startedAtMs,
+          payload: this.buildForegroundPayload(this.state.callType),
+        },
+      );
+    }
     this.emitState({
       status: 'connected',
       hasAudioStream: hasAudio || this.state.hasAudioStream,
-      startedAtMs: this.state.startedAtMs ?? Date.now(),
+      startedAtMs,
       iceState: 'connected',
     });
   }
 
   private cleanupRtc() {
     this.clearTimeoutRef();
+    this.hasStartedConnectedAudio = false;
     callAudio.stopForegroundCall();
     callAudio.stopCallAudio();
     try {
@@ -217,11 +295,17 @@ class CustomerCallManager {
           return res.iceServers;
         }
       }
-    } catch {}
+    } catch (err) {
+      console.warn('[CustomerCall] ICE fetch failed, using defaults', err);
+    }
     return DEFAULT_ICE_SERVERS;
   }
 
-  private async setupPeerConnection(targetId: string, callId: string): Promise<any | null> {
+  private async setupPeerConnection(
+    targetId: string,
+    callId: string,
+    callType: CallType = this.state.callType,
+  ): Promise<any | null> {
     const webrtc = loadWebRtc();
     if (!webrtc?.RTCPeerConnection || !webrtc?.mediaDevices) {
       return null;
@@ -233,21 +317,37 @@ class CustomerCallManager {
       this.emitState({ endReason: 'Microphone permission denied' });
       return null;
     }
-    void ensureBluetoothConnectPermission();
+
+    let enableVideo = callType === 'video';
+    if (enableVideo) {
+      const hasCam = await ensureCameraPermission();
+      if (this.state.callId !== callId) return null;
+      if (!hasCam) {
+        enableVideo = false;
+        this.emitState({ isCameraEnabled: false });
+      }
+    }
+
+    await ensureBluetoothConnectPermission().catch(() => false);
+    if (this.state.callId !== callId) return null;
+
+    // Set audio communication mode BEFORE opening WebRTC AudioRecord stream
+    callAudio.setProximityDisabled(enableVideo);
+    callAudio.startCallAudio(enableVideo ? true : this.state.isSpeaker);
 
     const iceServers = await this.resolveIceServers();
     if (this.state.callId !== callId) return null;
     const pc = new webrtc.RTCPeerConnection({ iceServers });
-    this.peerConnection = pc;
 
     pc.onicecandidate = (event: any) => {
       if (event?.candidate && this.state.callId === callId && targetId) {
         chatApi.sendCallSignal(targetId, {
           callId,
           event: 'webrtc_ice',
+          callType: this.state.callType,
           bookingId: this.state.bookingId,
           data: event.candidate,
-        }).catch(() => {});
+        }).catch((err) => console.warn('[CustomerCall] ICE send failed', err));
       }
     };
 
@@ -257,7 +357,18 @@ class CustomerCallManager {
         event?.streams?.[0] ||
         (event?.track && webrtc.MediaStream ? new webrtc.MediaStream([event.track]) : null);
       if (stream || event?.track) {
-        if (stream) this.remoteStream = stream;
+        if (stream) {
+          this.remoteStream = stream;
+          const remoteURL = typeof stream.toURL === 'function' ? stream.toURL() : null;
+          const hasVideoTrack = Boolean(stream.getVideoTracks?.().length);
+          this.emitState({
+            ...(remoteURL ? { remoteStreamURL: remoteURL } : {}),
+            ...(hasVideoTrack ? { isRemoteCameraEnabled: true } : {}),
+          });
+        }
+        if (event?.track?.kind === 'video') {
+          this.emitState({ isRemoteCameraEnabled: true });
+        }
         this.markConnected(true);
       }
     };
@@ -268,18 +379,17 @@ class CustomerCallManager {
       this.emitState({ iceState });
       if (iceState === 'connected' || iceState === 'completed') {
         this.markConnected(true);
-      } else if (iceState === 'failed' && !this.iceRestartAttempted && this.state.direction === 'outgoing') {
-        this.iceRestartAttempted = true;
-        try {
-          const offer = await pc.createOffer({ iceRestart: true, offerToReceiveAudio: true });
-          await pc.setLocalDescription(offer);
-          await chatApi.sendCallSignal(targetId, {
-            callId,
-            event: 'webrtc_offer',
-            bookingId: this.state.bookingId,
-            data: offer,
-          });
-        } catch {}
+      } else if (iceState === 'disconnected') {
+        if (!this.disconnectedTimer) {
+          this.disconnectedTimer = setTimeout(() => {
+            this.disconnectedTimer = null;
+            if (this.state.callId === callId && pc.iceConnectionState === 'disconnected') {
+              void this.attemptIceRestart(pc, targetId, callId);
+            }
+          }, 6000);
+        }
+      } else if (iceState === 'failed') {
+        await this.attemptIceRestart(pc, targetId, callId);
       }
     };
 
@@ -292,24 +402,54 @@ class CustomerCallManager {
       }
     };
 
+    let stream: any;
     try {
-      const stream = await webrtc.mediaDevices.getUserMedia({ audio: true, video: false });
-      if (this.state.callId !== callId) {
-        try { stream.getTracks().forEach((track: any) => track.stop?.()); } catch {}
+      stream = await webrtc.mediaDevices.getUserMedia({
+        audio: true,
+        video: enableVideo
+          ? { facingMode: this.state.isFrontCamera ? 'user' : 'environment', width: 640, height: 480, frameRate: 24 }
+          : false,
+      });
+    } catch (err) {
+      console.warn('[CustomerCall] getUserMedia failed', err);
+      if (enableVideo) {
+        try {
+          stream = await webrtc.mediaDevices.getUserMedia({ audio: true, video: false });
+          enableVideo = false;
+        } catch {
+          try { pc.close?.(); } catch {}
+          this.emitState({ endReason: 'Microphone unavailable' });
+          return null;
+        }
+      } else {
         try { pc.close?.(); } catch {}
-        if (this.peerConnection === pc) this.peerConnection = null;
+        this.emitState({ endReason: 'Microphone unavailable' });
         return null;
       }
-      this.localStream = stream;
-      stream.getTracks().forEach((track: any) => {
-        track.enabled = !this.state.isMuted;
-        pc.addTrack(track, stream);
-      });
-    } catch {
-      this.cleanupRtc();
-      this.emitState({ endReason: 'Microphone unavailable' });
+    }
+
+    if (this.state.callId !== callId) {
+      try { stream.getTracks().forEach((track: any) => track.stop?.()); } catch {}
+      try { pc.close?.(); } catch {}
       return null;
     }
+
+    this.localStream = stream;
+    stream.getTracks().forEach((track: any) => {
+      if (track.kind === 'audio') track.enabled = !this.state.isMuted;
+      if (track.kind === 'video') track.enabled = enableVideo;
+      pc.addTrack(track, stream);
+    });
+
+    const localURL = typeof stream.toURL === 'function' ? stream.toURL() : null;
+    this.emitState({
+      isCameraEnabled: enableVideo,
+      localStreamURL: enableVideo ? localURL : null,
+      ...(enableVideo ? { isSpeaker: true } : {}),
+    });
+
+    // Assign peerConnection ONLY AFTER local tracks are added so incoming offer never produces recvonly answer
+    this.peerConnection = pc;
 
     this.connectTimeout = setTimeout(() => {
       if (this.state.callId === callId && this.state.status === 'connecting') {
@@ -320,6 +460,28 @@ class CustomerCallManager {
     return pc;
   }
 
+  private async attemptIceRestart(pc: any, targetId: string, callId: string) {
+    if (this.iceRestartAttempted || this.state.callId !== callId) return;
+    this.iceRestartAttempted = true;
+    try {
+      const offer = await pc.createOffer({
+        iceRestart: true,
+        offerToReceiveAudio: true,
+        offerToReceiveVideo: this.state.callType === 'video',
+      });
+      await pc.setLocalDescription(offer);
+      await chatApi.sendCallSignal(targetId, {
+        callId,
+        event: 'webrtc_offer',
+        callType: this.state.callType,
+        bookingId: this.state.bookingId,
+        data: offer,
+      });
+    } catch (err) {
+      console.warn('[CustomerCall] ICE restart failed', err);
+    }
+  }
+
   private async flushPendingIce() {
     const webrtc = loadWebRtc();
     if (!webrtc || !this.peerConnection || !this.pendingIce.length) return;
@@ -328,7 +490,9 @@ class CustomerCallManager {
     for (const c of queued) {
       try {
         await this.peerConnection.addIceCandidate(new webrtc.RTCIceCandidate(c));
-      } catch {}
+      } catch (err) {
+        console.warn('[CustomerCall] addIceCandidate failed', err);
+      }
     }
   }
 
@@ -342,9 +506,10 @@ class CustomerCallManager {
     await chatApi.sendCallSignal(targetId, {
       callId,
       event: 'webrtc_answer',
+      callType: this.state.callType,
       bookingId: this.state.bookingId,
       data: answer,
-    }).catch(() => {});
+    }).catch((err) => console.warn('[CustomerCall] webrtc_answer send failed', err));
   }
 
   async startOutgoingCall(params: {
@@ -352,8 +517,10 @@ class CustomerCallManager {
     companionId?: string;
     bookingId?: string;
     conversationId?: string;
+    callType?: CallType;
   }) {
     let { conversationId, bookingId, companionId, companionName } = params;
+    const callType: CallType = params.callType === 'video' ? 'video' : 'audio';
     const peerName = companionName && companionName !== 'Unavailable' ? companionName : 'Companion';
 
     if (
@@ -365,6 +532,16 @@ class CustomerCallManager {
     this.isStartingOutgoing = true;
     const gen = ++this.outgoingGeneration;
     try {
+      const hasMic = await ensureAudioPermission();
+      if (!hasMic) {
+        this.emitState({ status: 'ended', endReason: 'Microphone permission required' });
+        return;
+      }
+      if (callType === 'video') {
+        await ensureCameraPermission().catch(() => false);
+      }
+      if (gen !== this.outgoingGeneration) return;
+
       if (!conversationId && (!bookingId || !companionId)) {
         try {
           const cur = await sessionApi.getCurrentSession();
@@ -395,6 +572,7 @@ class CustomerCallManager {
       const callId = `call_cust_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       this.emitState({
         callId,
+        callType,
         conversationId: conversationId || '',
         bookingId,
         companionId,
@@ -405,16 +583,30 @@ class CustomerCallManager {
         iceState: undefined,
         startedAtMs: null,
         isMuted: false,
-        isSpeaker: false,
+        isSpeaker: callType === 'video',
+        isCameraEnabled: callType === 'video',
+        isFrontCamera: true,
+        isRemoteCameraEnabled: callType === 'video',
+        localStreamURL: null,
+        remoteStreamURL: null,
+        pendingVideoUpgradeFromPeer: false,
         hasAudioStream: false,
         endReason: undefined,
       });
 
-      callAudio.startForegroundCall(`Calling ${peerName}...`, 'Tap to return to call');
+      callAudio.startForegroundCall(
+        `Calling ${peerName}...`,
+        callType === 'video' ? 'Video call — tap to return' : 'Voice call — tap to return',
+        {
+          callType,
+          payload: this.buildForegroundPayload(callType),
+        },
+      );
       try {
         const res = await chatApi.sendCallSignal(targetId, {
           callId,
           event: 'call_initiate',
+          callType,
           bookingId,
         });
         if (this.state.callId !== callId) return;
@@ -448,21 +640,21 @@ class CustomerCallManager {
     callAudio.stopTones();
     this.emitState({ status: 'connecting', isPeerRinging: false, endReason: undefined });
 
-    const webrtc = loadWebRtc();
-    if (webrtc) {
-      const hasPerm = await ensureAudioPermission();
-      if (this.state.callId !== callId) return;
-      if (!hasPerm) {
-        await this.endCall('Microphone permission required');
-        return;
-      }
-      void ensureBluetoothConnectPermission();
+    const pc = await this.setupPeerConnection(targetId, callId, this.state.callType);
+    if (this.state.callId !== callId) {
+      this.cleanupRtc();
+      return;
+    }
+    if (!pc && loadWebRtc()) {
+      await this.endCall(this.state.endReason || 'Microphone permission required');
+      return;
     }
 
     try {
       const res = await chatApi.sendCallSignal(targetId, {
         callId,
         event: 'call_accept',
+        callType: this.state.callType,
         bookingId: this.state.bookingId,
       });
       if (this.state.callId !== callId) return;
@@ -477,23 +669,23 @@ class CustomerCallManager {
       return;
     }
 
-    const pc = await this.setupPeerConnection(targetId, callId);
-    if (this.state.callId !== callId) {
-      this.cleanupRtc();
-      return;
-    }
     if (pc) {
-      callAudio.startCallAudio(this.state.isSpeaker);
-      callAudio.startForegroundCall(`Connecting to ${this.state.peerName || 'Companion'}...`, 'Tap to return to call');
+      callAudio.startForegroundCall(
+        `Connecting to ${this.state.peerName || 'Companion'}...`,
+        'Tap to return to call',
+        {
+          callType: this.state.callType,
+          payload: this.buildForegroundPayload(this.state.callType),
+        },
+      );
       if (this.pendingOffer) {
         const offer = this.pendingOffer;
         this.pendingOffer = null;
-        await this.applyOfferAndAnswer(offer, targetId, callId).catch(() => {
+        await this.applyOfferAndAnswer(offer, targetId, callId).catch((err) => {
+          console.warn('[CustomerCall] applyOfferAndAnswer failed', err);
           if (this.state.callId === callId) void this.endCall('Audio negotiation failed');
         });
       }
-    } else {
-      await this.endCall(this.state.endReason || 'Microphone unavailable');
     }
   }
 
@@ -506,10 +698,19 @@ class CustomerCallManager {
       await chatApi.sendCallSignal(targetId, {
         callId,
         event: 'call_decline',
+        callType: this.state.callType,
         bookingId: this.state.bookingId,
       }).catch(() => {});
     }
-    this.emitState({ status: 'ended', callId: null, isPeerRinging: false, iceState: undefined, endReason: 'Declined' });
+    this.emitState({
+      status: 'ended',
+      callId: null,
+      isPeerRinging: false,
+      iceState: undefined,
+      localStreamURL: null,
+      remoteStreamURL: null,
+      endReason: 'Declined',
+    });
   }
 
   async endCall(reason = 'Call ended') {
@@ -521,6 +722,7 @@ class CustomerCallManager {
       await chatApi.sendCallSignal(targetId, {
         callId,
         event: 'call_end',
+        callType: this.state.callType,
         bookingId: this.state.bookingId,
         data: { reason },
       }).catch(() => {});
@@ -531,6 +733,11 @@ class CustomerCallManager {
       isPeerRinging: false,
       iceState: undefined,
       startedAtMs: null,
+      localStreamURL: null,
+      remoteStreamURL: null,
+      isCameraEnabled: false,
+      isRemoteCameraEnabled: false,
+      pendingVideoUpgradeFromPeer: false,
       hasAudioStream: false,
       endReason: reason,
     });
@@ -552,6 +759,123 @@ class CustomerCallManager {
     callAudio.setSpeaker(nextSpeaker);
     this.emitState({ isSpeaker: nextSpeaker });
     return nextSpeaker;
+  }
+
+  async toggleCamera(): Promise<boolean> {
+    const callId = this.state.callId;
+    const targetId = this.getSignalTarget();
+    if (!callId || !targetId) return false;
+    const existingVideoTracks = this.localStream?.getVideoTracks?.() || [];
+    if (existingVideoTracks.length > 0) {
+      const next = !this.state.isCameraEnabled;
+      existingVideoTracks.forEach((t: any) => {
+        t.enabled = next;
+      });
+      this.emitState({ isCameraEnabled: next, callType: next ? 'video' : this.state.callType });
+      callAudio.setProximityDisabled(next || this.state.isRemoteCameraEnabled);
+      void chatApi.sendCallSignal(targetId, {
+        callId,
+        event: 'call_video_toggle',
+        callType: this.state.callType,
+        bookingId: this.state.bookingId,
+        data: { enabled: next },
+      }).catch(() => {});
+      return next;
+    }
+    // Request upgrade to video
+    await this.requestVideoUpgrade();
+    return this.state.isCameraEnabled;
+  }
+
+  switchCamera(): void {
+    try {
+      const tracks = this.localStream?.getVideoTracks?.() || [];
+      tracks.forEach((t: any) => t._switchCamera?.());
+      this.emitState({ isFrontCamera: !this.state.isFrontCamera });
+    } catch {}
+  }
+
+  async requestVideoUpgrade(): Promise<void> {
+    const callId = this.state.callId;
+    const targetId = this.getSignalTarget();
+    if (!callId || !targetId) return;
+    const hasCam = await ensureCameraPermission();
+    if (!hasCam) return;
+    this.emitState({ callType: 'video' });
+    await chatApi.sendCallSignal(targetId, {
+      callId,
+      event: 'call_upgrade_request',
+      callType: 'video',
+      bookingId: this.state.bookingId,
+    }).catch(() => {});
+  }
+
+  async respondVideoUpgrade(accept: boolean): Promise<void> {
+    const callId = this.state.callId;
+    const targetId = this.getSignalTarget();
+    this.emitState({ pendingVideoUpgradeFromPeer: false });
+    if (!callId || !targetId) return;
+    if (!accept) {
+      await chatApi.sendCallSignal(targetId, {
+        callId,
+        event: 'call_upgrade_decline',
+        callType: 'audio',
+        bookingId: this.state.bookingId,
+      }).catch(() => {});
+      return;
+    }
+    await this.enableLocalVideoTrackAndRenegotiate(targetId, callId);
+    await chatApi.sendCallSignal(targetId, {
+      callId,
+      event: 'call_upgrade_accept',
+      callType: 'video',
+      bookingId: this.state.bookingId,
+    }).catch(() => {});
+  }
+
+  private async enableLocalVideoTrackAndRenegotiate(targetId: string, callId: string) {
+    const webrtc = loadWebRtc();
+    if (!webrtc || !this.peerConnection) return;
+    const hasCam = await ensureCameraPermission();
+    if (!hasCam || this.state.callId !== callId) return;
+    try {
+      const camStream = await webrtc.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: this.state.isFrontCamera ? 'user' : 'environment', width: 640, height: 480, frameRate: 24 },
+      });
+      const vTrack = camStream.getVideoTracks?.()[0];
+      if (!vTrack) return;
+      if (this.localStream) {
+        this.localStream.addTrack?.(vTrack);
+        this.peerConnection.addTrack(vTrack, this.localStream);
+      } else {
+        this.localStream = camStream;
+        this.peerConnection.addTrack(vTrack, camStream);
+      }
+      const localURL = typeof this.localStream?.toURL === 'function' ? this.localStream.toURL() : null;
+      this.emitState({
+        callType: 'video',
+        isCameraEnabled: true,
+        isSpeaker: true,
+        localStreamURL: localURL,
+      });
+      callAudio.setProximityDisabled(true);
+      callAudio.setSpeaker(true);
+      const offer = await this.peerConnection.createOffer({
+        offerToReceiveAudio: true,
+        offerToReceiveVideo: true,
+      });
+      await this.peerConnection.setLocalDescription(offer);
+      await chatApi.sendCallSignal(targetId, {
+        callId,
+        event: 'webrtc_offer',
+        callType: 'video',
+        bookingId: this.state.bookingId,
+        data: offer,
+      });
+    } catch (err) {
+      console.warn('[CustomerCall] enableLocalVideoTrackAndRenegotiate failed', err);
+    }
   }
 
   async checkPendingCall() {
@@ -577,12 +901,14 @@ class CustomerCallManager {
       signal.event === 'webrtc_ice'
         ? JSON.stringify(signal.data)
         : signal.event === 'webrtc_offer' || signal.event === 'webrtc_answer'
-          ? `${String(signal.data?.sdp || '').length}:${String(signal.data?.sdp || '').slice(-32)}`
-          : '';
+          ? `${String(signal.data?.sdp || '').length}:${String(signal.data?.sdp || '').slice(0, 64)}:${String(signal.data?.sdp || '').slice(-48)}`
+          : signal.event === 'call_video_toggle'
+            ? String(Boolean(signal.data?.enabled))
+            : '';
     const dedupKey = `${signal.callId}:${signal.event}:${dedupSuffix}`;
-    if (this.seenSignals.has(dedupKey)) return;
+    if (signal.event !== 'call_video_toggle' && this.seenSignals.has(dedupKey)) return;
     this.seenSignals.add(dedupKey);
-    if (this.seenSignals.size > 200) {
+    if (this.seenSignals.size > 300) {
       const first = this.seenSignals.values().next().value;
       if (first) this.seenSignals.delete(first);
     }
@@ -632,9 +958,11 @@ class CustomerCallManager {
           return;
         }
 
+        const callType: CallType = signal.callType === 'video' ? 'video' : 'audio';
         this.cleanupRtc();
         this.emitState({
           callId: signal.callId,
+          callType,
           conversationId: signal.conversationId || '',
           bookingId: signal.bookingId,
           companionId: signal.companionId,
@@ -645,7 +973,13 @@ class CustomerCallManager {
           iceState: undefined,
           startedAtMs: null,
           isMuted: false,
-          isSpeaker: false,
+          isSpeaker: callType === 'video',
+          isCameraEnabled: callType === 'video',
+          isFrontCamera: true,
+          isRemoteCameraEnabled: callType === 'video',
+          localStreamURL: null,
+          remoteStreamURL: null,
+          pendingVideoUpgradeFromPeer: false,
           hasAudioStream: false,
           endReason: undefined,
         });
@@ -654,6 +988,7 @@ class CustomerCallManager {
           chatApi.sendCallSignal(targetId, {
             callId: signal.callId,
             event: 'call_ringing',
+            callType,
             bookingId: signal.bookingId,
           }).catch(() => {});
         }
@@ -664,6 +999,7 @@ class CustomerCallManager {
             chatApi.sendCallSignal(targetId, {
               callId: signal.callId,
               event: 'call_missed',
+              callType,
               bookingId: signal.bookingId,
             }).catch(() => {});
             this.emitState({
@@ -676,6 +1012,7 @@ class CustomerCallManager {
         }, 45000);
         this.navHandler?.('IncomingCallScreen', {
           callId: signal.callId,
+          callType,
           callerName: signal.fromName || 'Companion',
           bookingId: signal.bookingId,
           conversationId: signal.conversationId,
@@ -697,19 +1034,24 @@ class CustomerCallManager {
         this.clearTimeoutRef();
         callAudio.stopTones();
         this.emitState({ status: 'connecting', isPeerRinging: false, endReason: undefined });
-        const pc = await this.setupPeerConnection(targetId, signal.callId);
+        const pc = await this.setupPeerConnection(targetId, signal.callId, this.state.callType);
         if (pc) {
-          callAudio.startCallAudio(this.state.isSpeaker);
           try {
-            const offer = await pc.createOffer({ offerToReceiveAudio: true });
+            const offer = await pc.createOffer({
+              offerToReceiveAudio: true,
+              offerToReceiveVideo: this.state.callType === 'video',
+            });
             await pc.setLocalDescription(offer);
             await chatApi.sendCallSignal(targetId, {
               callId: signal.callId,
               event: 'webrtc_offer',
+              callType: this.state.callType,
               bookingId: this.state.bookingId,
               data: offer,
-            }).catch(() => {});
-          } catch {}
+            }).catch((err) => console.warn('[CustomerCall] webrtc_offer send failed', err));
+          } catch (err) {
+            console.warn('[CustomerCall] createOffer failed', err);
+          }
         } else if (loadWebRtc()) {
           await this.endCall(this.state.endReason || 'Microphone access denied');
         }
@@ -722,7 +1064,9 @@ class CustomerCallManager {
           this.pendingOffer = signal.data;
           return;
         }
-        await this.applyOfferAndAnswer(signal.data, targetId, signal.callId).catch(() => {});
+        await this.applyOfferAndAnswer(signal.data, targetId, signal.callId).catch((err) =>
+          console.warn('[CustomerCall] applyOfferAndAnswer failed', err),
+        );
         break;
       }
 
@@ -731,7 +1075,9 @@ class CustomerCallManager {
         try {
           await this.peerConnection.setRemoteDescription(new webrtc.RTCSessionDescription(signal.data));
           await this.flushPendingIce();
-        } catch {}
+        } catch (err) {
+          console.warn('[CustomerCall] setRemoteDescription answer failed', err);
+        }
         break;
       }
 
@@ -740,10 +1086,36 @@ class CustomerCallManager {
         if (this.peerConnection?.remoteDescription) {
           try {
             await this.peerConnection.addIceCandidate(new webrtc.RTCIceCandidate(signal.data));
-          } catch {}
+          } catch (err) {
+            console.warn('[CustomerCall] addIceCandidate failed', err);
+          }
         } else {
           this.pendingIce.push(signal.data);
         }
+        break;
+      }
+
+      case 'call_video_toggle': {
+        if (this.state.callId !== signal.callId) return;
+        this.emitState({ isRemoteCameraEnabled: Boolean(signal.data?.enabled) });
+        break;
+      }
+
+      case 'call_upgrade_request': {
+        if (this.state.callId !== signal.callId) return;
+        this.emitState({ pendingVideoUpgradeFromPeer: true });
+        break;
+      }
+
+      case 'call_upgrade_accept': {
+        if (this.state.callId !== signal.callId) return;
+        await this.enableLocalVideoTrackAndRenegotiate(targetId, signal.callId);
+        break;
+      }
+
+      case 'call_upgrade_decline': {
+        if (this.state.callId !== signal.callId) return;
+        this.emitState({ callType: 'audio', pendingVideoUpgradeFromPeer: false });
         break;
       }
 
@@ -759,10 +1131,10 @@ class CustomerCallManager {
           signal.event === 'call_busy'
             ? 'Companion is busy on another call'
             : signal.event === 'call_decline'
-            ? 'Call declined'
-            : signal.event === 'call_missed' || signal.event === 'call_expired'
-            ? 'Missed call'
-            : signal.data?.reason || 'Call ended';
+              ? 'Call declined'
+              : signal.event === 'call_missed' || signal.event === 'call_expired'
+                ? 'Missed call'
+                : 'Call ended';
         this.cleanupRtc();
         this.emitState({
           status: 'ended',
@@ -770,6 +1142,11 @@ class CustomerCallManager {
           isPeerRinging: false,
           iceState: undefined,
           startedAtMs: null,
+          localStreamURL: null,
+          remoteStreamURL: null,
+          isCameraEnabled: false,
+          isRemoteCameraEnabled: false,
+          pendingVideoUpgradeFromPeer: false,
           hasAudioStream: false,
           endReason: reason,
         });

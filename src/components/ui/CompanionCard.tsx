@@ -4,6 +4,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
+import { resolveCompanionMediaUrl } from '../../utils/chatMedia';
 
 export interface CompanionCardProps {
   id: string;
@@ -96,7 +97,8 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
       ...(Array.isArray(galleryPhotos) ? galleryPhotos : []),
     ];
     for (const item of raw) {
-      const u = typeof item === 'string' ? item.trim() : String(item?.url || '').trim();
+      const rawU = typeof item === 'string' ? item.trim() : String(item?.url || '').trim();
+      const u = resolveCompanionMediaUrl(rawU) || rawU;
       if (u && !seen.has(u)) {
         seen.add(u);
         urls.push(u);
