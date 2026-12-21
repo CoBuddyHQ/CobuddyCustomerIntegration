@@ -28,26 +28,17 @@ export const callAudio = {
   startForegroundCall(
     title = 'KoBuddy Call',
     subtitle = 'Call in progress — tap to return',
-    opts?: { callType?: 'audio' | 'video'; startedAtMs?: number; payload?: Record<string, any> },
+    opts?: { startedAtMs?: number; payload?: Record<string, any> },
   ): void {
     if (Platform.OS === 'android') {
       try {
-        const callType = opts?.callType === 'video' ? 'video' : 'audio';
         const startedAtMs = opts?.startedAtMs || 0;
         const payloadJson = opts?.payload ? JSON.stringify(opts.payload) : '';
         if (CallAudioNative?.startForegroundCallServiceEx) {
-          CallAudioNative.startForegroundCallServiceEx(title, subtitle, callType, startedAtMs, payloadJson);
+          CallAudioNative.startForegroundCallServiceEx(title, subtitle, startedAtMs, payloadJson);
         } else {
           CallAudioNative?.startForegroundCallService?.(title, subtitle);
         }
-      } catch {}
-    }
-  },
-
-  setProximityDisabled(disabled: boolean): void {
-    if (Platform.OS === 'android') {
-      try {
-        CallAudioNative?.setProximityDisabled?.(Boolean(disabled));
       } catch {}
     }
   },

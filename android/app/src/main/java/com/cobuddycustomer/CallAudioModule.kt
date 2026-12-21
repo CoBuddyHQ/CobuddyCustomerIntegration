@@ -34,7 +34,6 @@ class CallAudioModule(reactContext: ReactApplicationContext) :
   private var toneGenerator: ToneGenerator? = null
   private var audioSessionActive: Boolean = false
   private var currentSpeakerOn: Boolean = false
-  private var disableProximity: Boolean = false
   private var proximityWakeLock: PowerManager.WakeLock? = null
 
   private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
@@ -70,7 +69,6 @@ class CallAudioModule(reactContext: ReactApplicationContext) :
   fun startForegroundCallServiceEx(
     title: String,
     subtitle: String,
-    callType: String,
     startedAtMs: Double,
     payloadJson: String?,
   ) {
@@ -79,7 +77,6 @@ class CallAudioModule(reactContext: ReactApplicationContext) :
       reactApplicationContext,
       title,
       subtitle,
-      callType,
       startedAtMs.toLong(),
       payloadJson,
     )
@@ -88,15 +85,6 @@ class CallAudioModule(reactContext: ReactApplicationContext) :
   @ReactMethod
   fun stopForegroundCallService() {
     CallForegroundService.stop(reactApplicationContext)
-  }
-
-  @ReactMethod
-  fun setProximityDisabled(disabled: Boolean) {
-    synchronized(lock) {
-      disableProximity = disabled
-      val am = audioManager ?: return
-      updateProximityLockLocked(am, audioSessionActive && !currentSpeakerOn && !disableProximity)
-    }
   }
 
   @ReactMethod
@@ -137,7 +125,7 @@ class CallAudioModule(reactContext: ReactApplicationContext) :
         am.mode = AudioManager.MODE_IN_COMMUNICATION
         currentSpeakerOn = speakerOn
         applySpeakerStateLocked(am, speakerOn)
-        updateProximityLockLocked(am, !speakerOn && !disableProximity)
+        updateProximityLockLocked(am, !speakerOn)
       } catch (t: Throwable) {
         Log.w(TAG, "startCallAudio failed", t)
       }
@@ -152,7 +140,7 @@ class CallAudioModule(reactContext: ReactApplicationContext) :
         am.mode = AudioManager.MODE_IN_COMMUNICATION
         currentSpeakerOn = enabled
         applySpeakerStateLocked(am, enabled)
-        updateProximityLockLocked(am, audioSessionActive && !enabled && !disableProximity)
+        updateProximityLockLocked(am, audioSessionActive && !enabled)
       } catch (t: Throwable) {
         Log.w(TAG, "setSpeakerphoneOn failed", t)
       }
@@ -255,7 +243,6 @@ class CallAudioModule(reactContext: ReactApplicationContext) :
         previousCommunicationDevice = null
         audioSessionActive = false
         currentSpeakerOn = false
-        disableProximity = false
       }
     }
   }

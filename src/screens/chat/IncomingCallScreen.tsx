@@ -20,7 +20,6 @@ export const IncomingCallScreen = () => {
   const route = useRoute<RouteProp<RootStackParamList, 'IncomingCallScreen'>>();
   const callerName = route.params?.callerName || 'Companion';
   const callId = route.params?.callId;
-  const callType = (route.params as any)?.callType === 'video' ? 'video' : 'audio';
   const bookingId = route.params?.bookingId;
   const conversationId = route.params?.conversationId;
   const handledRef = useRef(false);
@@ -70,7 +69,6 @@ export const IncomingCallScreen = () => {
           bookingId,
           conversationId,
           callId: post.callId || callId,
-          callType: post.callType || callType,
           isIncoming: true,
         } as any);
       } else {
@@ -95,7 +93,7 @@ export const IncomingCallScreen = () => {
       <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       
       <View style={styles.topSection}>
-        <Text style={styles.incomingText}>{callType === 'video' ? 'KoBuddy Video Call' : t('incomingText', 'KoBuddy Voice Call')}</Text>
+        <Text style={styles.incomingText}>{t('incomingText', 'KoBuddy Voice Call')}</Text>
         <Text style={styles.callerName}>{callerName}</Text>
         <Text style={styles.statusText}>{t('statusText', 'Ringing...')}</Text>
       </View>

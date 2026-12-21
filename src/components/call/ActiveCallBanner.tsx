@@ -35,9 +35,9 @@ export const ActiveCallBanner: React.FC = () => {
 
   const label =
     call.status === 'ringing_in'
-      ? `Incoming ${call.callType === 'video' ? 'video' : 'voice'} call · ${call.peerName}`
+      ? `Incoming voice call · ${call.peerName}`
       : call.status === 'connected'
-        ? `Ongoing ${call.callType === 'video' ? 'video' : 'voice'} call · ${call.peerName}`
+        ? `Ongoing voice call · ${call.peerName}`
         : call.direction === 'incoming'
           ? `Connecting to ${call.peerName}...`
           : `Calling ${call.peerName}...`;
@@ -60,7 +60,6 @@ export const ActiveCallBanner: React.FC = () => {
             bookingId: call.bookingId,
             conversationId: call.conversationId,
             callId: call.callId,
-            callType: call.callType,
             isIncoming: call.direction === 'incoming',
           });
         }
@@ -68,7 +67,7 @@ export const ActiveCallBanner: React.FC = () => {
       accessibilityRole="button"
       accessibilityLabel="Return to active call"
     >
-      <Icon name={call.callType === 'video' ? 'video' : 'phone-in-talk'} size={18} color="#FFFFFF" />
+      <Icon name="phone-in-talk" size={18} color="#FFFFFF" />
       <Text style={styles.text} numberOfLines={1}>
         {label} — Tap to return
       </Text>

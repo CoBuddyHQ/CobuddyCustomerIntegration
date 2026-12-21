@@ -379,13 +379,12 @@ export const CompanionChatScreen = () => {
     }
   };
 
-  const handleCall = (callType: 'audio' | 'video' = 'audio') => {
+  const handleCall = () => {
     navigation.navigate('VoiceCallScreen', {
       companionName,
       companionId,
       bookingId,
       conversationId: activeConvIdRef.current || conversationId,
-      callType,
     } as any);
   };
 
@@ -470,13 +469,8 @@ export const CompanionChatScreen = () => {
             </View>
           </View>
           
-          {isFeatureEnabled('ENABLE_VIDEO_CALL') && (
-            <TouchableOpacity style={styles.callBtn} onPress={() => handleCall('video')} accessibilityRole="button" accessibilityLabel="Video call">
-              <Icon name="video-outline" size={20} color={_tc.textPrimary} />
-            </TouchableOpacity>
-          )}
           {isFeatureEnabled('ENABLE_VOICE_CALL') && (
-            <TouchableOpacity style={styles.callBtn} onPress={() => handleCall('audio')} accessibilityRole="button" accessibilityLabel={t('a11yCall', 'Call')}>
+            <TouchableOpacity style={styles.callBtn} onPress={handleCall} accessibilityRole="button" accessibilityLabel={t('a11yCall', 'Call')}>
               <Icon name="phone" size={20} color={_tc.textPrimary} />
             </TouchableOpacity>
           )}

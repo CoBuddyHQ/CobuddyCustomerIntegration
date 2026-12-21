@@ -158,7 +158,6 @@ export const sendCallSignal = async (
   dto: {
     callId: string;
     event: string;
-    callType?: 'audio' | 'video';
     bookingId?: string;
     data?: any;
   },

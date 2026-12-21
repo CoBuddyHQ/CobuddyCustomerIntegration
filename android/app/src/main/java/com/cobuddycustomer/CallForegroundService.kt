@@ -37,27 +37,15 @@ class CallForegroundService : Service() {
 
     val title = intent?.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() } ?: "KoBuddy Voice Call"
     val subtitle = intent?.getStringExtra(EXTRA_SUBTITLE)?.takeIf { it.isNotBlank() } ?: "Call in progress — tap to return"
-    val callType = intent?.getStringExtra(EXTRA_CALL_TYPE)?.takeIf { it == "video" } ?: "audio"
     val startedAtMs = intent?.getLongExtra(EXTRA_STARTED_AT_MS, 0L) ?: 0L
     val payloadJson = intent?.getStringExtra(EXTRA_PAYLOAD_JSON)
 
     try {
       ensureChannel(this)
-      val notification = buildNotification(title, subtitle, callType, startedAtMs, payloadJson)
+      val notification = buildNotification(title, subtitle, startedAtMs, payloadJson)
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        var fgsType = 0
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-          fgsType = fgsType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-        }
-        if (
-          Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-          callType == "video" &&
-          checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        ) {
-          fgsType = fgsType or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
-        }
-        if (fgsType != 0) {
-          startForeground(NOTIFICATION_ID, notification, fgsType)
+          startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         } else {
           stopSelf()
           return START_NOT_STICKY
@@ -88,7 +76,6 @@ class CallForegroundService : Service() {
   private fun buildNotification(
     title: String,
     subtitle: String,
-    callType: String,
     startedAtMs: Long,
     payloadJson: String?,
   ): Notification {
@@ -102,7 +89,6 @@ class CallForegroundService : Service() {
       if (!notifData.has("route")) {
         notifData.put("route", "VoiceCallScreen")
       }
-      notifData.put("callType", callType)
       notifData.put("category", "call_return")
       putExtra("cb_notif_data", notifData.toString())
       putExtra("route", notifData.optString("route", "VoiceCallScreen"))
@@ -160,7 +146,6 @@ class CallForegroundService : Service() {
     private const val ACTION_HANG_UP = "com.cobuddycustomer.action.CALL_HANG_UP"
     private const val EXTRA_TITLE = "title"
     private const val EXTRA_SUBTITLE = "subtitle"
-    private const val EXTRA_CALL_TYPE = "callType"
     private const val EXTRA_STARTED_AT_MS = "startedAtMs"
     private const val EXTRA_PAYLOAD_JSON = "payloadJson"
 
@@ -186,8 +171,8 @@ class CallForegroundService : Service() {
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
       val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
       if (manager.getNotificationChannel(CHANNEL_ID) == null) {
-        val channel = NotificationChannel(CHANNEL_ID, "Active Voice & Video Calls", NotificationManager.IMPORTANCE_LOW).apply {
-          description = "Shows while an in-app call is active so you can return quickly"
+        val channel = NotificationChannel(CHANNEL_ID, "Active Voice Calls", NotificationManager.IMPORTANCE_LOW).apply {
+          description = "Shows while an in-app voice call is active so you can return quickly"
           setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
@@ -198,7 +183,6 @@ class CallForegroundService : Service() {
       context: Context,
       title: String,
       subtitle: String,
-      callType: String = "audio",
       startedAtMs: Long = 0L,
       payloadJson: String? = null,
     ) {
@@ -206,7 +190,6 @@ class CallForegroundService : Service() {
         action = ACTION_START
         putExtra(EXTRA_TITLE, title)
         putExtra(EXTRA_SUBTITLE, subtitle)
-        putExtra(EXTRA_CALL_TYPE, callType)
         putExtra(EXTRA_STARTED_AT_MS, startedAtMs)
         if (!payloadJson.isNullOrBlank()) {
           putExtra(EXTRA_PAYLOAD_JSON, payloadJson)

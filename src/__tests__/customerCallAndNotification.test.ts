@@ -52,7 +52,6 @@ describe('customer notification sessionId fallback & call signaling', () => {
       screen: 'IncomingCallScreen',
       params: {
         callId: 'call-cust-1',
-        callType: 'audio',
         callerName: 'Meera',
         bookingId: 'bk-1',
         conversationId: 'conv-1',
@@ -62,7 +61,6 @@ describe('customer notification sessionId fallback & call signaling', () => {
     await customerCallManager.acceptIncomingCall();
     expect(chatApi.sendCallSignal).toHaveBeenCalledWith('conv-1', {
       callId: 'call-cust-1',
-      callType: 'audio',
       event: 'call_accept',
       bookingId: 'bk-1',
     });

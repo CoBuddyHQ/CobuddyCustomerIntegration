@@ -43,7 +43,6 @@ export function resolveCustomerTarget(
         bookingId: data.bookingId,
         conversationId: data.conversationId,
         callId: data.callId,
-        callType: data.callType === 'video' ? 'video' : 'audio',
         isIncoming: data.direction === 'incoming',
         ...parsedParams,
       },
