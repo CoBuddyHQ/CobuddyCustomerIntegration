@@ -25,7 +25,11 @@ class ChatSocketService {
     const serverUrl = BASE_URL.replace(/\/api\/v1\/?$/, '');
 
     this.socket = io(`${serverUrl}/chat`, {
-      auth: { token },
+      auth: (cb: (data: { token: string | null }) => void) => {
+        void TokenStorage.getAccessToken()
+          .then((latest) => cb({ token: latest || token }))
+          .catch(() => cb({ token }));
+      },
       transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionAttempts: 10,

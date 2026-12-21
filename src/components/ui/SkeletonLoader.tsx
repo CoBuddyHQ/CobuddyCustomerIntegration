@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { StyleSheet, Animated, DimensionValue, ViewStyle } from 'react-native';
 import { theme } from '../../theme';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 interface SkeletonLoaderProps {
   width?: DimensionValue;
@@ -15,6 +16,8 @@ export const SkeletonLoader = ({
   style,
   borderRadius = 8,
 }: SkeletonLoaderProps) => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const animatedValue = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -39,7 +42,7 @@ export const SkeletonLoader = ({
 
   const backgroundColor = animatedValue.interpolate({
     inputRange: [0, 1],
-    outputRange: [theme.colors.surface, 'rgba(212, 175, 55, 0.1)'], // Pulses slightly with a golden hint over surface
+    outputRange: [_tc.surface, 'rgba(212, 175, 55, 0.1)'], // Pulses slightly with a golden hint over surface
   });
 
   return (
@@ -53,8 +56,8 @@ export const SkeletonLoader = ({
   );
 };
 
-const styles = StyleSheet.create({
-  skeleton: {
-    overflow: 'hidden',
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          skeleton: {
+            overflow: 'hidden',
+          },
+        });

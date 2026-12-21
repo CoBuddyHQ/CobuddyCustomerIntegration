@@ -18,8 +18,11 @@ import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { discoveryApi } from '../../services/api';
 import type { ActivityOption } from '../../services/api/discovery.api';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const BookingActivitySelectScreen = () => { 
+export const BookingActivitySelectScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('booking.activitySelect');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<any>();
@@ -133,7 +136,7 @@ export const BookingActivitySelectScreen = () => {
           clearDraftBooking();
           smartGoBack();
         }} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Step 1 of 4')}</Text>
         <View style={{ width: 24 }} />
@@ -149,7 +152,7 @@ export const BookingActivitySelectScreen = () => {
         <View style={styles.listContainer}>
           {isLoading ? (
             <View style={styles.statusPanel}>
-              <ActivityIndicator color={theme.colors.primary} />
+              <ActivityIndicator color={_tc.primary} />
               <Text style={styles.statusText}>{t('loadingActivities', 'Loading activities…')}</Text>
             </View>
           ) : loadError ? (
@@ -176,7 +179,7 @@ export const BookingActivitySelectScreen = () => {
                   <Icon 
                     name={activity.icon || 'star'} 
                     size={24} 
-                    color={isSelected ? theme.colors.background : theme.colors.primary} 
+                    color={isSelected ? _tc.background : _tc.primary} 
                   />
                 </View>
                 
@@ -191,7 +194,7 @@ export const BookingActivitySelectScreen = () => {
                   ) : null}
                 </View>
                 {activity.price ? (
-                  <Text style={[styles.cardTitle, { color: theme.colors.primary, marginBottom: 0 }]}>
+                  <Text style={[styles.cardTitle, { color: _tc.primary, marginBottom: 0 }]}>
                     {activity.price}
                   </Text>
                 ) : null}
@@ -213,7 +216,7 @@ export const BookingActivitySelectScreen = () => {
           <Icon 
             name="arrow-right" 
             size={20} 
-            color={selectedActivityId ? theme.colors.background : 'rgba(255,255,255,0.4)'} 
+            color={selectedActivityId ? _tc.background : 'rgba(255,255,255,0.4)'} 
           />
         </TouchableOpacity>
       </View>
@@ -221,148 +224,148 @@ export const BookingActivitySelectScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backBtn: {
-    padding: 8,
-  },
-  headerTitle: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  progressContainer: {
-    height: 3,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    width: '100%',
-  },
-  progressBar: {
-    height: '100%',
-    backgroundColor: theme.colors.primary,
-  },
-  content: {
-    padding: 24,
-    paddingBottom: 40,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 15,
-    color: theme.colors.textSecondary,
-    marginBottom: 32,
-  },
-  listContainer: {
-    gap: 16,
-  },
-  statusPanel: {
-    alignItems: 'center',
-    gap: 12,
-    padding: 24,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  statusText: {
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  retryBtn: {
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 18,
-    backgroundColor: theme.colors.primary,
-  },
-  retryText: { color: theme.colors.background, fontWeight: '700' },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.surface,
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-  },
-  cardSelected: {
-    backgroundColor: 'rgba(212, 175, 55, 0.1)',
-    borderColor: theme.colors.primary,
-  },
-  iconWrap: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: 'rgba(212, 175, 55, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 16,
-  },
-  iconWrapSelected: {
-    backgroundColor: theme.colors.primary,
-  },
-  cardContent: {
-    flex: 1,
-    marginRight: 12,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    marginBottom: 4,
-  },
-  cardTitleSelected: {
-    color: theme.colors.primary,
-  },
-  cardDesc: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-    lineHeight: 18,
-  },
-  cardDescSelected: {
-    color: 'rgba(212, 175, 55, 0.8)',
-  },
-  bottomBar: {
-    padding: 24,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.05)',
-    backgroundColor: theme.colors.surface,
-  },
-  nextBtn: {
-    backgroundColor: theme.colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 56,
-    borderRadius: 28,
-    gap: 8,
-  },
-  nextBtnDisabled: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  nextBtnText: {
-    color: theme.colors.background,
-    fontSize: 17,
-    fontWeight: 'bold',
-    letterSpacing: 0.5,
-  },
-  nextBtnTextDisabled: {
-    color: 'rgba(255,255,255,0.4)',
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: {
+            flex: 1,
+            backgroundColor: _tc.background,
+          },
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+          },
+          backBtn: {
+            padding: 8,
+          },
+          headerTitle: {
+            color: _tc.textSecondary,
+            fontSize: 14,
+            fontWeight: '600',
+            letterSpacing: 1,
+            textTransform: 'uppercase',
+          },
+          progressContainer: {
+            height: 3,
+            backgroundColor: _tc.subtleTint,
+            width: '100%',
+          },
+          progressBar: {
+            height: '100%',
+            backgroundColor: _tc.primary,
+          },
+          content: {
+            padding: 24,
+            paddingBottom: 40,
+          },
+          title: {
+            fontSize: 28,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginBottom: 8,
+          },
+          subtitle: {
+            fontSize: 15,
+            color: _tc.textSecondary,
+            marginBottom: 32,
+          },
+          listContainer: {
+            gap: 16,
+          },
+          statusPanel: {
+            alignItems: 'center',
+            gap: 12,
+            padding: 24,
+            backgroundColor: _tc.surface,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
+          statusText: {
+            color: _tc.textSecondary,
+            textAlign: 'center',
+            fontSize: 14,
+            lineHeight: 20,
+          },
+          retryBtn: {
+            paddingHorizontal: 18,
+            paddingVertical: 10,
+            borderRadius: 18,
+            backgroundColor: _tc.primary,
+          },
+          retryText: { color: _tc.background, fontWeight: '700' },
+          card: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: _tc.surface,
+            borderRadius: 20,
+            padding: 16,
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+          },
+          cardSelected: {
+            backgroundColor: 'rgba(212, 175, 55, 0.1)',
+            borderColor: _tc.primary,
+          },
+          iconWrap: {
+            width: 50,
+            height: 50,
+            borderRadius: 25,
+            backgroundColor: 'rgba(212, 175, 55, 0.1)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginRight: 16,
+          },
+          iconWrapSelected: {
+            backgroundColor: _tc.primary,
+          },
+          cardContent: {
+            flex: 1,
+            marginRight: 12,
+          },
+          cardTitle: {
+            fontSize: 16,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginBottom: 4,
+          },
+          cardTitleSelected: {
+            color: _tc.primary,
+          },
+          cardDesc: {
+            fontSize: 13,
+            color: _tc.textSecondary,
+            lineHeight: 18,
+          },
+          cardDescSelected: {
+            color: 'rgba(212, 175, 55, 0.8)',
+          },
+          bottomBar: {
+            padding: 24,
+            borderTopWidth: 1,
+            borderTopColor: _tc.hairline,
+            backgroundColor: _tc.surface,
+          },
+          nextBtn: {
+            backgroundColor: _tc.primary,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            height: 56,
+            borderRadius: 28,
+            gap: 8,
+          },
+          nextBtnDisabled: {
+            backgroundColor: _tc.subtleTint,
+          },
+          nextBtnText: {
+            color: _tc.background,
+            fontSize: 17,
+            fontWeight: 'bold',
+            letterSpacing: 0.5,
+          },
+          nextBtnTextDisabled: {
+            color: 'rgba(255,255,255,0.4)',
+          },
+        });

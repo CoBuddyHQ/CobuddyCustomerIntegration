@@ -10,8 +10,11 @@ import { useAdminValues } from '../../config/adminValues';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const LocationSelectionScreen = () => { 
+export const LocationSelectionScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('booking.locationSelection');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -82,11 +85,11 @@ export const LocationSelectionScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Select Location')}</Text>
         <View style={styles.backBtn} />
@@ -94,18 +97,18 @@ export const LocationSelectionScreen = () => {
 
       <View style={styles.searchContainer}>
           <View style={styles.searchBox}>
-              <Icon name="magnify" size={22} color={theme.colors.textSecondary} style={styles.searchIcon} />
+              <Icon name="magnify" size={22} color={_tc.textSecondary} style={styles.searchIcon} />
               <TextInput 
                   style={styles.searchInput}
                   placeholder={t('placeholder.SearchCityAreaO', 'Search city, area, or landmark')}
-                  placeholderTextColor={theme.colors.textSecondary}
+                  placeholderTextColor={_tc.textSecondary}
                   value={searchQuery}
                   onChangeText={setSearchQuery}
                   autoFocus={true}
               />
               {searchQuery.length > 0 && (
                   <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearBtn} accessibilityRole="button" accessibilityLabel={t('a11yClose', 'Close')}>
-                      <Icon name="close-circle" size={20} color={theme.colors.textSecondary} />
+                      <Icon name="close-circle" size={20} color={_tc.textSecondary} />
                   </TouchableOpacity>
               )}
           </View>
@@ -121,15 +124,15 @@ export const LocationSelectionScreen = () => {
                 disabled={isLocating} accessibilityRole="button" accessibilityLabel={t('a11yUseCurrentLocation', 'Use current location')}
             >
                 {isLocating ? (
-                    <ActivityIndicator size="small" color={theme.colors.primary} />
+                    <ActivityIndicator size="small" color={_tc.primary} />
                 ) : (
-                    <Icon name="crosshairs-gps" size={22} color={theme.colors.primary} />
+                    <Icon name="crosshairs-gps" size={22} color={_tc.primary} />
                 )}
                 <View style={styles.gpsMeta}>
                     <Text style={styles.gpsTitle}>{t('gpsTitle', 'Use Current Location')}</Text>
                     <Text style={styles.gpsSub}>{t('gpsSub', 'Enable GPS for accurate meetups')}</Text>
                 </View>
-                <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
+                <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
             </TouchableOpacity>
         )}
 
@@ -145,7 +148,7 @@ export const LocationSelectionScreen = () => {
                             onPress={() => handleSelectLocation(loc.mainText)} accessibilityRole="button" accessibilityLabel={t('a11ySelectLocation', 'Select {{location}}', { location: loc.mainText })}
                         >
                             <View style={styles.iconWrap}>
-                                <Icon name={loc.icon} size={20} color={theme.colors.textSecondary} />
+                                <Icon name={loc.icon} size={20} color={_tc.textSecondary} />
                             </View>
                             <View style={styles.meta}>
                                 <Text style={styles.title}>{loc.mainText}</Text>
@@ -169,7 +172,7 @@ export const LocationSelectionScreen = () => {
                         accessibilityRole="button"
                       >
                         <View style={styles.iconWrap}>
-                          <Icon name={loc.icon} size={20} color={theme.colors.primary} />
+                          <Icon name={loc.icon} size={20} color={_tc.primary} />
                         </View>
                         <View style={styles.meta}>
                           <Text style={styles.title}>{loc.mainText}</Text>
@@ -179,7 +182,7 @@ export const LocationSelectionScreen = () => {
                     ))}
                     <TouchableOpacity style={styles.row} activeOpacity={0.7} onPress={() => handleSelectLocation(searchQuery)} accessibilityRole="button" accessibilityLabel={t('a11ySelectSearchedLocation', 'Select {{location}}', { location: searchQuery })}>
                         <View style={styles.iconWrap}>
-                            <Icon name="map-marker" size={20} color={theme.colors.primary} />
+                            <Icon name="map-marker" size={20} color={_tc.primary} />
                         </View>
                         <View style={styles.meta}>
                             <Text style={styles.title}>{searchQuery}</Text>
@@ -195,32 +198,32 @@ export const LocationSelectionScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  
-  searchContainer: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.colors.border, backgroundColor: theme.colors.surface },
-  searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border },
-  searchIcon: { paddingHorizontal: 12 },
-  searchInput: { flex: 1, height: 48, fontSize: 16, color: theme.colors.textPrimary },
-  clearBtn: { padding: 12 },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          
+          searchContainer: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: _tc.border, backgroundColor: _tc.surface },
+          searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: _tc.subtleTint, borderRadius: 12, borderWidth: 1, borderColor: _tc.border },
+          searchIcon: { paddingHorizontal: 12 },
+          searchInput: { flex: 1, height: 48, fontSize: 16, color: _tc.textPrimary },
+          clearBtn: { padding: 12 },
 
-  scrollContent: { padding: 16, paddingBottom: 40 },
-  
-  gpsBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(212, 175, 55, 0.08)', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(212, 175, 55, 0.3)', padding: 16, marginBottom: 24 },
-  gpsMeta: { flex: 1, paddingLeft: 12 },
-  gpsTitle: { fontSize: 15, fontWeight: 'bold', color: theme.colors.primary, marginBottom: 2 },
-  gpsSub: { fontSize: 12, color: theme.colors.textSecondary },
+          scrollContent: { padding: 16, paddingBottom: 40 },
+          
+          gpsBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(212, 175, 55, 0.08)', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(212, 175, 55, 0.3)', padding: 16, marginBottom: 24 },
+          gpsMeta: { flex: 1, paddingLeft: 12 },
+          gpsTitle: { fontSize: 15, fontWeight: 'bold', color: _tc.primary, marginBottom: 2 },
+          gpsSub: { fontSize: 12, color: _tc.textSecondary },
 
-  section: { marginBottom: 24 },
-  sectionTitle: { fontSize: 11, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1, marginBottom: 12, marginLeft: 8 },
-  card: { backgroundColor: theme.colors.surface, borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 16 },
-  borderBottom: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  iconWrap: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.05)', justifyContent: 'center', alignItems: 'center' },
-  meta: { flex: 1 },
-  title: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 4 },
-  sub: { fontSize: 13, color: theme.colors.textSecondary },
-});
+          section: { marginBottom: 24 },
+          sectionTitle: { fontSize: 11, fontWeight: 'bold', color: _tc.textSecondary, letterSpacing: 1, marginBottom: 12, marginLeft: 8 },
+          card: { backgroundColor: _tc.surface, borderRadius: 20, borderWidth: 1, borderColor: _tc.border, overflow: 'hidden' },
+          row: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 16 },
+          borderBottom: { borderBottomWidth: 1, borderBottomColor: _tc.border },
+          iconWrap: { width: 40, height: 40, borderRadius: 20, backgroundColor: _tc.subtleTint, justifyContent: 'center', alignItems: 'center' },
+          meta: { flex: 1 },
+          title: { fontSize: 15, fontWeight: '600', color: _tc.textPrimary, marginBottom: 4 },
+          sub: { fontSize: 13, color: _tc.textSecondary },
+        });

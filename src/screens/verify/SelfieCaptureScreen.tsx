@@ -24,10 +24,13 @@ import { FlowTracker } from '../../services/flowTracker';
 import * as kycApi from '../../services/api/kyc.api';
 import { pickMedia } from '../../utils/mediaPicker';
 import { extractErrorDetails } from '../../utils/errorHandler';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const { width } = Dimensions.get('window');
 
 export const SelfieCaptureScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('verify.selfie');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -87,11 +90,11 @@ export const SelfieCaptureScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('step2of3', 'Step 2 of 3')}</Text>
         <View style={{ width: 24 }} />
@@ -115,14 +118,14 @@ export const SelfieCaptureScreen = () => {
             {photoCaptured && selfieUri ? (
               <Image source={{ uri: selfieUri }} style={styles.selfieImage} resizeMode="cover" />
             ) : (
-              <Icon name="camera-front-variant" size={80} color={theme.colors.textSecondary} />
+              <Icon name="camera-front-variant" size={80} color={_tc.textSecondary} />
             )}
           </View>
         </View>
 
         {!photoCaptured && (
           <View style={styles.tipsBox}>
-            <Icon name="camera-outline" size={20} color={theme.colors.primary} />
+            <Icon name="camera-outline" size={20} color={_tc.primary} />
             <Text style={styles.tipsText}>
               {t('tipsText', 'Live camera only (gallery disabled). Face the camera directly in good lighting and center your face in the frame.')}
             </Text>
@@ -138,17 +141,17 @@ export const SelfieCaptureScreen = () => {
                 padding: 10,
                 borderRadius: 10,
                 borderWidth: 1,
-                borderColor: theme.colors.error,
+                borderColor: _tc.error,
                 backgroundColor: 'rgba(239, 68, 68, 0.12)',
                 width: '100%',
               }}>
-              <Text style={{ color: theme.colors.error, fontSize: 13 }}>{submitError}</Text>
+              <Text style={{ color: _tc.error, fontSize: 13 }}>{submitError}</Text>
               <TouchableOpacity
                 onPress={() => Linking.openSettings().catch(() => {})}
                 style={{ marginTop: 6 }}
                 accessibilityRole="button"
                 accessibilityLabel="Open device settings for camera permission">
-                <Text style={{ color: theme.colors.primary, fontSize: 13, fontWeight: '600' }}>
+                <Text style={{ color: _tc.primary, fontSize: 13, fontWeight: '600' }}>
                   Open Camera Settings
                 </Text>
               </TouchableOpacity>
@@ -172,11 +175,11 @@ export const SelfieCaptureScreen = () => {
                 accessibilityRole="button"
                 accessibilityLabel={t('a11yConfirm', 'Confirm')}>
                 {isSubmitting ? (
-                  <ActivityIndicator size="small" color={theme.colors.background} />
+                  <ActivityIndicator size="small" color={_tc.background} />
                 ) : (
                   <>
                     <Text style={styles.confirmBtnText}>{t('confirmBtn', 'Confirm')}</Text>
-                    <Icon name="check" size={20} color={theme.colors.background} />
+                    <Icon name="check" size={20} color={_tc.background} />
                   </>
                 )}
               </TouchableOpacity>
@@ -190,7 +193,7 @@ export const SelfieCaptureScreen = () => {
               accessibilityRole="button"
               accessibilityLabel={t('a11yCaptureSelfie', 'Capture live selfie photo')}>
               {isCapturing ? (
-                <ActivityIndicator size="small" color={theme.colors.primary} />
+                <ActivityIndicator size="small" color={_tc.primary} />
               ) : (
                 <View style={styles.captureInnerBtn} />
               )}
@@ -202,177 +205,177 @@ export const SelfieCaptureScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backBtn: {
-    padding: 8,
-  },
-  headerTitle: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    alignItems: 'center',
-    paddingBottom: 28,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    marginBottom: 6,
-    textAlign: 'center',
-  },
-  subtitle: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-    lineHeight: 19,
-    textAlign: 'center',
-    marginBottom: 16,
-    paddingHorizontal: 10,
-  },
-  cameraContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: '100%',
-    marginBottom: 16,
-  },
-  cameraFrame: {
-    width: Math.min(width * 0.64, 240),
-    height: Math.min(width * 0.82, 300),
-    borderRadius: 120,
-    borderWidth: 2,
-    borderColor: theme.colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.colors.surface,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  selfieImage: {
-    width: '100%',
-    height: '100%',
-  },
-  cameraFrameSuccess: {
-    borderColor: theme.colors.success,
-  },
-  cornerMarker: {
-    position: 'absolute',
-    width: 20,
-    height: 20,
-    borderColor: theme.colors.primary,
-  },
-  cornerTL: {
-    top: -2,
-    left: 40,
-    borderTopWidth: 3,
-    borderLeftWidth: 3,
-  },
-  cornerTR: {
-    top: -2,
-    right: 40,
-    borderTopWidth: 3,
-    borderRightWidth: 3,
-  },
-  cornerBL: {
-    bottom: -2,
-    left: 40,
-    borderBottomWidth: 3,
-    borderLeftWidth: 3,
-  },
-  cornerBR: {
-    bottom: -2,
-    right: 40,
-    borderBottomWidth: 3,
-    borderRightWidth: 3,
-  },
-  tipsBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: theme.colors.surface,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    width: '100%',
-    marginBottom: 18,
-  },
-  tipsText: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-    flex: 1,
-    lineHeight: 18,
-  },
-  bottomBar: {
-    width: '100%',
-    alignItems: 'center',
-  },
-  captureBtn: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: 4,
-    borderColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  captureInnerBtn: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: theme.colors.primary,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    width: '100%',
-  },
-  retakeBtn: {
-    flex: 1,
-    paddingVertical: 16,
-    borderRadius: 100,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  retakeBtnText: {
-    color: theme.colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  confirmBtn: {
-    flex: 2,
-    flexDirection: 'row',
-    paddingVertical: 16,
-    borderRadius: 100,
-    backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  confirmBtnText: {
-    color: theme.colors.background,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: {
+            flex: 1,
+            backgroundColor: _tc.background,
+          },
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+          },
+          backBtn: {
+            padding: 8,
+          },
+          headerTitle: {
+            color: _tc.textSecondary,
+            fontSize: 14,
+            fontWeight: '600',
+            letterSpacing: 1,
+            textTransform: 'uppercase',
+          },
+          scroll: {
+            flex: 1,
+          },
+          scrollContent: {
+            paddingHorizontal: 20,
+            paddingTop: 8,
+            alignItems: 'center',
+            paddingBottom: 28,
+          },
+          title: {
+            fontSize: 22,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginBottom: 6,
+            textAlign: 'center',
+          },
+          subtitle: {
+            fontSize: 13,
+            color: _tc.textSecondary,
+            lineHeight: 19,
+            textAlign: 'center',
+            marginBottom: 16,
+            paddingHorizontal: 10,
+          },
+          cameraContainer: {
+            justifyContent: 'center',
+            alignItems: 'center',
+            width: '100%',
+            marginBottom: 16,
+          },
+          cameraFrame: {
+            width: Math.min(width * 0.64, 240),
+            height: Math.min(width * 0.82, 300),
+            borderRadius: 120,
+            borderWidth: 2,
+            borderColor: _tc.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: _tc.surface,
+            position: 'relative',
+            overflow: 'hidden',
+          },
+          selfieImage: {
+            width: '100%',
+            height: '100%',
+          },
+          cameraFrameSuccess: {
+            borderColor: _tc.success,
+          },
+          cornerMarker: {
+            position: 'absolute',
+            width: 20,
+            height: 20,
+            borderColor: _tc.primary,
+          },
+          cornerTL: {
+            top: -2,
+            left: 40,
+            borderTopWidth: 3,
+            borderLeftWidth: 3,
+          },
+          cornerTR: {
+            top: -2,
+            right: 40,
+            borderTopWidth: 3,
+            borderRightWidth: 3,
+          },
+          cornerBL: {
+            bottom: -2,
+            left: 40,
+            borderBottomWidth: 3,
+            borderLeftWidth: 3,
+          },
+          cornerBR: {
+            bottom: -2,
+            right: 40,
+            borderBottomWidth: 3,
+            borderRightWidth: 3,
+          },
+          tipsBox: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            backgroundColor: _tc.surface,
+            padding: 16,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            width: '100%',
+            marginBottom: 18,
+          },
+          tipsText: {
+            fontSize: 13,
+            color: _tc.textSecondary,
+            flex: 1,
+            lineHeight: 18,
+          },
+          bottomBar: {
+            width: '100%',
+            alignItems: 'center',
+          },
+          captureBtn: {
+            width: 72,
+            height: 72,
+            borderRadius: 36,
+            borderWidth: 4,
+            borderColor: _tc.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          captureInnerBtn: {
+            width: 54,
+            height: 54,
+            borderRadius: 27,
+            backgroundColor: _tc.primary,
+          },
+          actionRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 16,
+            width: '100%',
+          },
+          retakeBtn: {
+            flex: 1,
+            paddingVertical: 16,
+            borderRadius: 100,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          retakeBtnText: {
+            color: _tc.textPrimary,
+            fontSize: 16,
+            fontWeight: '600',
+          },
+          confirmBtn: {
+            flex: 2,
+            flexDirection: 'row',
+            paddingVertical: 16,
+            borderRadius: 100,
+            backgroundColor: _tc.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+          },
+          confirmBtnText: {
+            color: _tc.background,
+            fontSize: 16,
+            fontWeight: '600',
+          },
+        });

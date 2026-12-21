@@ -43,8 +43,12 @@ const AVATAR_COLORS: Record<AvatarState, string> = {
 };
 
 import { FlowTracker } from '../../services/flowTracker';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export const BasicProfileSetupScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
+    const picker = useThemedStyles(_create_picker);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const { user, updateUser } = useAuthStore();
@@ -203,10 +207,10 @@ export const BasicProfileSetupScreen = () => {
                 {avatarState === 'none' ? (
                   <>
                     <View style={{ opacity: 0.5 }}>
-                      <Icon name="camera-outline" size={30} color={theme.colors.textSecondary} />
+                      <Icon name="camera-outline" size={30} color={_tc.textSecondary} />
                     </View>
                     <View style={styles.photoAddBadge}>
-                      <Icon name="plus" size={16} color={theme.colors.background} />
+                      <Icon name="plus" size={16} color={_tc.background} />
                     </View>
                   </>
                 ) : (
@@ -220,12 +224,12 @@ export const BasicProfileSetupScreen = () => {
                         <Icon
                           name={avatarState === 'selfie' ? 'camera-front-variant' : 'image-outline'}
                           size={36}
-                          color={theme.colors.textPrimary}
+                          color={_tc.textPrimary}
                         />
                       </View>
                     </View>
                     <View style={styles.verifiedBadge}>
-                      <Icon name="pencil-outline" size={12} color={theme.colors.textSecondary} />
+                      <Icon name="pencil-outline" size={12} color={_tc.textSecondary} />
                     </View>
                   </>
                 )}
@@ -236,7 +240,7 @@ export const BasicProfileSetupScreen = () => {
               ) : (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                   <Text style={styles.photoLabel}>{t('profile.photo_added')}</Text>
-                  <Icon name="check" size={14} color={theme.colors.primary} />
+                  <Icon name="check" size={14} color={_tc.primary} />
                 </View>
               )}
               <Text style={styles.photoHint}>
@@ -254,7 +258,7 @@ export const BasicProfileSetupScreen = () => {
                 value={name}
                 onChangeText={t => { setName(t); if (nameError) { setNameError(''); } }}
                 placeholder={t('profile.placeholder_name')}
-                placeholderTextColor={theme.colors.textSecondary}
+                placeholderTextColor={_tc.textSecondary}
                 autoCapitalize="words"
                 returnKeyType="next"
               />
@@ -270,7 +274,7 @@ export const BasicProfileSetupScreen = () => {
                   value={dob}
                   onChangeText={handleDobChange}
                   placeholder={t('profile.placeholder.DDMMYYYY', 'DD/MM/YYYY')}
-                  placeholderTextColor={theme.colors.textSecondary}
+                  placeholderTextColor={_tc.textSecondary}
                   keyboardType="number-pad"
                   maxLength={10}
                   returnKeyType="next"
@@ -284,7 +288,7 @@ export const BasicProfileSetupScreen = () => {
                   <Text style={gender ? styles.selectValue : styles.selectPlaceholder}>
                     {gender || t('profile.placeholder_gender')}
                   </Text>
-                  <Icon name="chevron-down" size={16} color={theme.colors.textSecondary} />
+                  <Icon name="chevron-down" size={16} color={_tc.textSecondary} />
                 </TouchableOpacity>
                 {showGender && (
                   <View style={styles.dropdown}>
@@ -311,14 +315,14 @@ export const BasicProfileSetupScreen = () => {
               <View style={[styles.underlineSelect, cityError ? styles.underlineInputError : null]}>
                 <View style={styles.cityRow}>
                   <View style={{ opacity: 0.7 }}>
-                    <Icon name="map-marker-outline" size={16} color={theme.colors.textSecondary} />
+                    <Icon name="map-marker-outline" size={16} color={_tc.textSecondary} />
                   </View>
                   <TextInput
                     style={styles.cityInput}
                     value={city}
                     onChangeText={t => { setCity(t); if (cityError) setCityError(''); }}
                     placeholder={t('profile.placeholder_city')}
-                    placeholderTextColor={theme.colors.textSecondary}
+                    placeholderTextColor={_tc.textSecondary}
                     returnKeyType="next"
                   />
                 </View>
@@ -336,13 +340,13 @@ export const BasicProfileSetupScreen = () => {
                           paddingVertical: 6,
                           borderRadius: 16,
                           borderWidth: 1,
-                          borderColor: selectedCity ? theme.colors.primary : theme.colors.border,
-                          backgroundColor: selectedCity ? 'rgba(212,175,55,0.15)' : theme.colors.surface,
+                          borderColor: selectedCity ? _tc.primary : _tc.border,
+                          backgroundColor: selectedCity ? 'rgba(212,175,55,0.15)' : _tc.surface,
                         }}
                         accessibilityRole="button"
                         accessibilityLabel={c.name}
                       >
-                        <Text style={{ fontSize: 12, fontWeight: '600', color: selectedCity ? theme.colors.primary : theme.colors.textSecondary }}>
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: selectedCity ? _tc.primary : _tc.textSecondary }}>
                           {c.name}
                         </Text>
                       </TouchableOpacity>
@@ -362,7 +366,7 @@ export const BasicProfileSetupScreen = () => {
                   value={bio}
                   onChangeText={t => { setBio(t); if (bioError) setBioError(''); }}
                   placeholder={t('profile.placeholder_bio')}
-                  placeholderTextColor={theme.colors.textSecondary}
+                  placeholderTextColor={_tc.textSecondary}
                   multiline
                   numberOfLines={4}
                   textAlignVertical="top"
@@ -376,7 +380,7 @@ export const BasicProfileSetupScreen = () => {
           {/* Footer trust note */}
           <View style={styles.trustRow}>
             <View style={{ marginTop: 2 }}>
-              <Icon name="shield-check-outline" size={16} color={theme.colors.textSecondary} />
+              <Icon name="shield-check-outline" size={16} color={_tc.textSecondary} />
             </View>
             <Text style={styles.trustText}>
               {t('profile.trust_note')}
@@ -400,13 +404,13 @@ export const BasicProfileSetupScreen = () => {
               onPress={() => handleAvatarOption('photo')}
               activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('profile.a11yChoosePhoto', 'Choose photo from gallery')}>
               <View style={picker.optionIcon}>
-                <Icon name="image-outline" size={22} color={theme.colors.primary} />
+                <Icon name="image-outline" size={22} color={_tc.primary} />
               </View>
               <View style={picker.optionMeta}>
                 <Text style={picker.optionLabel}>{t('profile.uploadPhoto', 'Upload Photo')}</Text>
                 <Text style={picker.optionDesc}>{t('profile.uploadPhotoDesc', 'Choose from your photo library')}</Text>
               </View>
-              <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
+              <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
             </TouchableOpacity>
 
             <View style={picker.divider} />
@@ -417,13 +421,13 @@ export const BasicProfileSetupScreen = () => {
               onPress={() => handleAvatarOption('selfie')}
               activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('profile.a11yTakeSelfie', 'Take a selfie')}>
               <View style={picker.optionIcon}>
-                <Icon name="camera-front-variant" size={22} color={theme.colors.primary} />
+                <Icon name="camera-front-variant" size={22} color={_tc.primary} />
               </View>
               <View style={picker.optionMeta}>
                 <Text style={picker.optionLabel}>{t('profile.takeSelfie', 'Take Selfie')}</Text>
                 <Text style={picker.optionDesc}>{t('profile.takeSelfieDesc', 'Use your front camera')}</Text>
               </View>
-              <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
+              <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
             </TouchableOpacity>
 
             <View style={picker.divider} />
@@ -434,7 +438,7 @@ export const BasicProfileSetupScreen = () => {
               onPress={() => handleAvatarOption('skip')}
               activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('profile.a11ySkipAvatar', 'Skip adding a photo for now')}>
               <View style={[picker.optionIcon, picker.optionIconGhost]}>
-                <Icon name="skip-next-outline" size={22} color={theme.colors.textSecondary} />
+                <Icon name="skip-next-outline" size={22} color={_tc.textSecondary} />
               </View>
               <View style={picker.optionMeta}>
                 <Text style={[picker.optionLabel, picker.optionLabelMuted]}>{t('profile.skipForNow', 'Skip For Now')}</Text>
@@ -445,7 +449,7 @@ export const BasicProfileSetupScreen = () => {
           <View style={picker.bottomNote}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingBottom: 2 }}>
               <View style={{ marginTop: 1 }}>
-                <Icon name="shield-check-outline" size={14} color={theme.colors.textSecondary} />
+                <Icon name="shield-check-outline" size={14} color={_tc.textSecondary} />
               </View>
               <Text style={[picker.bottomNoteText, { flex: 1 }]}>{t('profile.photoWillOnlyBeVisible', 'Photo will only be visible to verified members during active sessions.')}</Text>
             </View>
@@ -457,195 +461,195 @@ export const BasicProfileSetupScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.background },
-  container: { flex: 1, backgroundColor: theme.colors.background },
-  scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24 },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          flex: { flex: 1, backgroundColor: _tc.background },
+          container: { flex: 1, backgroundColor: _tc.background },
+          scroll: { flex: 1 },
+          scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24 },
 
-  ambientGlow: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 100,
-    backgroundColor: 'rgba(212,175,55,0.03)',
-  },
+          ambientGlow: {
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 100,
+            backgroundColor: 'rgba(212,175,55,0.03)',
+          },
 
-  stepLabel: {
-    fontSize: 11,
-    letterSpacing: 2,
-    color: 'rgba(212,175,55,0.8)',
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: 20,
-    marginBottom: 4,
-  },
-  title: {
-    fontSize: 26,
-    color: theme.colors.textPrimary,
-    textAlign: 'center',
-    letterSpacing: -0.5,
-    marginBottom: 6,
-    fontWeight: 'bold',
-  },
-  subtitle: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 21,
-    marginBottom: 20,
-  },
+          stepLabel: {
+            fontSize: 11,
+            letterSpacing: 2,
+            color: 'rgba(212,175,55,0.8)',
+            fontWeight: '600',
+            textAlign: 'center',
+            marginTop: 20,
+            marginBottom: 4,
+          },
+          title: {
+            fontSize: 26,
+            color: _tc.textPrimary,
+            textAlign: 'center',
+            letterSpacing: -0.5,
+            marginBottom: 6,
+            fontWeight: 'bold',
+          },
+          subtitle: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+            textAlign: 'center',
+            lineHeight: 21,
+            marginBottom: 20,
+          },
 
-  formCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 24,
-    gap: 18,
-    marginBottom: 18,
-  },
+          formCard: {
+            backgroundColor: _tc.surface,
+            borderRadius: 24,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            padding: 24,
+            gap: 18,
+            marginBottom: 18,
+          },
 
-  photoSection: { alignItems: 'center', gap: 6 },
-  photoCircle: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    borderWidth: 2,
-    borderColor: 'rgba(212,175,55,0.4)',
-    backgroundColor: 'rgba(255,255,255,0.02)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  photoCircleSelected: { borderColor: theme.colors.primary },
-  photoAddBadge: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarFill: {
-    position: 'absolute',
-    top: 0, left: 0, right: 0, bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  verifiedBadge: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  photoLabel: { fontSize: 14, color: theme.colors.primary, fontWeight: '600' },
-  photoHint: { fontSize: 11, color: theme.colors.textSecondary, opacity: 0.7 },
+          photoSection: { alignItems: 'center', gap: 6 },
+          photoCircle: {
+            width: 96,
+            height: 96,
+            borderRadius: 48,
+            borderWidth: 2,
+            borderColor: 'rgba(212,175,55,0.4)',
+            backgroundColor: _tc.subtleTint,
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden',
+          },
+          photoCircleSelected: { borderColor: _tc.primary },
+          photoAddBadge: {
+            position: 'absolute',
+            bottom: 0,
+            right: 0,
+            width: 26,
+            height: 26,
+            borderRadius: 13,
+            backgroundColor: _tc.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          avatarFill: {
+            position: 'absolute',
+            top: 0, left: 0, right: 0, bottom: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          verifiedBadge: {
+            position: 'absolute',
+            bottom: 0,
+            right: 0,
+            width: 26,
+            height: 26,
+            borderRadius: 13,
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          photoLabel: { fontSize: 14, color: _tc.primary, fontWeight: '600' },
+          photoHint: { fontSize: 11, color: _tc.textSecondary, opacity: 0.7 },
 
-  field: { gap: 6 },
-  fieldLabel: { fontSize: 13, color: theme.colors.textSecondary },
-  underlineInput: {
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-    height: 44,
-    paddingVertical: 0,
-    fontSize: 16,
-    color: theme.colors.textPrimary,
-  },
-  underlineInputError: { borderBottomColor: theme.colors.error },
-  errorText: { fontSize: 12, color: theme.colors.error },
+          field: { gap: 6 },
+          fieldLabel: { fontSize: 13, color: _tc.textSecondary },
+          underlineInput: {
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+            height: 44,
+            paddingVertical: 0,
+            fontSize: 16,
+            color: _tc.textPrimary,
+          },
+          underlineInputError: { borderBottomColor: _tc.error },
+          errorText: { fontSize: 12, color: _tc.error },
 
-  ageGenderRow: { flexDirection: 'row', gap: 20 },
-  underlineSelect: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-    height: 44,
-  },
-  selectValue: { fontSize: 16, color: theme.colors.textPrimary },
-  selectPlaceholder: { fontSize: 16, color: theme.colors.textSecondary },
-  dropdown: {
-    position: 'absolute',
-    top: 44,
-    left: 0,
-    right: 0,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    zIndex: 100,
-    overflow: 'hidden',
-  },
-  dropdownItem: { paddingVertical: 12, paddingHorizontal: 16 },
-  dropdownText: { fontSize: 15, color: theme.colors.textSecondary },
-  dropdownTextActive: { color: theme.colors.primary },
+          ageGenderRow: { flexDirection: 'row', gap: 20 },
+          underlineSelect: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+            height: 44,
+          },
+          selectValue: { fontSize: 16, color: _tc.textPrimary },
+          selectPlaceholder: { fontSize: 16, color: _tc.textSecondary },
+          dropdown: {
+            position: 'absolute',
+            top: 44,
+            left: 0,
+            right: 0,
+            backgroundColor: _tc.surface,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            zIndex: 100,
+            overflow: 'hidden',
+          },
+          dropdownItem: { paddingVertical: 12, paddingHorizontal: 16 },
+          dropdownText: { fontSize: 15, color: _tc.textSecondary },
+          dropdownTextActive: { color: _tc.primary },
 
-  ageHint: { fontSize: 10, color: theme.colors.textSecondary, opacity: 0.5, marginTop: -10 },
+          ageHint: { fontSize: 10, color: _tc.textSecondary, opacity: 0.5, marginTop: -10 },
 
-  cityRow: { flexDirection: 'row', alignItems: 'center', flex: 1, gap: 8 },
-  cityInput: { flex: 1, fontSize: 16, color: theme.colors.textPrimary, paddingVertical: 0 },
+          cityRow: { flexDirection: 'row', alignItems: 'center', flex: 1, gap: 8 },
+          cityInput: { flex: 1, fontSize: 16, color: _tc.textPrimary, paddingVertical: 0 },
 
-  bioWrap: {
-    backgroundColor: 'rgba(255,255,255,0.02)',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  bioWrapError: { borderColor: theme.colors.error },
-  bioInput: { fontSize: 15, color: theme.colors.textPrimary, minHeight: 80, textAlignVertical: 'top' },
+          bioWrap: {
+            backgroundColor: _tc.subtleTint,
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+          },
+          bioWrapError: { borderColor: _tc.error },
+          bioInput: { fontSize: 15, color: _tc.textPrimary, minHeight: 80, textAlignVertical: 'top' },
 
-  trustRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 4 },
-  trustText: { flex: 1, fontSize: 12, color: theme.colors.textSecondary, lineHeight: 18, opacity: 0.75 },
-});
+          trustRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 4 },
+          trustText: { flex: 1, fontSize: 12, color: _tc.textSecondary, lineHeight: 18, opacity: 0.75 },
+        });
 
-const picker = StyleSheet.create({
-  list: { gap: 2, paddingBottom: 8 },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 4,
-  },
-  optionIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(212,175,55,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  optionIconGhost: { backgroundColor: 'rgba(255,255,255,0.05)' },
-  optionMeta: { flex: 1 },
-  optionLabel: { fontSize: 16, fontWeight: '500', color: theme.colors.textPrimary, marginBottom: 2 },
-  optionLabelMuted: { color: theme.colors.textSecondary },
-  optionDesc: { fontSize: 12, color: theme.colors.textSecondary },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: theme.colors.border,
-    marginLeft: 58,
-  },
-  bottomNote: {
-    backgroundColor: 'rgba(212,175,55,0.05)',
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 8,
-  },
-  bottomNoteText: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 18 },
-});
+const _create_picker = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          list: { gap: 2, paddingBottom: 8 },
+          option: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 14,
+            paddingVertical: 14,
+            paddingHorizontal: 4,
+          },
+          optionIcon: {
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            backgroundColor: 'rgba(212,175,55,0.1)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          },
+          optionIconGhost: { backgroundColor: _tc.subtleTint },
+          optionMeta: { flex: 1 },
+          optionLabel: { fontSize: 16, fontWeight: '500', color: _tc.textPrimary, marginBottom: 2 },
+          optionLabelMuted: { color: _tc.textSecondary },
+          optionDesc: { fontSize: 12, color: _tc.textSecondary },
+          divider: {
+            height: StyleSheet.hairlineWidth,
+            backgroundColor: _tc.border,
+            marginLeft: 58,
+          },
+          bottomNote: {
+            backgroundColor: 'rgba(212,175,55,0.05)',
+            borderRadius: 12,
+            padding: 12,
+            marginTop: 8,
+          },
+          bottomNoteText: { fontSize: 12, color: _tc.textSecondary, lineHeight: 18 },
+        });

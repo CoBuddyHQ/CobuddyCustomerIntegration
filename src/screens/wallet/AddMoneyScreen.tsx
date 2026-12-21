@@ -15,11 +15,14 @@ import { useAuthStore } from '../../store/slices/authStore';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const PRESET_AMOUNTS = ['500', '1000', '2000', '5000'];
 const DEFAULT_PAYMENT = { id: 'instant_upi', icon: 'flash-outline', title: 'CoBuddy Instant Pay', sub: 'UPI / Debit Card / NetBanking' };
 
-export const AddMoneyScreen = () => { 
+export const AddMoneyScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('wallet.addMoney');
   const admin = useAdminValues();
   const nonKycLimit = admin.walletBalanceLimits?.nonKycMax ?? 10000;
@@ -206,11 +209,11 @@ export const AddMoneyScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Add Money')}</Text>
         <View style={styles.backBtn} />
@@ -237,7 +240,7 @@ export const AddMoneyScreen = () => {
                     value={amount}
                     onChangeText={setAmount}
                     placeholder={t('placeholder.0', '0')}
-                    placeholderTextColor={theme.colors.textSecondary}
+                    placeholderTextColor={_tc.textSecondary}
                     keyboardType="number-pad"
                     maxLength={5}
                     autoFocus
@@ -267,7 +270,7 @@ export const AddMoneyScreen = () => {
                 
                 <View style={styles.paymentRow}>
                     <View style={styles.paymentIconWrap}>
-                        <Icon name={selectedMethod.icon} size={24} color={theme.colors.primary} />
+                        <Icon name={selectedMethod.icon} size={24} color={_tc.primary} />
                     </View>
                     <View style={styles.paymentMeta}>
                         <Text style={styles.paymentTitle}>{selectedMethod.title}</Text>
@@ -283,9 +286,9 @@ export const AddMoneyScreen = () => {
                 </View>
 
             <View style={[styles.trustBanner, { borderColor: 'rgba(212, 175, 55, 0.25)', backgroundColor: 'rgba(212, 175, 55, 0.06)' }]}>
-                    <Icon name="shield-check-outline" size={16} color={theme.colors.primary} />
+                    <Icon name="shield-check-outline" size={16} color={_tc.primary} />
                     <View style={{ flex: 1 }}>
-                <Text style={[styles.trustTitle, { color: theme.colors.primary }]}>{t('trustTitle', 'Instant Wallet Credit')}</Text>
+                <Text style={[styles.trustTitle, { color: _tc.primary }]}>{t('trustTitle', 'Instant Wallet Credit')}</Text>
                 <Text style={styles.trustSub}>{t('trustSub', 'Funds are credited only after verified Razorpay server confirmation.')}</Text>
                     </View>
                 </View>
@@ -295,7 +298,7 @@ export const AddMoneyScreen = () => {
                     accessibilityRole="button"
                     style={{ marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: 'rgba(212,175,55,0.1)', borderWidth: 1, borderColor: 'rgba(212,175,55,0.35)' }}
                   >
-                    <Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: '700' }}>
+                    <Text style={{ color: _tc.primary, fontSize: 12, fontWeight: '700' }}>
                       Pending Top-up ({pendingTopupOrderId}) — Tap to Verify Status
                     </Text>
                   </TouchableOpacity>
@@ -340,38 +343,38 @@ export const AddMoneyScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  scrollContent: { padding: 20, paddingBottom: 40 },
-  balanceInfoBox: { alignItems: 'center', marginBottom: 32 },
-  balanceInfoLabel: { fontSize: 11, color: theme.colors.textSecondary, letterSpacing: 1, fontWeight: 'bold', marginBottom: 4 },
-  balanceInfoValue: { fontSize: 16, color: theme.colors.textPrimary, fontWeight: '600' },
-  inputContainer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginBottom: 32 },
-  rupeeSymbol: { fontSize: 40, color: theme.colors.textPrimary, fontWeight: 'bold', marginRight: 8, marginTop: Platform.OS === 'ios' ? 0 : -4 },
-  amountInput: { fontSize: 48, color: theme.colors.textPrimary, fontWeight: 'bold', minWidth: 60, textAlign: 'center', padding: 0 },
-  chipsRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
-  presetChip: { flex: 1, backgroundColor: 'rgba(255,255,255,0.05)', paddingVertical: 12, marginHorizontal: 4, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border },
-  presetText: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
-  helperText: { fontSize: 12, color: theme.colors.textSecondary, textAlign: 'center', marginBottom: 40 },
-  paymentCard: { backgroundColor: theme.colors.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: theme.colors.border },
-  sectionTitle: { fontSize: 11, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1, marginBottom: 16 },
-  paymentRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 20 },
-  paymentIconWrap: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center' },
-  paymentMeta: { flex: 1 },
-  paymentTitle: { fontSize: 15, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 2 },
-  paymentSub: { fontSize: 12, color: theme.colors.textSecondary },
-  changeBtn: { backgroundColor: 'rgba(255,255,255,0.05)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 100, borderWidth: 1, borderColor: theme.colors.border },
-  changeText: { fontSize: 12, fontWeight: 'bold', color: theme.colors.textPrimary },
-  trustBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(245, 158, 11, 0.05)', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.2)' },
-  trustTitle: { fontSize: 12, fontWeight: 'bold', color: theme.colors.warning, marginBottom: 2 },
-  trustSub: { fontSize: 10, color: theme.colors.textSecondary },
-  footer: { padding: 20, paddingBottom: Platform.OS === 'ios' ? 34 : 20, borderTopWidth: 1, borderTopColor: theme.colors.border, backgroundColor: theme.colors.background, gap: 10 },
-  demoTopupBtn: { borderColor: theme.colors.primary, borderWidth: 1, backgroundColor: 'rgba(212, 175, 55, 0.12)', paddingVertical: 14, borderRadius: 16, alignItems: 'center' },
-  demoTopupText: { fontSize: 14, fontWeight: '700', color: theme.colors.primary },
-  proceedBtn: { backgroundColor: theme.colors.primary, paddingVertical: 18, borderRadius: 16, alignItems: 'center' },
-  proceedBtnDisabled: { opacity: 0.5 },
-  proceedText: { fontSize: 16, fontWeight: 'bold', color: theme.colors.surface }
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          scrollContent: { padding: 20, paddingBottom: 40 },
+          balanceInfoBox: { alignItems: 'center', marginBottom: 32 },
+          balanceInfoLabel: { fontSize: 11, color: _tc.textSecondary, letterSpacing: 1, fontWeight: 'bold', marginBottom: 4 },
+          balanceInfoValue: { fontSize: 16, color: _tc.textPrimary, fontWeight: '600' },
+          inputContainer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginBottom: 32 },
+          rupeeSymbol: { fontSize: 40, color: _tc.textPrimary, fontWeight: 'bold', marginRight: 8, marginTop: Platform.OS === 'ios' ? 0 : -4 },
+          amountInput: { fontSize: 48, color: _tc.textPrimary, fontWeight: 'bold', minWidth: 60, textAlign: 'center', padding: 0 },
+          chipsRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
+          presetChip: { flex: 1, backgroundColor: _tc.subtleTint, paddingVertical: 12, marginHorizontal: 4, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: _tc.border },
+          presetText: { fontSize: 14, fontWeight: '600', color: _tc.textPrimary },
+          helperText: { fontSize: 12, color: _tc.textSecondary, textAlign: 'center', marginBottom: 40 },
+          paymentCard: { backgroundColor: _tc.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: _tc.border },
+          sectionTitle: { fontSize: 11, fontWeight: 'bold', color: _tc.textSecondary, letterSpacing: 1, marginBottom: 16 },
+          paymentRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 20 },
+          paymentIconWrap: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center' },
+          paymentMeta: { flex: 1 },
+          paymentTitle: { fontSize: 15, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 2 },
+          paymentSub: { fontSize: 12, color: _tc.textSecondary },
+          changeBtn: { backgroundColor: _tc.subtleTint, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 100, borderWidth: 1, borderColor: _tc.border },
+          changeText: { fontSize: 12, fontWeight: 'bold', color: _tc.textPrimary },
+          trustBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(245, 158, 11, 0.05)', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.2)' },
+          trustTitle: { fontSize: 12, fontWeight: 'bold', color: _tc.warning, marginBottom: 2 },
+          trustSub: { fontSize: 10, color: _tc.textSecondary },
+          footer: { padding: 20, paddingBottom: Platform.OS === 'ios' ? 34 : 20, borderTopWidth: 1, borderTopColor: _tc.border, backgroundColor: _tc.background, gap: 10 },
+          demoTopupBtn: { borderColor: _tc.primary, borderWidth: 1, backgroundColor: 'rgba(212, 175, 55, 0.12)', paddingVertical: 14, borderRadius: 16, alignItems: 'center' },
+          demoTopupText: { fontSize: 14, fontWeight: '700', color: _tc.primary },
+          proceedBtn: { backgroundColor: _tc.primary, paddingVertical: 18, borderRadius: 16, alignItems: 'center' },
+          proceedBtnDisabled: { opacity: 0.5 },
+          proceedText: { fontSize: 16, fontWeight: 'bold', color: _tc.surface }
+        });

@@ -12,11 +12,14 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafetyStore } from '../../store/slices/safetyStore';
 import { selectIsSOSActive, selectTriggerSOS, selectResolveSOS, selectIsSessionActive, selectLastKnownLocation } from '../../store/selectors/safetySelectors';
 import { safetyApi, sessionApi } from '../../services/api';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const HOLD_DURATION_MS = 2000;
 
 
-export const SafetyHubScreen = () => { 
+export const SafetyHubScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('safety.hub');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -227,16 +230,16 @@ export const SafetyHubScreen = () => {
   }, [confirmResolveSos, dispatchEmergencySos, isSOSActive, isSendingSos, t]);
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Safety Hub')}</Text>
         <TouchableOpacity style={styles.backBtn} onPress={() => { const nav = navigation as unknown as { navigate: (route: string, params?: unknown) => void }; nav.navigate('MainTabNavigator', { screen: 'ProfileTab', params: { screen: 'SafetySettingsScreen', initial: false } }); }} accessibilityRole="button" accessibilityLabel={t('a11ySettings', 'Settings')}>
-          <Icon name="cog-outline" size={24} color={theme.colors.textSecondary} />
+          <Icon name="cog-outline" size={24} color={_tc.textSecondary} />
         </TouchableOpacity>
       </View>
 
@@ -279,7 +282,7 @@ export const SafetyHubScreen = () => {
                     }
                 >
                     <View style={[styles.sosButtonInner, isSOSActive && styles.sosButtonInnerActive]}>
-                        <Icon name={isSOSActive ? "shield-check" : "shield-alert"} size={42} color={theme.colors.background} />
+                        <Icon name={isSOSActive ? "shield-check" : "shield-alert"} size={42} color={_tc.background} />
                         <Text style={styles.sosButtonText}>
                           {isSendingSos ? 'SENDING' : isHolding ? `${remainingSeconds.toFixed(1)}s` : isSOSActive ? t('sosBtnSafe', 'SAFE') : t('sosBtn', 'SOS')}
                         </Text>
@@ -288,7 +291,7 @@ export const SafetyHubScreen = () => {
             </View>
             {isHolding ? (
               <View style={{ width: 200, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden', marginTop: 10 }}>
-                <View style={{ width: `${Math.round(holdProgress * 100)}%`, height: '100%', backgroundColor: theme.colors.error }} />
+                <View style={{ width: `${Math.round(holdProgress * 100)}%`, height: '100%', backgroundColor: _tc.error }} />
               </View>
             ) : null}
             <Text style={styles.sosSubtitle}>
@@ -306,7 +309,7 @@ export const SafetyHubScreen = () => {
                 accessibilityLabel="Accessible explicit confirmation alternative for SOS"
                 style={{ marginTop: 10, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(212,175,55,0.4)', backgroundColor: 'rgba(212,175,55,0.08)' }}
               >
-                <Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: '600' }}>
+                <Text style={{ color: _tc.primary, fontSize: 12, fontWeight: '600' }}>
                   Accessible alternative: Confirm SOS alert
                 </Text>
               </TouchableOpacity>
@@ -339,10 +342,10 @@ export const SafetyHubScreen = () => {
                   style={{
                     color:
                       sosFeedback.type === 'confirmed'
-                        ? theme.colors.success
+                        ? _tc.success
                         : sosFeedback.type === 'error'
-                          ? theme.colors.error
-                          : theme.colors.primary,
+                          ? _tc.error
+                          : _tc.primary,
                     fontSize: 12,
                     fontWeight: '600',
                     textAlign: 'center',
@@ -368,7 +371,7 @@ export const SafetyHubScreen = () => {
             )} accessibilityRole="button" accessibilityLabel={t('a11yToggle', 'Toggle')}
         >
             <View style={[styles.cardIconBox, { backgroundColor: isSessionActive ? 'rgba(34, 197, 94, 0.1)' : 'rgba(156, 163, 175, 0.1)' }]}>
-                <Icon name={isSessionActive ? "radar" : "crosshairs-off"} size={24} color={isSessionActive ? theme.colors.success : theme.colors.textSecondary} />
+                <Icon name={isSessionActive ? "radar" : "crosshairs-off"} size={24} color={isSessionActive ? _tc.success : _tc.textSecondary} />
             </View>
             <View style={styles.cardTextContent}>
                 <Text style={styles.cardTitle}>
@@ -380,7 +383,7 @@ export const SafetyHubScreen = () => {
                     : 'No active session — location tracking unavailable in this build.'}
                 </Text>
             </View>
-            <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
+            <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
         </TouchableOpacity>
 
         <TouchableOpacity 
@@ -389,13 +392,13 @@ export const SafetyHubScreen = () => {
             onPress={() => navigation.navigate('TrustedContactsScreen', { fromSettings: true })} accessibilityRole="button" accessibilityLabel={t('a11yManageTrustedContacts', 'Manage trusted contacts')}
         >
             <View style={[styles.cardIconBox, { backgroundColor: 'rgba(212,175,55,0.1)' }]}>
-                <Icon name="account-group" size={24} color={theme.colors.primary} />
+                <Icon name="account-group" size={24} color={_tc.primary} />
             </View>
             <View style={styles.cardTextContent}>
                 <Text style={styles.cardTitle}>{t('trustedContacts', 'Trusted Contacts')}</Text>
                 <Text style={styles.cardDesc}>{t('trustedContactsSub', 'Manage saved contacts. This app build does not send them location or emergency alerts.')}</Text>
             </View>
-            <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
+            <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
         </TouchableOpacity>
 
         <TouchableOpacity 
@@ -404,13 +407,13 @@ export const SafetyHubScreen = () => {
             onPress={() => navigation.navigate('IncidentReportScreen')} accessibilityRole="button" accessibilityLabel={t('a11yReportIncident', 'Report a safety incident')}
         >
             <View style={[styles.cardIconBox, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}>
-                <Icon name="alert-octagon" size={24} color={theme.colors.error} />
+                <Icon name="alert-octagon" size={24} color={_tc.error} />
             </View>
             <View style={styles.cardTextContent}>
                 <Text style={styles.cardTitle}>{t('reportIncident', 'Report an Incident')}</Text>
                 <Text style={styles.cardDesc}>{t('reportIncidentSub', 'Report inappropriate behavior, fake profiles, or no-shows.')}</Text>
             </View>
-            <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
+            <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
         </TouchableOpacity>
 
         {/* Resources Menu */}
@@ -421,24 +424,24 @@ export const SafetyHubScreen = () => {
         <View style={styles.menuList}>
             <TouchableOpacity style={styles.menuRow} activeOpacity={0.7} onPress={() => navigation.navigate('SafetyGuidelinesScreen')} accessibilityRole="button" accessibilityLabel={t('a11yViewSafetyGuidelines', 'View safety guidelines')}>
                 <View style={[styles.menuIconBox, { backgroundColor: 'rgba(255,255,255,0.05)' }]}>
-                    <Icon name="book-open-page-variant" size={20} color={theme.colors.textPrimary} />
+                    <Icon name="book-open-page-variant" size={20} color={_tc.textPrimary} />
                 </View>
                 <View style={styles.menuTextContent}>
                     <Text style={styles.menuTitle}>{t('safetyGuidelines', 'Safety Guidelines')}</Text>
                 </View>
-                <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
+                <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
             </TouchableOpacity>
             
             <View style={styles.divider} />
 
             <TouchableOpacity style={styles.menuRow} activeOpacity={0.7} onPress={() => navigation.navigate('HelpCenterScreen')} accessibilityRole="button" accessibilityLabel={t('a11yOpenHelpCenter', 'Open help center')}>
                 <View style={[styles.menuIconBox, { backgroundColor: 'rgba(255,255,255,0.05)' }]}>
-                    <Icon name="headset" size={20} color={theme.colors.textPrimary} />
+                    <Icon name="headset" size={20} color={_tc.textPrimary} />
                 </View>
                 <View style={styles.menuTextContent}>
                     <Text style={styles.menuTitle}>{t('support247', 'Safety Help Center')}</Text>
                 </View>
-                <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
+                <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
             </TouchableOpacity>
         </View>
 
@@ -447,56 +450,56 @@ export const SafetyHubScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 80 },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          
+          scrollContent: { paddingHorizontal: 20, paddingBottom: 80 },
 
-  statusWrapper: { alignItems: 'center', marginTop: 16, marginBottom: 20 },
-  statusPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(34, 197, 94, 0.1)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(34, 197, 94, 0.2)' },
-  statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.success, marginRight: 8, shadowColor: theme.colors.success, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.8, shadowRadius: 4 },
-  statusText: { fontSize: 12, fontWeight: 'bold', color: theme.colors.success, letterSpacing: 0.5 },
-  statusPillInactive: { backgroundColor: 'rgba(156, 163, 175, 0.1)', borderColor: 'rgba(156, 163, 175, 0.2)' },
-  statusDotInactive: { backgroundColor: theme.colors.textSecondary, shadowOpacity: 0 },
-  statusTextInactive: { color: theme.colors.textSecondary },
-  locationText: { fontSize: 10, color: theme.colors.textSecondary, marginTop: 4 },
-  sosButtonActive: { backgroundColor: theme.colors.success, shadowColor: theme.colors.success },
-  sosButtonInnerActive: { borderColor: 'rgba(255,255,255,0.4)' },
+          statusWrapper: { alignItems: 'center', marginTop: 16, marginBottom: 20 },
+          statusPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(34, 197, 94, 0.1)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(34, 197, 94, 0.2)' },
+          statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: _tc.success, marginRight: 8, shadowColor: _tc.success, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.8, shadowRadius: 4 },
+          statusText: { fontSize: 12, fontWeight: 'bold', color: _tc.success, letterSpacing: 0.5 },
+          statusPillInactive: { backgroundColor: 'rgba(156, 163, 175, 0.1)', borderColor: 'rgba(156, 163, 175, 0.2)' },
+          statusDotInactive: { backgroundColor: _tc.textSecondary, shadowOpacity: 0 },
+          statusTextInactive: { color: _tc.textSecondary },
+          locationText: { fontSize: 10, color: _tc.textSecondary, marginTop: 4 },
+          sosButtonActive: { backgroundColor: _tc.success, shadowColor: _tc.success },
+          sosButtonInnerActive: { borderColor: 'rgba(255,255,255,0.4)' },
 
-  heroSection: { alignItems: 'center', paddingVertical: 30, marginBottom: 20 },
-  sosContainer: { width: 160, height: 160, justifyContent: 'center', alignItems: 'center', position: 'relative' },
-  pulseRing: { position: 'absolute', width: 140, height: 140, borderRadius: 70, backgroundColor: theme.colors.error },
-  
-  sosButton: { 
-      width: 140, height: 140, borderRadius: 70, 
-      backgroundColor: theme.colors.error, 
-      justifyContent: 'center', alignItems: 'center', 
-      shadowColor: theme.colors.error, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.5, shadowRadius: 15, elevation: 12 
-  },
-  sosButtonInner: { 
-      width: 124, height: 124, borderRadius: 62, 
-      borderWidth: 2, borderColor: 'rgba(255,255,255,0.2)', 
-      justifyContent: 'center', alignItems: 'center' 
-  },
-  sosButtonText: { fontSize: 24, fontWeight: '900', color: theme.colors.background, marginTop: 4, letterSpacing: 2 },
-  sosSubtitle: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 28, letterSpacing: 0.5, fontWeight: '500' },
+          heroSection: { alignItems: 'center', paddingVertical: 30, marginBottom: 20 },
+          sosContainer: { width: 160, height: 160, justifyContent: 'center', alignItems: 'center', position: 'relative' },
+          pulseRing: { position: 'absolute', width: 140, height: 140, borderRadius: 70, backgroundColor: _tc.error },
+          
+          sosButton: { 
+              width: 140, height: 140, borderRadius: 70, 
+              backgroundColor: _tc.error, 
+              justifyContent: 'center', alignItems: 'center', 
+              shadowColor: _tc.error, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.5, shadowRadius: 15, elevation: 12 
+          },
+          sosButtonInner: { 
+              width: 124, height: 124, borderRadius: 62, 
+              borderWidth: 2, borderColor: _tc.hairline, 
+              justifyContent: 'center', alignItems: 'center' 
+          },
+          sosButtonText: { fontSize: 24, fontWeight: '900', color: _tc.background, marginTop: 4, letterSpacing: 2 },
+          sosSubtitle: { fontSize: 13, color: _tc.textSecondary, marginTop: 28, letterSpacing: 0.5, fontWeight: '500' },
 
-  sectionHeader: { marginBottom: 12, marginTop: 16, paddingLeft: 4 },
-  sectionTitle: { fontSize: 11, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1.5 },
-  
-  premiumCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.surface, borderRadius: 20, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: theme.colors.border },
-  cardIconBox: { width: 50, height: 50, borderRadius: 25, justifyContent: 'center', alignItems: 'center', marginRight: 16 },
-  cardTextContent: { flex: 1, marginRight: 12 },
-  cardTitle: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 4 },
-  cardDesc: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 18 },
+          sectionHeader: { marginBottom: 12, marginTop: 16, paddingLeft: 4 },
+          sectionTitle: { fontSize: 11, fontWeight: 'bold', color: _tc.textSecondary, letterSpacing: 1.5 },
+          
+          premiumCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: _tc.surface, borderRadius: 20, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: _tc.border },
+          cardIconBox: { width: 50, height: 50, borderRadius: 25, justifyContent: 'center', alignItems: 'center', marginRight: 16 },
+          cardTextContent: { flex: 1, marginRight: 12 },
+          cardTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 4 },
+          cardDesc: { fontSize: 13, color: _tc.textSecondary, lineHeight: 18 },
 
-  menuList: { backgroundColor: theme.colors.surface, borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border, overflow: 'hidden' },
-  menuRow: { flexDirection: 'row', alignItems: 'center', padding: 16 },
-  menuIconBox: { width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center', marginRight: 14 },
-  menuTextContent: { flex: 1 },
-  menuTitle: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary },
-  divider: { height: 1, backgroundColor: theme.colors.border, marginLeft: 66 }
-});
+          menuList: { backgroundColor: _tc.surface, borderRadius: 20, borderWidth: 1, borderColor: _tc.border, overflow: 'hidden' },
+          menuRow: { flexDirection: 'row', alignItems: 'center', padding: 16 },
+          menuIconBox: { width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center', marginRight: 14 },
+          menuTextContent: { flex: 1 },
+          menuTitle: { fontSize: 15, fontWeight: '600', color: _tc.textPrimary },
+          divider: { height: 1, backgroundColor: _tc.border, marginLeft: 66 }
+        });

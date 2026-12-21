@@ -163,6 +163,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
     }),
 
     _clearAuth: () => {
+      try {
+        require('../../services/call/customerCallManager').customerCallManager?.resetForLogout?.();
+      } catch {}
       resetCustomerSessionStores();
       set({
         token: null,

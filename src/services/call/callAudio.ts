@@ -1,10 +1,46 @@
-import { NativeModules, Platform, Vibration } from 'react-native';
+import { NativeModules, PermissionsAndroid, Platform, Vibration } from 'react-native';
 
 const CallAudioNative = NativeModules?.CallAudioModule;
 
 const RING_PATTERN = [0, 700, 900];
 
+export async function ensureBluetoothConnectPermission(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  if (Number(Platform.Version) < 31) return true;
+  try {
+    const perm = (PermissionsAndroid.PERMISSIONS as any).BLUETOOTH_CONNECT;
+    if (!perm) return true;
+    const already = await PermissionsAndroid.check(perm);
+    if (already) return true;
+    const res = await PermissionsAndroid.request(perm, {
+      title: 'Bluetooth Audio Permission',
+      message: 'Allow KoBuddy to route voice calls to your Bluetooth headset or earbuds.',
+      buttonPositive: 'Allow',
+      buttonNegative: 'Not Now',
+    });
+    return res === PermissionsAndroid.RESULTS.GRANTED;
+  } catch {
+    return false;
+  }
+}
+
 export const callAudio = {
+  startForegroundCall(title = 'KoBuddy Voice Call', subtitle = 'Call in progress — tap to return'): void {
+    if (Platform.OS === 'android') {
+      try {
+        CallAudioNative?.startForegroundCallService?.(title, subtitle);
+      } catch {}
+    }
+  },
+
+  stopForegroundCall(): void {
+    if (Platform.OS === 'android') {
+      try {
+        CallAudioNative?.stopForegroundCallService?.();
+      } catch {}
+    }
+  },
+
   startCallAudio(speakerOn = false): void {
     try {
       Vibration?.cancel?.();

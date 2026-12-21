@@ -9,12 +9,11 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { supportApi } from '../../services/api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-
-
-
-
-export const HelpCenterScreen = () => { 
+export const HelpCenterScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('support.helpCenter');
 
   const CATEGORIES = [
@@ -82,11 +81,11 @@ export const HelpCenterScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Help Center')}</Text>
         <View style={styles.backBtn} />
@@ -99,11 +98,11 @@ export const HelpCenterScreen = () => {
             <View style={styles.searchSection}>
                 <Text style={styles.greeting}>{t('greeting', 'Hi there, how can we help?')}</Text>
                 <View style={styles.searchBox}>
-                    <Icon name="magnify" size={22} color={theme.colors.textSecondary} />
+                    <Icon name="magnify" size={22} color={_tc.textSecondary} />
                     <TextInput 
                         style={styles.searchInput}
                         placeholder={t('placeholder.SearchForHelpFA', 'Search for help, FAQs...')}
-                        placeholderTextColor={theme.colors.textSecondary}
+                        placeholderTextColor={_tc.textSecondary}
                         value={searchQuery}
                         onChangeText={(text) => {
                             setSearchQuery(text);
@@ -112,7 +111,7 @@ export const HelpCenterScreen = () => {
                     />
                     {searchQuery.length > 0 && (
                         <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityRole="button" accessibilityLabel={t('a11yClose', 'Close')}>
-                            <Icon name="close-circle" size={20} color={theme.colors.textSecondary} />
+                            <Icon name="close-circle" size={20} color={_tc.textSecondary} />
                         </TouchableOpacity>
                     )}
                 </View>
@@ -134,7 +133,7 @@ export const HelpCenterScreen = () => {
                             }} accessibilityRole="button" accessibilityLabel={cat.title}
                         >
                             <View style={[styles.iconCircle, isSelected && styles.iconCircleActive]}>
-                                <Icon name={cat.icon} size={24} color={isSelected ? theme.colors.background : theme.colors.primary} />
+                                <Icon name={cat.icon} size={24} color={isSelected ? _tc.background : _tc.primary} />
                             </View>
                             <Text style={[styles.gridTitle, isSelected && styles.gridTitleActive]}>{cat.title}</Text>
                         </TouchableOpacity>
@@ -150,7 +149,7 @@ export const HelpCenterScreen = () => {
             <View style={styles.faqCard}>
                 {filteredFaqs.length === 0 ? (
                     <View style={styles.emptyState}>
-                        <Icon name="file-question-outline" size={32} color={theme.colors.textSecondary} />
+                        <Icon name="file-question-outline" size={32} color={_tc.textSecondary} />
                         <Text style={styles.emptyStateText}>{t('noFaqs', 'No FAQs found for this topic.')}</Text>
                     </View>
                 ) : (
@@ -163,8 +162,8 @@ export const HelpCenterScreen = () => {
                                     activeOpacity={0.7}
                                     onPress={() => setExpandedFaq(isExpanded ? null : faq.id)} accessibilityRole="button" accessibilityLabel={faq.question}
                                 >
-                                    <Text style={[styles.faqQuestion, isExpanded && {color: theme.colors.primary}]}>{faq.question}</Text>
-                                    <Icon name={isExpanded ? 'chevron-up' : 'chevron-down'} size={20} color={isExpanded ? theme.colors.primary : theme.colors.textSecondary} />
+                                    <Text style={[styles.faqQuestion, isExpanded && {color: _tc.primary}]}>{faq.question}</Text>
+                                    <Icon name={isExpanded ? 'chevron-up' : 'chevron-down'} size={20} color={isExpanded ? _tc.primary : _tc.textSecondary} />
                                 </TouchableOpacity>
                                 {isExpanded && (
                                     <View style={styles.faqAnswerBox}>
@@ -188,7 +187,7 @@ export const HelpCenterScreen = () => {
                     activeOpacity={0.8}
                     onPress={() => { const nav = navigation as unknown as { navigate: (route: string, params?: unknown) => void }; nav.navigate('MainTabNavigator', { screen: 'ChatTab', params: { screen: 'ConciergeChatScreen', initial: false } }); }} accessibilityRole="button" accessibilityLabel={t('a11yChatNow', 'Chat Now')}
                 >
-                    <Icon name="message-text-outline" size={20} color={theme.colors.background} />
+                    <Icon name="message-text-outline" size={20} color={_tc.background} />
                     <Text style={styles.chatBtnText}>{t('chatNow', 'Chat Now')}</Text>
                 </TouchableOpacity>
             </View>
@@ -199,43 +198,43 @@ export const HelpCenterScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  
-  scrollContent: { padding: 16, paddingBottom: 40 },
-  
-  searchSection: { marginBottom: 32, marginTop: 10 },
-  greeting: { fontSize: 24, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 16 },
-  searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.surface, borderRadius: 12, paddingHorizontal: 16, height: 50, borderWidth: 1, borderColor: theme.colors.border },
-  searchInput: { flex: 1, marginLeft: 10, color: theme.colors.textPrimary, fontSize: 15 },
-  
-  sectionTitle: { fontSize: 11, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1, marginBottom: 12, marginLeft: 4 },
-  
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  gridItem: { width: '48%', backgroundColor: theme.colors.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center', justifyContent: 'center' },
-  gridItemActive: { backgroundColor: 'rgba(212, 175, 55, 0.1)', borderColor: theme.colors.primary },
-  iconCircle: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
-  iconCircleActive: { backgroundColor: theme.colors.primary },
-  gridTitle: { fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary, textAlign: 'center' },
-  gridTitleActive: { color: theme.colors.primary },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          
+          scrollContent: { padding: 16, paddingBottom: 40 },
+          
+          searchSection: { marginBottom: 32, marginTop: 10 },
+          greeting: { fontSize: 24, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 16 },
+          searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: _tc.surface, borderRadius: 12, paddingHorizontal: 16, height: 50, borderWidth: 1, borderColor: _tc.border },
+          searchInput: { flex: 1, marginLeft: 10, color: _tc.textPrimary, fontSize: 15 },
+          
+          sectionTitle: { fontSize: 11, fontWeight: 'bold', color: _tc.textSecondary, letterSpacing: 1, marginBottom: 12, marginLeft: 4 },
+          
+          grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+          gridItem: { width: '48%', backgroundColor: _tc.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: _tc.border, alignItems: 'center', justifyContent: 'center' },
+          gridItemActive: { backgroundColor: 'rgba(212, 175, 55, 0.1)', borderColor: _tc.primary },
+          iconCircle: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
+          iconCircleActive: { backgroundColor: _tc.primary },
+          gridTitle: { fontSize: 13, fontWeight: '600', color: _tc.textPrimary, textAlign: 'center' },
+          gridTitleActive: { color: _tc.primary },
 
-  faqCard: { backgroundColor: theme.colors.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, overflow: 'hidden', minHeight: 100 },
-  faqRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16 },
-  borderTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border },
-  faqQuestion: { flex: 1, fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary, paddingRight: 16 },
-  faqAnswerBox: { paddingHorizontal: 16, paddingBottom: 16, backgroundColor: 'rgba(255,255,255,0.02)' },
-  faqAnswer: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 20 },
-  
-  emptyState: { padding: 32, alignItems: 'center', justifyContent: 'center' },
-  emptyStateText: { fontSize: 14, color: theme.colors.textSecondary, marginTop: 12, textAlign: 'center' },
+          faqCard: { backgroundColor: _tc.surface, borderRadius: 16, borderWidth: 1, borderColor: _tc.border, overflow: 'hidden', minHeight: 100 },
+          faqRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16 },
+          borderTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: _tc.border },
+          faqQuestion: { flex: 1, fontSize: 14, fontWeight: '500', color: _tc.textPrimary, paddingRight: 16 },
+          faqAnswerBox: { paddingHorizontal: 16, paddingBottom: 16, backgroundColor: _tc.subtleTint },
+          faqAnswer: { fontSize: 13, color: _tc.textSecondary, lineHeight: 20 },
+          
+          emptyState: { padding: 32, alignItems: 'center', justifyContent: 'center' },
+          emptyStateText: { fontSize: 14, color: _tc.textSecondary, marginTop: 12, textAlign: 'center' },
 
-  contactCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(212, 175, 55, 0.08)', borderRadius: 16, padding: 20, marginTop: 32, borderWidth: 1, borderColor: 'rgba(212, 175, 55, 0.2)' },
-  contactMeta: { flex: 1, marginRight: 12 },
-  contactTitle: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 4 },
-  contactSub: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 18 },
-  chatBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.primary, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 20, gap: 6 },
-  chatBtnText: { fontSize: 14, fontWeight: 'bold', color: theme.colors.background }
-});
+          contactCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(212, 175, 55, 0.08)', borderRadius: 16, padding: 20, marginTop: 32, borderWidth: 1, borderColor: 'rgba(212, 175, 55, 0.2)' },
+          contactMeta: { flex: 1, marginRight: 12 },
+          contactTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 4 },
+          contactSub: { fontSize: 13, color: _tc.textSecondary, lineHeight: 18 },
+          chatBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: _tc.primary, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 20, gap: 6 },
+          chatBtnText: { fontSize: 14, fontWeight: 'bold', color: _tc.background }
+        });

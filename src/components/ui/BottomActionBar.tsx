@@ -2,6 +2,7 @@ import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../../theme';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 interface BottomActionBarProps {
   children: React.ReactNode;
@@ -10,6 +11,8 @@ interface BottomActionBarProps {
 }
 
 export const BottomActionBar = ({ children, style, noPadding = false }: BottomActionBarProps) => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const insets = useSafeAreaInsets();
 
   return (
@@ -24,13 +27,13 @@ export const BottomActionBar = ({ children, style, noPadding = false }: BottomAc
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: theme.colors.background,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.colors.border,
-    paddingTop: 16,
-    paddingHorizontal: 20,
-    gap: 12,
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          container: {
+            backgroundColor: _tc.background,
+            borderTopWidth: StyleSheet.hairlineWidth,
+            borderTopColor: _tc.border,
+            paddingTop: 16,
+            paddingHorizontal: 20,
+            gap: 12,
+          },
+        });

@@ -4,7 +4,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { RouteProp, ParamListBase } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { theme } from '../theme';
+import { useThemeColors } from '../theme/colors';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { HomeDashboardScreen } from '../screens/home/HomeDashboardScreen';
@@ -106,8 +106,8 @@ const ChatTabStack = () => (
       <Stack.Screen name="ChatListScreen" component={ChatListScreen} />
       <Stack.Screen name="ConciergeChatScreen" component={ConciergeChatScreen} />
       <Stack.Screen name="CompanionChatScreen" component={CompanionChatScreen} />
-      <Stack.Screen name="VoiceCallScreen" component={VoiceCallScreen} />
-      <Stack.Screen name="IncomingCallScreen" component={IncomingCallScreen} />
+      <Stack.Screen name="VoiceCallScreen" component={VoiceCallScreen} options={{ gestureEnabled: false }} />
+      <Stack.Screen name="IncomingCallScreen" component={IncomingCallScreen} options={{ gestureEnabled: false }} />
 
       {/* See note in HomeTabStack — CompanionProfileScreen dual-registration pattern. */}
       <Stack.Screen name="CompanionProfileScreen" component={CompanionProfileScreen} />
@@ -164,6 +164,7 @@ const ProfileTabStack = () => (
 
 export const MainTabNavigator = () => {
   const { t } = useTranslation('common');
+  const { colors } = useThemeColors();
   const insets = useSafeAreaInsets();
   
     const getTabBarStyle = (route: RouteProp<ParamListBase, string>) => {
@@ -184,8 +185,8 @@ export const MainTabNavigator = () => {
     }
     
     return {
-      backgroundColor: theme.colors.surface,
-      borderTopColor: theme.colors.border,
+      backgroundColor: colors.surface,
+      borderTopColor: colors.border,
       height: 60 + insets.bottom,
       paddingBottom: 8 + insets.bottom,
       paddingTop: 8,
@@ -198,8 +199,8 @@ export const MainTabNavigator = () => {
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarStyle: getTabBarStyle(route),
-        tabBarActiveTintColor: theme.colors.primary,
-        tabBarInactiveTintColor: theme.colors.textSecondary,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textSecondary,
         tabBarIcon: ({ color, size }) => {
           let iconName = 'help-circle-outline';
 

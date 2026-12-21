@@ -13,8 +13,11 @@ import { resolveChatMediaUrl } from '../../utils/chatMedia';
 import { pickMedia } from '../../utils/mediaPicker';
 import { extractErrorDetails } from '../../utils/errorHandler';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const IncidentReportScreen = () => { 
+export const IncidentReportScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('safety.report');
   const admin = useAdminValues();
   const INCIDENT_TYPES = admin.incidentTypeOptions;
@@ -122,11 +125,11 @@ export const IncidentReportScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Report Incident')}</Text>
         <View style={styles.backBtn} />
@@ -136,7 +139,7 @@ export const IncidentReportScreen = () => {
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           
           <View style={styles.alertBanner}>
-            <Icon name="shield-alert" size={20} color={theme.colors.error} />
+            <Icon name="shield-alert" size={20} color={_tc.error} />
             <Text style={styles.alertText}>
               {t('confidentialAlert', 'All reports are strictly confidential. In case of immediate physical danger, please contact local authorities (112) first.')}
             </Text>
@@ -148,10 +151,10 @@ export const IncidentReportScreen = () => {
                 <Icon name="flag-outline" size={22} color="#EF4444" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 11, color: theme.colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, fontWeight: '600' }}>
+                <Text style={{ fontSize: 11, color: _tc.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, fontWeight: '600' }}>
                   Reporting Companion
                 </Text>
-                <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary, marginTop: 2 }}>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: _tc.textPrimary, marginTop: 2 }}>
                   {companionName}
                 </Text>
               </View>
@@ -187,7 +190,7 @@ export const IncidentReportScreen = () => {
               <TextInput 
                 style={styles.input}
                 placeholder={t('placeholder.eGBooking4412Or', 'e.g., Booking #4412 or Companion name')}
-                placeholderTextColor={theme.colors.textSecondary}
+                placeholderTextColor={_tc.textSecondary}
                 value={bookingRef}
                 onChangeText={setBookingRef}
               />
@@ -200,7 +203,7 @@ export const IncidentReportScreen = () => {
               <TextInput 
                 style={styles.textArea}
                 placeholder={t('placeholder.PleaseDescribeE', 'Please describe exactly what happened...')}
-                placeholderTextColor={theme.colors.textSecondary}
+                placeholderTextColor={_tc.textSecondary}
                 value={description}
                 onChangeText={setDescription}
                 multiline
@@ -223,7 +226,7 @@ export const IncidentReportScreen = () => {
                       accessibilityRole="button" 
                       accessibilityLabel={t('a11yRemoveEvidence', 'Remove evidence')}
                     >
-                      <Icon name="close" size={12} color={theme.colors.background} />
+                      <Icon name="close" size={12} color={_tc.background} />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -237,12 +240,12 @@ export const IncidentReportScreen = () => {
               activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yUploadEvidence', 'Upload Evidence')}
             >
               {isUploadingEvidence ? (
-                <ActivityIndicator color={theme.colors.primary} />
+                <ActivityIndicator color={_tc.primary} />
               ) : (
                 <Icon 
                   name="camera-plus" 
                   size={24} 
-                  color={theme.colors.textSecondary} 
+                  color={_tc.textSecondary} 
                 />
               )}
               <Text style={styles.attachmentText}>
@@ -259,7 +262,7 @@ export const IncidentReportScreen = () => {
 
       <View style={styles.footer}>
         {submitError ? (
-          <Text accessibilityRole="alert" style={{ color: theme.colors.error, fontSize: 13, marginBottom: 8, textAlign: 'center' }}>
+          <Text accessibilityRole="alert" style={{ color: _tc.error, fontSize: 13, marginBottom: 8, textAlign: 'center' }}>
             {submitError}
           </Text>
         ) : null}
@@ -269,7 +272,7 @@ export const IncidentReportScreen = () => {
           disabled={isSubmitting || isUploadingEvidence}
           activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('a11ySubmitConfidentialReport', 'Submit Confidential Report')}
         >
-          <Icon name="alert-octagon" size={20} color={theme.colors.background} />
+          <Icon name="alert-octagon" size={20} color={_tc.background} />
           <Text style={styles.submitBtnText}>{t('submitBtn', 'Submit Confidential Report')}</Text>
         </TouchableOpacity>
       </View>
@@ -277,37 +280,37 @@ export const IncidentReportScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  scrollContent: { padding: 20 },
-  alertBanner: { flexDirection: 'row', backgroundColor: 'rgba(239, 68, 68, 0.1)', padding: 16, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.2)', marginBottom: 24 },
-  alertText: { flex: 1, fontSize: 13, color: theme.colors.error, marginLeft: 12, lineHeight: 18 },
-  sectionTitle: { fontSize: 12, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1, marginBottom: 16 },
-  typeContainer: { gap: 12, marginBottom: 24 },
-  typeItem: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.surface, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border },
-  typeItemActive: { borderColor: theme.colors.primary, backgroundColor: 'rgba(217, 119, 6, 0.05)' },
-  radioBox: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: theme.colors.textSecondary, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
-  radioBoxActive: { borderColor: theme.colors.primary },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.colors.primary },
-  typeLabel: { fontSize: 15, color: theme.colors.textSecondary, fontWeight: '500' },
-  typeLabelActive: { color: theme.colors.textPrimary, fontWeight: 'bold' },
-  formGroup: { marginBottom: 24 },
-  inputLabel: { fontSize: 12, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 0.5, marginBottom: 8 },
-  inputContainer: { backgroundColor: theme.colors.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 16 },
-  textAreaContainer: { paddingVertical: 12, minHeight: 120 },
-  input: { height: 48, color: theme.colors.textPrimary, fontSize: 15 },
-  textArea: { color: theme.colors.textPrimary, fontSize: 15, height: 100 },
-  thumbnailContainer: { position: 'relative', marginRight: 12 },
-  thumbnail: { width: 80, height: 80, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border },
-  removeThumbnailBtn: { position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: 10, backgroundColor: theme.colors.textPrimary, justifyContent: 'center', alignItems: 'center' },
-  attachmentBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderStyle: 'dashed', padding: 16, borderRadius: 12, gap: 8 },
-  attachmentText: { fontSize: 14, color: theme.colors.textSecondary, fontWeight: '500' },
-  helperText: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 6 },
-  footer: { padding: 20, paddingBottom: 32, backgroundColor: theme.colors.background, borderTopWidth: 1, borderTopColor: theme.colors.border },
-  submitBtn: { flexDirection: 'row', backgroundColor: theme.colors.error, height: 52, borderRadius: 26, justifyContent: 'center', alignItems: 'center', gap: 8 },
-  submitBtnDisabled: { opacity: 0.5 },
-  submitBtnText: { color: theme.colors.background, fontSize: 16, fontWeight: 'bold' }
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          scrollContent: { padding: 20 },
+          alertBanner: { flexDirection: 'row', backgroundColor: 'rgba(239, 68, 68, 0.1)', padding: 16, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.2)', marginBottom: 24 },
+          alertText: { flex: 1, fontSize: 13, color: _tc.error, marginLeft: 12, lineHeight: 18 },
+          sectionTitle: { fontSize: 12, fontWeight: 'bold', color: _tc.textSecondary, letterSpacing: 1, marginBottom: 16 },
+          typeContainer: { gap: 12, marginBottom: 24 },
+          typeItem: { flexDirection: 'row', alignItems: 'center', backgroundColor: _tc.surface, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: _tc.border },
+          typeItemActive: { borderColor: _tc.primary, backgroundColor: 'rgba(217, 119, 6, 0.05)' },
+          radioBox: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: _tc.textSecondary, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+          radioBoxActive: { borderColor: _tc.primary },
+          radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: _tc.primary },
+          typeLabel: { fontSize: 15, color: _tc.textSecondary, fontWeight: '500' },
+          typeLabelActive: { color: _tc.textPrimary, fontWeight: 'bold' },
+          formGroup: { marginBottom: 24 },
+          inputLabel: { fontSize: 12, fontWeight: 'bold', color: _tc.textSecondary, letterSpacing: 0.5, marginBottom: 8 },
+          inputContainer: { backgroundColor: _tc.surface, borderRadius: 12, borderWidth: 1, borderColor: _tc.border, paddingHorizontal: 16 },
+          textAreaContainer: { paddingVertical: 12, minHeight: 120 },
+          input: { height: 48, color: _tc.textPrimary, fontSize: 15 },
+          textArea: { color: _tc.textPrimary, fontSize: 15, height: 100 },
+          thumbnailContainer: { position: 'relative', marginRight: 12 },
+          thumbnail: { width: 80, height: 80, borderRadius: 8, borderWidth: 1, borderColor: _tc.border },
+          removeThumbnailBtn: { position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: 10, backgroundColor: _tc.textPrimary, justifyContent: 'center', alignItems: 'center' },
+          attachmentBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: _tc.surface, borderWidth: 1, borderColor: _tc.border, borderStyle: 'dashed', padding: 16, borderRadius: 12, gap: 8 },
+          attachmentText: { fontSize: 14, color: _tc.textSecondary, fontWeight: '500' },
+          helperText: { fontSize: 11, color: _tc.textSecondary, marginTop: 6 },
+          footer: { padding: 20, paddingBottom: 32, backgroundColor: _tc.background, borderTopWidth: 1, borderTopColor: _tc.border },
+          submitBtn: { flexDirection: 'row', backgroundColor: _tc.error, height: 52, borderRadius: 26, justifyContent: 'center', alignItems: 'center', gap: 8 },
+          submitBtnDisabled: { opacity: 0.5 },
+          submitBtnText: { color: _tc.background, fontSize: 16, fontWeight: 'bold' }
+        });

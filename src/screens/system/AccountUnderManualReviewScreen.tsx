@@ -9,8 +9,11 @@ import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAccountStatusStore } from '../../store/slices/accountStatusStore';
 import { useAuthStore } from '../../store/slices/authStore';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export const AccountUnderManualReviewScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('system.manualReview');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const reason = useAccountStatusStore((s) => s.reason);
@@ -25,11 +28,11 @@ export const AccountUnderManualReviewScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.content}>
         <View style={styles.iconContainer}>
-          <Icon name="clipboard-search-outline" size={72} color={theme.colors.primary} />
+          <Icon name="clipboard-search-outline" size={72} color={_tc.primary} />
         </View>
 
         <Text style={styles.title}>{t('title', 'Under Review')}</Text>
@@ -38,7 +41,7 @@ export const AccountUnderManualReviewScreen = () => {
         </Text>
 
         <View style={styles.infoBox}>
-          <Icon name="clock-outline" size={20} color={theme.colors.textSecondary} />
+          <Icon name="clock-outline" size={20} color={_tc.textSecondary} />
           <Text style={styles.infoText}>
             {reviewStatus ? `Status: ${reviewStatus}` : t('info', 'This process usually takes 24-48 hours.')}
           </Text>
@@ -70,80 +73,80 @@ export const AccountUnderManualReviewScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  content: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  iconContainer: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: 'rgba(212, 175, 55, 0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 32,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.3)',
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    marginBottom: 16,
-    textAlign: 'center',
-  },
-  message: {
-    fontSize: 16,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 24,
-    marginBottom: 24,
-  },
-  infoBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 12,
-    gap: 8,
-  },
-  infoText: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-  },
-  footer: {
-    padding: 24,
-    gap: 16,
-  },
-  primaryButton: {
-    backgroundColor: theme.colors.primary,
-    height: 56,
-    borderRadius: 28,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    color: theme.colors.background,
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  secondaryButton: {
-    height: 56,
-    borderRadius: 28,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  secondaryButtonText: {
-    color: theme.colors.textSecondary,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          container: {
+            flex: 1,
+            backgroundColor: _tc.background,
+          },
+          content: {
+            flex: 1,
+            justifyContent: 'center',
+            alignItems: 'center',
+            paddingHorizontal: 24,
+          },
+          iconContainer: {
+            width: 120,
+            height: 120,
+            borderRadius: 60,
+            backgroundColor: 'rgba(212, 175, 55, 0.1)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginBottom: 32,
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.3)',
+          },
+          title: {
+            fontSize: 24,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginBottom: 16,
+            textAlign: 'center',
+          },
+          message: {
+            fontSize: 16,
+            color: _tc.textSecondary,
+            textAlign: 'center',
+            lineHeight: 24,
+            marginBottom: 24,
+          },
+          infoBox: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: _tc.subtleTint,
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+            borderRadius: 12,
+            gap: 8,
+          },
+          infoText: {
+            color: _tc.textSecondary,
+            fontSize: 14,
+          },
+          footer: {
+            padding: 24,
+            gap: 16,
+          },
+          primaryButton: {
+            backgroundColor: _tc.primary,
+            height: 56,
+            borderRadius: 28,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          primaryButtonText: {
+            color: _tc.background,
+            fontSize: 16,
+            fontWeight: 'bold',
+          },
+          secondaryButton: {
+            height: 56,
+            borderRadius: 28,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          secondaryButtonText: {
+            color: _tc.textSecondary,
+            fontSize: 16,
+            fontWeight: '600',
+          },
+        });

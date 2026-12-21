@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { theme } from '../../theme';
 import { useTranslation } from 'react-i18next';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 interface OTPInputProps {
   length?: number;
@@ -24,6 +25,8 @@ export const OTPInput = ({
   autoFocus = true,
   error = false,
 }: OTPInputProps) => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const inputRef = useRef<TextInput>(null);
   const [isFocused, setIsFocused] = useState(false);
   const { t } = useTranslation();
@@ -87,55 +90,55 @@ export const OTPInput = ({
   );
 };
 
-const styles = StyleSheet.create({
-  container: { alignSelf: 'stretch' },
-  hiddenInput: {
-    position: 'absolute',
-    width: 1,
-    height: 1,
-    opacity: 0,
-  },
-  boxes: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  box: {
-    flex: 1,
-    aspectRatio: 0.85,
-    maxWidth: 54,
-    height: 60,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: theme.colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  boxFilled: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.background,
-  },
-  boxActive: {
-    borderColor: theme.colors.primary,
-    shadowColor: theme.colors.primary,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  boxError: {
-    borderColor: theme.colors.error,
-  },
-  digit: {
-    fontSize: 24,
-    color: theme.colors.textPrimary,
-    fontWeight: '600',
-  },
-  cursor: {
-    width: 2,
-    height: 24,
-    backgroundColor: theme.colors.primary,
-    borderRadius: 1,
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          container: { alignSelf: 'stretch' },
+          hiddenInput: {
+            position: 'absolute',
+            width: 1,
+            height: 1,
+            opacity: 0,
+          },
+          boxes: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            gap: 8,
+          },
+          box: {
+            flex: 1,
+            aspectRatio: 0.85,
+            maxWidth: 54,
+            height: 60,
+            backgroundColor: _tc.surface,
+            borderRadius: 12,
+            borderWidth: 1.5,
+            borderColor: _tc.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          boxFilled: {
+            borderColor: _tc.primary,
+            backgroundColor: _tc.background,
+          },
+          boxActive: {
+            borderColor: _tc.primary,
+            shadowColor: _tc.primary,
+            shadowOffset: { width: 0, height: 0 },
+            shadowOpacity: 0.3,
+            shadowRadius: 8,
+            elevation: 4,
+          },
+          boxError: {
+            borderColor: _tc.error,
+          },
+          digit: {
+            fontSize: 24,
+            color: _tc.textPrimary,
+            fontWeight: '600',
+          },
+          cursor: {
+            width: 2,
+            height: 24,
+            backgroundColor: _tc.primary,
+            borderRadius: 1,
+          },
+        });

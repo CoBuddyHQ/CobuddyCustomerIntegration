@@ -9,6 +9,7 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useAdminValues } from '../../config/adminValues';
 import { supportApi } from '../../services/api';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const TICKET_ICONS: Record<string, string> = {
   payment: 'credit-card-outline',
@@ -31,7 +32,9 @@ function resolveTicketIcon(code: string): string {
   return hit ? TICKET_ICONS[hit] : 'help-circle-outline';
 }
 
-export const CreateSupportTicketScreen = () => { 
+export const CreateSupportTicketScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('support.createTicket');
   const admin = useAdminValues();
 
@@ -94,11 +97,11 @@ export const CreateSupportTicketScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Create Ticket')}</Text>
         <View style={styles.backBtn} />
@@ -119,14 +122,14 @@ export const CreateSupportTicketScreen = () => {
                 <Icon 
                   name={cat.icon} 
                   size={24} 
-                  color={selectedCategory === cat.id ? theme.colors.primary : theme.colors.textSecondary} 
+                  color={selectedCategory === cat.id ? _tc.primary : _tc.textSecondary} 
                 />
                 <Text style={[styles.categoryLabel, selectedCategory === cat.id && styles.categoryLabelActive]}>
                   {cat.label}
                 </Text>
                 {selectedCategory === cat.id && (
                   <View style={styles.checkBadge}>
-                    <Icon name="check" size={14} color={theme.colors.background} />
+                    <Icon name="check" size={14} color={_tc.background} />
                   </View>
                 )}
               </TouchableOpacity>
@@ -139,7 +142,7 @@ export const CreateSupportTicketScreen = () => {
               <TextInput 
                 style={styles.input}
                 placeholder={t('placeholder.BrieflyDescribe', 'Briefly describe the issue')}
-                placeholderTextColor={theme.colors.textSecondary}
+                placeholderTextColor={_tc.textSecondary}
                 value={subject}
                 onChangeText={setSubject}
               />
@@ -152,7 +155,7 @@ export const CreateSupportTicketScreen = () => {
               <TextInput 
                 style={styles.textArea}
                 placeholder={t('placeholder.ProvideAsManyDe', 'Provide as many details as possible so we can help you faster...')}
-                placeholderTextColor={theme.colors.textSecondary}
+                placeholderTextColor={_tc.textSecondary}
                 value={description}
                 onChangeText={setDescription}
                 multiline
@@ -164,7 +167,7 @@ export const CreateSupportTicketScreen = () => {
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>{t('attachmentsOptional', 'ATTACHMENTS')}</Text>
             <View style={styles.attachmentBtn}>
-              <Icon name="camera-off-outline" size={24} color={theme.colors.textSecondary} />
+              <Icon name="camera-off-outline" size={24} color={_tc.textSecondary} />
               <Text style={styles.attachmentText}>{t('attachmentsUnavailable', 'File attachments are unavailable in this app build. No file will be added.')}</Text>
             </View>
           </View>
@@ -189,38 +192,38 @@ export const CreateSupportTicketScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  
-  scrollContent: { padding: 20, paddingBottom: 40 },
-  
-  sectionTitle: { fontSize: 12, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1.5, marginBottom: 16 },
-  
-  categoriesContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 32 },
-  categoryCard: { width: '48%', backgroundColor: theme.colors.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: theme.colors.border, position: 'relative' },
-  categoryCardActive: { borderColor: theme.colors.primary, backgroundColor: 'rgba(212, 175, 55, 0.05)' },
-  categoryLabel: { fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary, marginTop: 12, lineHeight: 18 },
-  categoryLabelActive: { color: theme.colors.primary },
-  checkBadge: { position: 'absolute', top: 12, right: 12, width: 20, height: 20, borderRadius: 10, backgroundColor: theme.colors.primary, justifyContent: 'center', alignItems: 'center' },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          
+          scrollContent: { padding: 20, paddingBottom: 40 },
+          
+          sectionTitle: { fontSize: 12, fontWeight: 'bold', color: _tc.textSecondary, letterSpacing: 1.5, marginBottom: 16 },
+          
+          categoriesContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 32 },
+          categoryCard: { width: '48%', backgroundColor: _tc.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: _tc.border, position: 'relative' },
+          categoryCardActive: { borderColor: _tc.primary, backgroundColor: 'rgba(212, 175, 55, 0.05)' },
+          categoryLabel: { fontSize: 13, fontWeight: '600', color: _tc.textPrimary, marginTop: 12, lineHeight: 18 },
+          categoryLabelActive: { color: _tc.primary },
+          checkBadge: { position: 'absolute', top: 12, right: 12, width: 20, height: 20, borderRadius: 10, backgroundColor: _tc.primary, justifyContent: 'center', alignItems: 'center' },
 
-  formGroup: { marginBottom: 24 },
-  inputLabel: { fontSize: 12, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1.5, marginBottom: 8 },
-  inputContainer: { backgroundColor: theme.colors.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border },
-  input: { height: 50, paddingHorizontal: 16, color: theme.colors.textPrimary, fontSize: 15 },
-  
-  textAreaContainer: { height: 120 },
-  textArea: { flex: 1, padding: 16, color: theme.colors.textPrimary, fontSize: 15 },
+          formGroup: { marginBottom: 24 },
+          inputLabel: { fontSize: 12, fontWeight: 'bold', color: _tc.textSecondary, letterSpacing: 1.5, marginBottom: 8 },
+          inputContainer: { backgroundColor: _tc.surface, borderRadius: 12, borderWidth: 1, borderColor: _tc.border },
+          input: { height: 50, paddingHorizontal: 16, color: _tc.textPrimary, fontSize: 15 },
+          
+          textAreaContainer: { height: 120 },
+          textArea: { flex: 1, padding: 16, color: _tc.textPrimary, fontSize: 15 },
 
-  attachmentBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.surface, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: theme.colors.border, borderStyle: 'dashed', gap: 12 },
-  attachmentBtnActive: { borderColor: theme.colors.primary, backgroundColor: 'rgba(212, 175, 55, 0.05)', borderStyle: 'solid' },
-  attachmentText: { flex: 1, fontSize: 14, fontWeight: '500', color: theme.colors.textSecondary, lineHeight: 20 },
-  submitError: { color: theme.colors.error, fontSize: 13, textAlign: 'center', marginBottom: 12 },
+          attachmentBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: _tc.surface, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: _tc.border, borderStyle: 'dashed', gap: 12 },
+          attachmentBtnActive: { borderColor: _tc.primary, backgroundColor: 'rgba(212, 175, 55, 0.05)', borderStyle: 'solid' },
+          attachmentText: { flex: 1, fontSize: 14, fontWeight: '500', color: _tc.textSecondary, lineHeight: 20 },
+          submitError: { color: _tc.error, fontSize: 13, textAlign: 'center', marginBottom: 12 },
 
-  footer: { padding: 20, paddingBottom: 32, borderTopWidth: 1, borderTopColor: theme.colors.border, backgroundColor: theme.colors.background },
-  submitBtn: { backgroundColor: theme.colors.primary, paddingVertical: 16, borderRadius: 16, alignItems: 'center' },
-  submitBtnDisabled: { opacity: 0.5 },
-  submitBtnText: { fontSize: 16, fontWeight: 'bold', color: theme.colors.background }
-});
+          footer: { padding: 20, paddingBottom: 32, borderTopWidth: 1, borderTopColor: _tc.border, backgroundColor: _tc.background },
+          submitBtn: { backgroundColor: _tc.primary, paddingVertical: 16, borderRadius: 16, alignItems: 'center' },
+          submitBtnDisabled: { opacity: 0.5 },
+          submitBtnText: { fontSize: 16, fontWeight: 'bold', color: _tc.background }
+        });

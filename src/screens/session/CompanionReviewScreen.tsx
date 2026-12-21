@@ -11,8 +11,11 @@ import { reviewsApi } from '../../services/api';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const CompanionReviewScreen = () => { 
+export const CompanionReviewScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const preview = useSessionPreview();
   const { t } = useTranslation('session.companionReview');
   const admin = useAdminValues();
@@ -67,7 +70,7 @@ export const CompanionReviewScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       
       <View style={styles.header}>
         <TouchableOpacity 
@@ -76,7 +79,7 @@ export const CompanionReviewScreen = () => {
           accessibilityRole="button"
           accessibilityLabel="Close"
         >
-          <Icon name="close" size={24} color={theme.colors.textPrimary} />
+          <Icon name="close" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Leave a Review')}</Text>
         <TouchableOpacity 
@@ -107,7 +110,7 @@ export const CompanionReviewScreen = () => {
                   <Icon 
                     name={rating >= star ? 'star' : 'star-outline'} 
                     size={48} 
-                    color={rating >= star ? theme.colors.primary : theme.colors.textSecondary} 
+                    color={rating >= star ? _tc.primary : _tc.textSecondary} 
                   />
                 </TouchableOpacity>
               ))}
@@ -161,7 +164,7 @@ export const CompanionReviewScreen = () => {
             <TextInput
               style={styles.textArea}
               placeholder={t('placeholder.PublicReview', 'Share your experience to help the community...')}
-              placeholderTextColor={theme.colors.textSecondary}
+              placeholderTextColor={_tc.textSecondary}
               multiline
               numberOfLines={4}
               value={publicReview}
@@ -176,7 +179,7 @@ export const CompanionReviewScreen = () => {
             <TextInput
               style={styles.textArea}
               placeholder={t('placeholder.PrivateFeedback', 'Any private comments or safety concerns...')}
-              placeholderTextColor={theme.colors.textSecondary}
+              placeholderTextColor={_tc.textSecondary}
               multiline
               numberOfLines={3}
               value={privateFeedback}
@@ -203,32 +206,32 @@ export const CompanionReviewScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  iconBtn: { padding: 8, backgroundColor: theme.colors.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border },
-  skipBtn: { fontSize: 15, fontWeight: 'bold', color: theme.colors.textSecondary, paddingHorizontal: 8 },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  content: { padding: 20 },
-  ratingSection: { alignItems: 'center', marginVertical: 24 },
-  avatarPlaceholder: { width: 80, height: 80, borderRadius: 40, backgroundColor: theme.colors.surface, justifyContent: 'center', alignItems: 'center', marginBottom: 16, borderWidth: 1, borderColor: theme.colors.border },
-  avatarInitials: { fontSize: 32, fontWeight: 'bold', color: theme.colors.primary },
-  question: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary, textAlign: 'center', marginBottom: 20 },
-  starsRow: { flexDirection: 'row', gap: 12 },
-  starBtn: { padding: 4 },
-  tagsSection: { marginBottom: 24 },
-  tagsHeader: { fontSize: 13, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 0.5, marginBottom: 12, marginTop: 8 },
-  tagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  tagBadge: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border },
-  tagBadgeSelectedPraise: { backgroundColor: 'rgba(217, 119, 6, 0.15)', borderColor: theme.colors.primary },
-  tagBadgeSelectedConcern: { backgroundColor: 'rgba(239, 68, 68, 0.15)', borderColor: theme.colors.error },
-  tagText: { fontSize: 13, color: theme.colors.textSecondary, fontWeight: '500' },
-  tagTextSelected: { color: theme.colors.textPrimary, fontWeight: 'bold' },
-  inputGroup: { marginBottom: 20 },
-  inputLabel: { fontSize: 12, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 0.5, marginBottom: 8 },
-  textArea: { backgroundColor: theme.colors.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, padding: 16, color: theme.colors.textPrimary, fontSize: 15, minHeight: 100 },
-  footer: { padding: 16, backgroundColor: theme.colors.background, borderTopWidth: 1, borderTopColor: theme.colors.border },
-  submitBtn: { backgroundColor: theme.colors.primary, height: 52, borderRadius: 26, justifyContent: 'center', alignItems: 'center' },
-  submitBtnDisabled: { opacity: 0.5 },
-  submitBtnText: { color: theme.colors.background, fontSize: 16, fontWeight: 'bold' }
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          iconBtn: { padding: 8, backgroundColor: _tc.surface, borderRadius: 12, borderWidth: 1, borderColor: _tc.border },
+          skipBtn: { fontSize: 15, fontWeight: 'bold', color: _tc.textSecondary, paddingHorizontal: 8 },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          content: { padding: 20 },
+          ratingSection: { alignItems: 'center', marginVertical: 24 },
+          avatarPlaceholder: { width: 80, height: 80, borderRadius: 40, backgroundColor: _tc.surface, justifyContent: 'center', alignItems: 'center', marginBottom: 16, borderWidth: 1, borderColor: _tc.border },
+          avatarInitials: { fontSize: 32, fontWeight: 'bold', color: _tc.primary },
+          question: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary, textAlign: 'center', marginBottom: 20 },
+          starsRow: { flexDirection: 'row', gap: 12 },
+          starBtn: { padding: 4 },
+          tagsSection: { marginBottom: 24 },
+          tagsHeader: { fontSize: 13, fontWeight: 'bold', color: _tc.textSecondary, letterSpacing: 0.5, marginBottom: 12, marginTop: 8 },
+          tagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+          tagBadge: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: _tc.surface, borderWidth: 1, borderColor: _tc.border },
+          tagBadgeSelectedPraise: { backgroundColor: 'rgba(217, 119, 6, 0.15)', borderColor: _tc.primary },
+          tagBadgeSelectedConcern: { backgroundColor: 'rgba(239, 68, 68, 0.15)', borderColor: _tc.error },
+          tagText: { fontSize: 13, color: _tc.textSecondary, fontWeight: '500' },
+          tagTextSelected: { color: _tc.textPrimary, fontWeight: 'bold' },
+          inputGroup: { marginBottom: 20 },
+          inputLabel: { fontSize: 12, fontWeight: 'bold', color: _tc.textSecondary, letterSpacing: 0.5, marginBottom: 8 },
+          textArea: { backgroundColor: _tc.surface, borderRadius: 12, borderWidth: 1, borderColor: _tc.border, padding: 16, color: _tc.textPrimary, fontSize: 15, minHeight: 100 },
+          footer: { padding: 16, backgroundColor: _tc.background, borderTopWidth: 1, borderTopColor: _tc.border },
+          submitBtn: { backgroundColor: _tc.primary, height: 52, borderRadius: 26, justifyContent: 'center', alignItems: 'center' },
+          submitBtnDisabled: { opacity: 0.5 },
+          submitBtnText: { color: _tc.background, fontSize: 16, fontWeight: 'bold' }
+        });

@@ -12,11 +12,12 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useNotificationBannerStore } from '../../services/notifications/notificationBannerStore';
 import { routeCustomerNotificationTap } from '../../services/notifications/notificationRouter';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-function getVisuals(category?: string): { icon: string; accent: string; label: string } {
+function getVisuals(category: string | undefined, tc: ThemeColors): { icon: string; accent: string; label: string } {
   const key = String(category || '').toLowerCase();
   if (key.includes('request') || key.includes('booking')) {
-    return { icon: 'calendar-check', accent: theme.colors.primary, label: 'BOOKING' };
+    return { icon: 'calendar-check', accent: tc.primary, label: 'BOOKING' };
   }
   if (key.includes('chat') || key.includes('message')) {
     return { icon: 'chat-processing', accent: '#60A5FA', label: 'MESSAGE' };
@@ -31,12 +32,14 @@ function getVisuals(category?: string): { icon: string; accent: string; label: s
     return { icon: 'wallet', accent: '#22C55E', label: 'PAYMENT' };
   }
   if (key.includes('kyc') || key.includes('verif')) {
-    return { icon: 'shield-check', accent: theme.colors.primary, label: 'VERIFICATION' };
+    return { icon: 'shield-check', accent: tc.primary, label: 'VERIFICATION' };
   }
-  return { icon: 'bell-ring', accent: theme.colors.primary, label: 'COBUDDY' };
+  return { icon: 'bell-ring', accent: tc.primary, label: 'COBUDDY' };
 }
 
 export const NotificationBannerHost: React.FC = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const insets = useSafeAreaInsets();
   const current = useNotificationBannerStore((s) => s.current);
   const dismissBanner = useNotificationBannerStore((s) => s.dismissBanner);
@@ -93,7 +96,7 @@ export const NotificationBannerHost: React.FC = () => {
   }, [current?.id, current?.createdAt, animateDismiss, opacity, translateY]);
 
   if (!current) return null;
-  const visual = getVisuals(current.category);
+  const visual = getVisuals(current.category, _tc);
 
   const handlePress = () => {
     const payload = current.data || { category: current.category };
@@ -138,7 +141,7 @@ export const NotificationBannerHost: React.FC = () => {
             accessibilityRole="button"
             accessibilityLabel="Dismiss notification"
           >
-            <Icon name="close" size={18} color={theme.colors.textSecondary} />
+            <Icon name="close" size={18} color={_tc.textSecondary} />
           </TouchableOpacity>
           <View style={[styles.viewPill, { borderColor: `${visual.accent}66` }]}>
             <Text style={[styles.viewText, { color: visual.accent }]}>View</Text>
@@ -149,52 +152,52 @@ export const NotificationBannerHost: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  wrap: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    zIndex: 9999,
-    elevation: 20,
-  },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: '#121826',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.30)',
-    borderLeftWidth: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.45,
-    shadowRadius: 16,
-    elevation: 16,
-  },
-  iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  content: { flex: 1 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
-  badge: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
-  time: { fontSize: 10, color: theme.colors.textSecondary },
-  title: { fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary },
-  body: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2, lineHeight: 16 },
-  actions: { alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 },
-  viewPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 999,
-    borderWidth: 1,
-    backgroundColor: 'rgba(212,175,55,0.08)',
-  },
-  viewText: { fontSize: 11, fontWeight: '700' },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          wrap: {
+            position: 'absolute',
+            left: 12,
+            right: 12,
+            zIndex: 9999,
+            elevation: 20,
+          },
+          card: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            backgroundColor: '#121826',
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.30)',
+            borderLeftWidth: 4,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 8 },
+            shadowOpacity: 0.45,
+            shadowRadius: 16,
+            elevation: 16,
+          },
+          iconBox: {
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            borderWidth: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          content: { flex: 1 },
+          metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
+          badge: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
+          time: { fontSize: 10, color: _tc.textSecondary },
+          title: { fontSize: 14, fontWeight: '700', color: _tc.textPrimary },
+          body: { fontSize: 12, color: _tc.textSecondary, marginTop: 2, lineHeight: 16 },
+          actions: { alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 },
+          viewPill: {
+            paddingHorizontal: 10,
+            paddingVertical: 3,
+            borderRadius: 999,
+            borderWidth: 1,
+            backgroundColor: 'rgba(212,175,55,0.08)',
+          },
+          viewText: { fontSize: 11, fontWeight: '700' },
+        });

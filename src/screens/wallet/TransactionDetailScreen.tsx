@@ -10,9 +10,11 @@ import { walletApi } from '../../services/api';
 import type { Transaction } from '../../services/api/wallet.api';
 import { RootStackParamList } from '../../types/navigation';
 import { isTransactionSettled, normalizeTransactionState } from '../../utils/walletPresentation';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-
-export const TransactionDetailScreen = () => { 
+export const TransactionDetailScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('wallet.transactionDetail');
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'TransactionDetailScreen'>>();
@@ -32,16 +34,16 @@ export const TransactionDetailScreen = () => {
   if (isLoading) {
     return (
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+        <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
         <View style={styles.header}>
           <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-            <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+            <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>{t('headerTitle', 'Transaction Details')}</Text>
           <View style={styles.backBtn} />
         </View>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <ActivityIndicator size="large" color={_tc.primary} />
         </View>
       </SafeAreaView>
     );
@@ -51,17 +53,17 @@ export const TransactionDetailScreen = () => {
 
     return (
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+        <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
         <View style={styles.header}>
           <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-            <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+            <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>{t('headerTitle', 'Transaction Details')}</Text>
           <View style={styles.backBtn} />
         </View>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-          <Icon name="receipt" size={48} color={theme.colors.textSecondary} />
-          <Text style={{ fontSize: 15, color: theme.colors.textSecondary }}>{t('emptyTextNotFound', 'Transaction not found.')}</Text>
+          <Icon name="receipt" size={48} color={_tc.textSecondary} />
+          <Text style={{ fontSize: 15, color: _tc.textSecondary }}>{t('emptyTextNotFound', 'Transaction not found.')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -70,10 +72,10 @@ export const TransactionDetailScreen = () => {
   const transactionState = normalizeTransactionState(tx.status);
   const isSettled = isTransactionSettled(tx.status);
   const statusColor = transactionState === 'failed'
-    ? theme.colors.error
+    ? _tc.error
     : isSettled
-      ? theme.colors.success
-      : theme.colors.warning;
+      ? _tc.success
+      : _tc.warning;
 
   const anyTx = tx as any;
   const createdDate = anyTx.createdAt ? new Date(anyTx.createdAt) : null;
@@ -96,11 +98,11 @@ export const TransactionDetailScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Transaction Details')}</Text>
         <View style={styles.backBtn} />
@@ -113,7 +115,7 @@ export const TransactionDetailScreen = () => {
             <View style={styles.heroGlow} />
             <View style={styles.heroTop}>
                 <View style={styles.iconWrap}>
-                    <Icon name="receipt" size={28} color={theme.colors.primary} />
+                    <Icon name="receipt" size={28} color={_tc.primary} />
                 </View>
                 <View style={styles.refBlock}>
                     <Text style={styles.refLabel}>{t('refLabel', 'TRANSACTION ID')}</Text>
@@ -128,7 +130,7 @@ export const TransactionDetailScreen = () => {
             <Text style={[styles.heroAmount, isSettled && isPositive && styles.heroAmountPos]}>{displayAmount}</Text>
 
             <View style={styles.verifiedBanner}>
-                <Icon name="information-outline" size={16} color={theme.colors.textSecondary} />
+                <Icon name="information-outline" size={16} color={_tc.textSecondary} />
                 <View style={styles.verifiedMeta}>
                     <Text style={styles.verifiedTitle}>{t('verifiedTitle', 'Verified Transaction')}</Text>
                     <Text style={styles.verifiedSub}>{t('verifiedSub', 'Recorded and verified in your CoBuddy Wallet transaction ledger.')}</Text>
@@ -146,7 +148,7 @@ export const TransactionDetailScreen = () => {
                 { icon: 'credit-card-outline', label: t('txDetail.paymentSource', 'Payment Source'), value: displaySource },
             ].map((row, i, arr) => (
                 <View key={row.label} style={[styles.infoRow, i !== arr.length - 1 && styles.infoBorder]}>
-                    <Icon name={row.icon} size={18} color={theme.colors.textSecondary} />
+                    <Icon name={row.icon} size={18} color={_tc.textSecondary} />
                     <Text style={styles.infoLabel}>{row.label}</Text>
                     <Text style={styles.infoValue}>{row.value}</Text>
                 </View>
@@ -158,12 +160,12 @@ export const TransactionDetailScreen = () => {
             <View style={styles.card}>
                 <Text style={styles.sectionTitle}>{t('sessionTitle', 'SESSION DETAILS')}</Text>
                 <View style={[styles.infoRow, styles.infoBorder]}>
-                    <Icon name="account-outline" size={18} color={theme.colors.primary} />
+                    <Icon name="account-outline" size={18} color={_tc.primary} />
                     <Text style={styles.infoLabel}>{t('infoCompanion', 'Companion')}</Text>
                     <Text style={styles.infoValue}>{displayCompanion}</Text>
                 </View>
                 <View style={styles.infoRow}>
-                    <Icon name="timer-sand" size={18} color={theme.colors.primary} />
+                    <Icon name="timer-sand" size={18} color={_tc.primary} />
                     <Text style={styles.infoLabel}>{t('infoDuration', 'Duration')}</Text>
                     <Text style={styles.infoValue}>{displayDuration}</Text>
                 </View>
@@ -189,7 +191,7 @@ export const TransactionDetailScreen = () => {
 
         
         <TouchableOpacity style={styles.downloadBtn} activeOpacity={0.8} onPress={handleDownload} accessibilityRole="button" accessibilityLabel={t('a11yDownloadReceipt', 'Download Receipt')}>
-            <Icon name="download" size={20} color={theme.colors.surface} />
+            <Icon name="download" size={20} color={_tc.surface} />
             <Text style={styles.downloadBtnText}>{t('downloadBtn', 'Download Receipt')}</Text>
         </TouchableOpacity>
         
@@ -198,46 +200,46 @@ export const TransactionDetailScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
 
-  scrollContent: { padding: 16, paddingBottom: 40, gap: 16 },
+          scrollContent: { padding: 16, paddingBottom: 40, gap: 16 },
 
-  heroCard: { backgroundColor: theme.colors.surface, borderRadius: 24, padding: 20, borderWidth: 1, borderColor: theme.colors.border, overflow: 'hidden' },
-  heroGlow: { position: 'absolute', top: -50, right: -20, width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(212, 175, 55, 0.05)' },
-  heroTop: { flexDirection: 'row', gap: 16, marginBottom: 16 },
-  iconWrap: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center' },
-  refBlock: { flex: 1, justifyContent: 'center', gap: 4 },
-  refLabel: { fontSize: 10, fontWeight: '600', color: theme.colors.textSecondary, letterSpacing: 1 },
-  refValue: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary },
-  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255, 255, 255, 0.06)', alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  statusBadgeText: { fontSize: 11, fontWeight: 'bold', color: theme.colors.success },
-  heroAmount: { fontSize: 36, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 20 },
-  heroAmountPos: { color: theme.colors.success },
-  
-  verifiedBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255, 255, 255, 0.04)', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border },
-  verifiedMeta: { flex: 1 },
-  verifiedTitle: { fontSize: 13, fontWeight: 'bold', color: theme.colors.textPrimary },
-  verifiedSub: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 2 },
+          heroCard: { backgroundColor: _tc.surface, borderRadius: 24, padding: 20, borderWidth: 1, borderColor: _tc.border, overflow: 'hidden' },
+          heroGlow: { position: 'absolute', top: -50, right: -20, width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(212, 175, 55, 0.05)' },
+          heroTop: { flexDirection: 'row', gap: 16, marginBottom: 16 },
+          iconWrap: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center' },
+          refBlock: { flex: 1, justifyContent: 'center', gap: 4 },
+          refLabel: { fontSize: 10, fontWeight: '600', color: _tc.textSecondary, letterSpacing: 1 },
+          refValue: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary },
+          statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: _tc.subtleTint, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+          statusBadgeText: { fontSize: 11, fontWeight: 'bold', color: _tc.success },
+          heroAmount: { fontSize: 36, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 20 },
+          heroAmountPos: { color: _tc.success },
+          
+          verifiedBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: _tc.subtleTint, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: _tc.border },
+          verifiedMeta: { flex: 1 },
+          verifiedTitle: { fontSize: 13, fontWeight: 'bold', color: _tc.textPrimary },
+          verifiedSub: { fontSize: 11, color: _tc.textSecondary, marginTop: 2 },
 
-  card: { backgroundColor: theme.colors.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: theme.colors.border },
-  sectionTitle: { fontSize: 11, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1, marginBottom: 16 },
-  infoRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 12 },
-  infoBorder: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  infoLabel: { flex: 1, fontSize: 14, color: theme.colors.textSecondary },
-  infoValue: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
+          card: { backgroundColor: _tc.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: _tc.border },
+          sectionTitle: { fontSize: 11, fontWeight: 'bold', color: _tc.textSecondary, letterSpacing: 1, marginBottom: 16 },
+          infoRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 12 },
+          infoBorder: { borderBottomWidth: 1, borderBottomColor: _tc.border },
+          infoLabel: { flex: 1, fontSize: 14, color: _tc.textSecondary },
+          infoValue: { fontSize: 14, fontWeight: '600', color: _tc.textPrimary },
 
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12 },
-  summaryBorder: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  summaryLabel: { fontSize: 14, color: theme.colors.textSecondary },
-  summaryValue: { fontSize: 14, fontWeight: '500', color: theme.colors.textPrimary },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 16, marginTop: 4, borderTopWidth: 1, borderTopColor: 'rgba(212, 175, 55, 0.2)' },
-  totalLabel: { fontSize: 15, fontWeight: 'bold', color: theme.colors.textPrimary },
-  totalValue: { fontSize: 18, fontWeight: 'bold', color: theme.colors.primary },
+          summaryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12 },
+          summaryBorder: { borderBottomWidth: 1, borderBottomColor: _tc.border },
+          summaryLabel: { fontSize: 14, color: _tc.textSecondary },
+          summaryValue: { fontSize: 14, fontWeight: '500', color: _tc.textPrimary },
+          totalRow: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 16, marginTop: 4, borderTopWidth: 1, borderTopColor: 'rgba(212, 175, 55, 0.2)' },
+          totalLabel: { fontSize: 15, fontWeight: 'bold', color: _tc.textPrimary },
+          totalValue: { fontSize: 18, fontWeight: 'bold', color: _tc.primary },
 
-  downloadBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: theme.colors.primary, paddingVertical: 16, borderRadius: 16, marginTop: 8 },
-  downloadBtnText: { fontSize: 15, fontWeight: 'bold', color: theme.colors.surface },
-});
+          downloadBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: _tc.primary, paddingVertical: 16, borderRadius: 16, marginTop: 8 },
+          downloadBtnText: { fontSize: 15, fontWeight: 'bold', color: _tc.surface },
+        });

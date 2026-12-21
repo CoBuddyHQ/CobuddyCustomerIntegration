@@ -10,8 +10,11 @@ import { supportApi } from '../../services/api';
 import type { SupportTicket } from '../../services/api/support.api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const SupportCenterScreen = () => { 
+export const SupportCenterScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('support.supportCenter');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -47,11 +50,11 @@ export const SupportCenterScreen = () => {
 
   const getStatusColor = (status: string) => {
     switch(status) {
-      case 'open': return theme.colors.error;
-      case 'in_progress': return theme.colors.primary;
-      case 'resolved': return theme.colors.success;
-      case 'closed': return theme.colors.textSecondary;
-      default: return theme.colors.textSecondary;
+      case 'open': return _tc.error;
+      case 'in_progress': return _tc.primary;
+      case 'resolved': return _tc.success;
+      case 'closed': return _tc.textSecondary;
+      default: return _tc.textSecondary;
     }
   };
 
@@ -76,15 +79,15 @@ export const SupportCenterScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Support Tickets')}</Text>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.navigate('HelpCenterScreen')} accessibilityRole="button" accessibilityLabel={t('a11yHelp', 'Help')}>
-          <Icon name="help-circle-outline" size={24} color={theme.colors.primary} />
+          <Icon name="help-circle-outline" size={24} color={_tc.primary} />
         </TouchableOpacity>
       </View>
 
@@ -109,16 +112,16 @@ export const SupportCenterScreen = () => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={isRefreshing} onRefresh={() => loadTickets(true)} tintColor={theme.colors.primary} />
+          <RefreshControl refreshing={isRefreshing} onRefresh={() => loadTickets(true)} tintColor={_tc.primary} />
         }
       >
         {isLoading ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 60 }}>
-            <ActivityIndicator size="large" color={theme.colors.primary} />
+            <ActivityIndicator size="large" color={_tc.primary} />
           </View>
         ) : filteredTickets.length === 0 ? (
           <View style={styles.emptyState}>
-            <Icon name="ticket-confirmation-outline" size={48} color={theme.colors.textSecondary} style={{opacity: 0.5, marginBottom: 16}} />
+            <Icon name="ticket-confirmation-outline" size={48} color={_tc.textSecondary} style={{opacity: 0.5, marginBottom: 16}} />
             <Text style={styles.emptyTitle}>{t('noTickets', 'No {{tab}} tickets', { tab: activeTab.toLowerCase() })}</Text>
             <Text style={styles.emptySub}>{t('emptySub', 'You don\'t have any support tickets in this category right now.')}</Text>
           </View>
@@ -145,7 +148,7 @@ export const SupportCenterScreen = () => {
 
                 <View style={styles.ticketBody}>
                   <View style={styles.iconBox}>
-                    <Icon name={getCategoryIcon(ticket.category)} size={20} color={theme.colors.textSecondary} />
+                    <Icon name={getCategoryIcon(ticket.category)} size={20} color={_tc.textSecondary} />
                   </View>
                   <Text style={styles.ticketSubject} numberOfLines={2}>{ticket.subject}</Text>
                 </View>
@@ -161,7 +164,7 @@ export const SupportCenterScreen = () => {
         activeOpacity={0.8}
         onPress={() => navigation.navigate('CreateSupportTicketScreen')} accessibilityRole="button" accessibilityLabel={t('a11yNewTicket', 'New Ticket')}
       >
-        <Icon name="plus" size={24} color={theme.colors.background} />
+        <Icon name="plus" size={24} color={_tc.background} />
         <Text style={styles.fabText}>{t('newTicket', 'New Ticket')}</Text>
       </TouchableOpacity>
 
@@ -169,40 +172,40 @@ export const SupportCenterScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  
-  tabContainer: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
-  tab: { flex: 1, paddingVertical: 12, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  activeTab: { borderBottomColor: theme.colors.primary },
-  tabText: { fontSize: 15, fontWeight: '600', color: theme.colors.textSecondary },
-  activeTabText: { color: theme.colors.primary },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          
+          tabContainer: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
+          tab: { flex: 1, paddingVertical: 12, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
+          activeTab: { borderBottomColor: _tc.primary },
+          tabText: { fontSize: 15, fontWeight: '600', color: _tc.textSecondary },
+          activeTabText: { color: _tc.primary },
 
-  scrollContent: { padding: 16, paddingBottom: 100 },
-  
-  ticketList: { gap: 12 },
-  ticketCard: { backgroundColor: theme.colors.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: theme.colors.border },
-  ticketHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  ticketMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  ticketId: { fontSize: 12, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 0.5 },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: theme.colors.border },
-  ticketDate: { fontSize: 12, color: theme.colors.textSecondary },
-  
-  statusBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, gap: 4 },
-  statusDot: { width: 6, height: 6, borderRadius: 3 },
-  statusText: { fontSize: 11, fontWeight: 'bold' },
+          scrollContent: { padding: 16, paddingBottom: 100 },
+          
+          ticketList: { gap: 12 },
+          ticketCard: { backgroundColor: _tc.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: _tc.border },
+          ticketHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+          ticketMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+          ticketId: { fontSize: 12, fontWeight: 'bold', color: _tc.textSecondary, letterSpacing: 0.5 },
+          dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: _tc.border },
+          ticketDate: { fontSize: 12, color: _tc.textSecondary },
+          
+          statusBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, gap: 4 },
+          statusDot: { width: 6, height: 6, borderRadius: 3 },
+          statusText: { fontSize: 11, fontWeight: 'bold' },
 
-  ticketBody: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  iconBox: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.05)', justifyContent: 'center', alignItems: 'center', marginTop: 2 },
-  ticketSubject: { flex: 1, fontSize: 15, fontWeight: '500', color: theme.colors.textPrimary, lineHeight: 22 },
+          ticketBody: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+          iconBox: { width: 36, height: 36, borderRadius: 18, backgroundColor: _tc.subtleTint, justifyContent: 'center', alignItems: 'center', marginTop: 2 },
+          ticketSubject: { flex: 1, fontSize: 15, fontWeight: '500', color: _tc.textPrimary, lineHeight: 22 },
 
-  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  emptyTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 8 },
-  emptySub: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', paddingHorizontal: 40, lineHeight: 20 },
+          emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
+          emptyTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 8 },
+          emptySub: { fontSize: 14, color: _tc.textSecondary, textAlign: 'center', paddingHorizontal: 40, lineHeight: 20 },
 
-  fab: { position: 'absolute', bottom: 24, right: 24, backgroundColor: theme.colors.primary, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 14, borderRadius: 28, gap: 8, shadowColor: theme.colors.primary, shadowOffset: {width: 0, height: 4}, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
-  fabText: { fontSize: 15, fontWeight: 'bold', color: theme.colors.background }
-});
+          fab: { position: 'absolute', bottom: 24, right: 24, backgroundColor: _tc.primary, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 14, borderRadius: 28, gap: 8, shadowColor: _tc.primary, shadowOffset: {width: 0, height: 4}, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
+          fabText: { fontSize: 15, fontWeight: 'bold', color: _tc.background }
+        });

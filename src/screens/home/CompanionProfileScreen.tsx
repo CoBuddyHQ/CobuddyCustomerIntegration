@@ -34,6 +34,7 @@ import { extractErrorDetails } from '../../utils/errorHandler';
 import { buildNormalizedCompanionProfile } from '../../utils/companionProfileMapper';
 import { clearDiscoveryScreenCache } from './DiscoverScreen';
 import { RootStackParamList } from '../../types/navigation';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const VERIFICATION_LABEL_KEYS: Record<string, string> = {
   'ID Verified': 'badges.id_verified',
@@ -46,6 +47,8 @@ export const CompanionProfileScreen = ({
 }: {
   route: RouteProp<RootStackParamList, 'CompanionProfileScreen'>;
 }) => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { companionId } = route?.params || {};
   const { t } = useTranslation(['companionProfile']);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -380,9 +383,9 @@ export const CompanionProfileScreen = ({
           accessibilityRole="button"
           accessibilityLabel={t('a11yGoBack', 'Go back')}
         >
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <ActivityIndicator size="large" color={_tc.primary} />
         <Text style={styles.stateMuted}>Loading companion profile…</Text>
       </View>
     );
@@ -402,7 +405,7 @@ export const CompanionProfileScreen = ({
           <Icon
             name={isNotFound ? 'account-search-outline' : 'wifi-alert'}
             size={42}
-            color={isNotFound ? theme.colors.primary : theme.colors.error}
+            color={isNotFound ? _tc.primary : _tc.error}
           />
         </View>
         <Text style={styles.errorTitle}>
@@ -451,8 +454,8 @@ export const CompanionProfileScreen = ({
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => fetchProfileDetail({ isPullRefresh: true })}
-            tintColor={theme.colors.primary}
-            colors={[theme.colors.primary]}
+            tintColor={_tc.primary}
+            colors={[_tc.primary]}
           />
         }
         contentContainerStyle={[
@@ -582,7 +585,7 @@ export const CompanionProfileScreen = ({
                 </Text>
                 {profile.trustScore !== null && (
                   <View style={styles.trustBadge}>
-                    <Icon name="shield-check" size={15} color={theme.colors.background} />
+                    <Icon name="shield-check" size={15} color={_tc.background} />
                     <Text style={styles.trustScore}>{profile.trustScore}</Text>
                   </View>
                 )}
@@ -596,7 +599,7 @@ export const CompanionProfileScreen = ({
 
               {[profile.location, profile.distance].filter(Boolean).length > 0 && (
                 <View style={styles.locationMetaRow}>
-                  <Icon name="map-marker-outline" size={15} color={theme.colors.primary} />
+                  <Icon name="map-marker-outline" size={15} color={_tc.primary} />
                   <Text style={styles.heroSubtitle} numberOfLines={1}>
                     {[profile.location, profile.distance].filter(Boolean).join(' • ')}
                   </Text>
@@ -611,13 +614,13 @@ export const CompanionProfileScreen = ({
                   <View
                     style={[
                       styles.activeDot,
-                      !profile.isOnline && { backgroundColor: theme.colors.textSecondary },
+                      !profile.isOnline && { backgroundColor: _tc.textSecondary },
                     ]}
                   />
                   <Text
                     style={[
                       styles.activeStatusText,
-                      !profile.isOnline && { color: theme.colors.textSecondary },
+                      !profile.isOnline && { color: _tc.textSecondary },
                     ]}
                   >
                     {profile.lastActive || (profile.isOnline ? 'Online' : 'Offline')}
@@ -705,7 +708,7 @@ export const CompanionProfileScreen = ({
           {/* Quick Stats Row */}
           <View style={[styles.statsRow, compactLayout && styles.stackedRow]}>
             <View style={styles.statItem}>
-              <Icon name="star" size={22} color={theme.colors.primary} />
+              <Icon name="star" size={22} color={_tc.primary} />
               <Text style={styles.statValue}>
                 {profile.reviews.count > 0 ? profile.reviews.average : 'New'}
               </Text>
@@ -715,7 +718,7 @@ export const CompanionProfileScreen = ({
             </View>
             <View style={[styles.statDivider, compactLayout && styles.stackedDivider]} />
             <View style={styles.statItem}>
-              <Icon name="check-decagram" size={22} color={theme.colors.success} />
+              <Icon name="check-decagram" size={22} color={_tc.success} />
               <Text style={styles.statValue}>{profile.completedSessions}</Text>
               <Text style={styles.statLabel}>{t('statSessions', 'Sessions')}</Text>
             </View>
@@ -724,7 +727,7 @@ export const CompanionProfileScreen = ({
               <Icon
                 name={profile.isOnline ? 'lightning-bolt' : 'clock-outline'}
                 size={22}
-                color={profile.isOnline ? theme.colors.primary : theme.colors.textSecondary}
+                color={profile.isOnline ? _tc.primary : _tc.textSecondary}
               />
               <Text style={styles.statValue}>
                 {profile.responseRate !== null
@@ -754,19 +757,19 @@ export const CompanionProfileScreen = ({
               <View style={styles.tagsContainer}>
                 {profile.languages.map((lang) => (
                   <View key={`lang-${lang}`} style={styles.tag}>
-                    <Icon name="translate" size={14} color={theme.colors.primary} />
+                    <Icon name="translate" size={14} color={_tc.primary} />
                     <Text style={styles.tagText}>{lang}</Text>
                   </View>
                 ))}
                 {profile.hobbies.map((hobby) => (
                   <View key={`hobby-${hobby}`} style={styles.tag}>
-                    <Icon name="star-four-points-outline" size={14} color={theme.colors.primary} />
+                    <Icon name="star-four-points-outline" size={14} color={_tc.primary} />
                     <Text style={styles.tagText}>{hobby}</Text>
                   </View>
                 ))}
                 {profile.personality.map((trait) => (
                   <View key={`trait-${trait}`} style={styles.tag}>
-                    <Icon name="account-star-outline" size={14} color={theme.colors.primary} />
+                    <Icon name="account-star-outline" size={14} color={_tc.primary} />
                     <Text style={styles.tagText}>{trait}</Text>
                   </View>
                 ))}
@@ -811,7 +814,7 @@ export const CompanionProfileScreen = ({
                           <Icon
                             name={service.icon}
                             size={19}
-                            color={isSelected ? theme.colors.background : theme.colors.primary}
+                            color={isSelected ? _tc.background : _tc.primary}
                           />
                         </View>
                         <View style={styles.pricingTextCol}>
@@ -828,7 +831,7 @@ export const CompanionProfileScreen = ({
                       <View style={styles.pricingRightCol}>
                         <Text style={styles.pricingAmount}>{service.price}</Text>
                         {isSelected && (
-                          <Icon name="check-circle" size={16} color={theme.colors.primary} />
+                          <Icon name="check-circle" size={16} color={_tc.primary} />
                         )}
                       </View>
                     </TouchableOpacity>
@@ -837,7 +840,7 @@ export const CompanionProfileScreen = ({
               </>
             ) : profile.rawHourlyRate && profile.rawHourlyRate > 0 ? (
               <View style={styles.emptyNoticeBox}>
-                <Icon name="tag-off-outline" size={18} color={theme.colors.textSecondary} />
+                <Icon name="tag-off-outline" size={18} color={_tc.textSecondary} />
                 <Text style={styles.emptySectionText}>
                   Specific activity categories are not listed yet. Base rate recorded: ₹
                   {profile.rawHourlyRate.toLocaleString('en-IN')}/hr.
@@ -845,7 +848,7 @@ export const CompanionProfileScreen = ({
               </View>
             ) : (
               <View style={styles.emptyNoticeBox}>
-                <Icon name="currency-inr" size={18} color={theme.colors.textSecondary} />
+                <Icon name="currency-inr" size={18} color={_tc.textSecondary} />
                 <Text style={styles.emptySectionText}>
                   Services and pricing are not published yet.
                 </Text>
@@ -854,7 +857,7 @@ export const CompanionProfileScreen = ({
 
             {Boolean(profile.travelPreference) && (
               <View style={styles.infoRow}>
-                <Icon name="map-marker-distance" size={18} color={theme.colors.primary} />
+                <Icon name="map-marker-distance" size={18} color={_tc.primary} />
                 <Text style={styles.infoText}>{profile.travelPreference}</Text>
               </View>
             )}
@@ -866,7 +869,7 @@ export const CompanionProfileScreen = ({
 
             {profile.vacationMode.enabled ? (
               <View style={styles.vacationBanner}>
-                <Icon name="beach" size={18} color={theme.colors.primary} />
+                <Icon name="beach" size={18} color={_tc.primary} />
                 <Text style={styles.vacationBannerText}>
                   {profile.scheduleSummary || 'Companion is currently away on scheduled break.'}
                 </Text>
@@ -904,12 +907,12 @@ export const CompanionProfileScreen = ({
               </View>
             ) : profile.scheduleSummary ? (
               <View style={styles.infoRowCompact}>
-                <Icon name="calendar-clock" size={18} color={theme.colors.primary} />
+                <Icon name="calendar-clock" size={18} color={_tc.primary} />
                 <Text style={styles.scheduleSummaryText}>{profile.scheduleSummary}</Text>
               </View>
             ) : (
               <View style={styles.emptyNoticeBox}>
-                <Icon name="calendar-blank-outline" size={18} color={theme.colors.textSecondary} />
+                <Icon name="calendar-blank-outline" size={18} color={_tc.textSecondary} />
                 <Text style={styles.emptySectionText}>Availability not shared yet.</Text>
               </View>
             )}
@@ -918,7 +921,7 @@ export const CompanionProfileScreen = ({
               <View style={styles.rulesList}>
                 {profile.rules.map((rule, idx) => (
                   <View key={`rule-${idx}`} style={styles.ruleRow}>
-                    <Icon name="check-circle-outline" size={18} color={theme.colors.primary} />
+                    <Icon name="check-circle-outline" size={18} color={_tc.primary} />
                     <Text style={styles.ruleText}>{rule}</Text>
                   </View>
                 ))}
@@ -927,7 +930,7 @@ export const CompanionProfileScreen = ({
 
             {Boolean(profile.cancellationPolicy) && (
               <View style={[styles.ruleRow, styles.policyRow]}>
-                <Icon name="information-outline" size={18} color={theme.colors.primary} />
+                <Icon name="information-outline" size={18} color={_tc.primary} />
                 <Text style={styles.policyText}>{profile.cancellationPolicy}</Text>
               </View>
             )}
@@ -1006,7 +1009,7 @@ export const CompanionProfileScreen = ({
                     </View>
                     {typeof rev.rating === 'number' && (
                       <View style={styles.reviewRatingPill}>
-                        <Icon name="star" size={13} color={theme.colors.primary} />
+                        <Icon name="star" size={13} color={_tc.primary} />
                         <Text style={styles.reviewRatingText}>{rev.rating}</Text>
                       </View>
                     )}
@@ -1067,7 +1070,7 @@ export const CompanionProfileScreen = ({
           accessibilityRole="button"
           accessibilityLabel={t('a11yGoBack', 'Go back')}
         >
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
 
         <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -1083,7 +1086,7 @@ export const CompanionProfileScreen = ({
             <Icon
               name={isFavorite ? 'heart' : 'heart-outline'}
               size={22}
-              color={isFavorite ? theme.colors.error : theme.colors.textPrimary}
+              color={isFavorite ? _tc.error : _tc.textPrimary}
             />
           </TouchableOpacity>
           <TouchableOpacity
@@ -1092,7 +1095,7 @@ export const CompanionProfileScreen = ({
             accessibilityRole="button"
             accessibilityLabel={t('a11yMoreOptions', 'More options')}
           >
-            <Icon name="dots-vertical" size={22} color={theme.colors.textPrimary} />
+            <Icon name="dots-vertical" size={22} color={_tc.textPrimary} />
           </TouchableOpacity>
         </View>
       </View>
@@ -1172,7 +1175,7 @@ export const CompanionProfileScreen = ({
             accessibilityLabel={t('a11yShareProfile', 'Share Profile')}
           >
             <View style={styles.sheetIconWrap}>
-              <Icon name="share-variant-outline" size={20} color={theme.colors.textPrimary} />
+              <Icon name="share-variant-outline" size={20} color={_tc.textPrimary} />
             </View>
             <Text style={styles.sheetRowText}>{t('shareProfile', 'Share Profile')}</Text>
           </TouchableOpacity>
@@ -1185,7 +1188,7 @@ export const CompanionProfileScreen = ({
             accessibilityLabel={t('a11yReportName', 'Report {{name}}', { name: profile.name })}
           >
             <View style={styles.sheetIconWrap}>
-              <Icon name="flag-outline" size={20} color={theme.colors.textPrimary} />
+              <Icon name="flag-outline" size={20} color={_tc.textPrimary} />
             </View>
             <Text style={styles.sheetRowText}>
               {t('reportName', 'Report {{name}}', { name: profile.name })}
@@ -1202,9 +1205,9 @@ export const CompanionProfileScreen = ({
             accessibilityLabel={t('a11yBlockName', 'Block {{name}}', { name: profile.name })}
           >
             <View style={[styles.sheetIconWrap, { backgroundColor: 'rgba(239, 68, 68, 0.12)' }]}>
-              <Icon name="block-helper" size={20} color={theme.colors.error} />
+              <Icon name="block-helper" size={20} color={_tc.error} />
             </View>
-            <Text style={[styles.sheetRowText, { color: theme.colors.error }]}>
+            <Text style={[styles.sheetRowText, { color: _tc.error }]}>
               {t('blockName', 'Block {{name}}', { name: profile.name })}
             </Text>
           </TouchableOpacity>
@@ -1214,802 +1217,802 @@ export const CompanionProfileScreen = ({
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  centerState: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 12,
-  },
-  stateMuted: {
-    color: theme.colors.textSecondary,
-    fontSize: 15,
-    marginTop: 8,
-  },
-  errorIconCircle: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    backgroundColor: 'rgba(212, 175, 55, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.25)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  errorTitle: {
-    color: theme.colors.textPrimary,
-    fontSize: 21,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  errorBody: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-    lineHeight: 21,
-    textAlign: 'center',
-    maxWidth: 320,
-    marginBottom: 8,
-  },
-  errorActionsRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 8,
-  },
-  secondaryActionBtn: {
-    height: 48,
-    paddingHorizontal: 22,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  secondaryActionText: {
-    color: theme.colors.textPrimary,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingBottom: 140,
-  },
-  heroContainer: {
-    width: '100%',
-    minHeight: 350,
-    position: 'relative',
-    overflow: 'hidden',
-    backgroundColor: '#101326',
-  },
-  heroPhotoStage: {
-    width: '100%',
-    position: 'relative',
-    overflow: 'hidden',
-    backgroundColor: '#101326',
-  },
-  heroImage: {
-    resizeMode: 'cover',
-  },
-  heroImageHidden: {
-    opacity: 0,
-  },
-  heroFallback: {
-    backgroundColor: '#12152A',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  heroFallbackRing: {
-    width: 108,
-    height: 108,
-    borderRadius: 54,
-    backgroundColor: 'rgba(212, 175, 55, 0.14)',
-    borderWidth: 2,
-    borderColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroFallbackInitial: {
-    fontSize: 42,
-    fontWeight: '800',
-    color: theme.colors.primary,
-  },
-  heroFallbackCaption: {
-    fontSize: 12,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    color: 'rgba(212, 175, 55, 0.8)',
-    fontWeight: '700',
-  },
-  heroTopScrim: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 96,
-    backgroundColor: 'rgba(11, 13, 26, 0.45)',
-  },
-  heroBottomScrim: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 72,
-    backgroundColor: 'rgba(11, 13, 26, 0.48)',
-  },
-  heroOverlay: {
-    position: 'relative',
-    width: '100%',
-    minHeight: 150,
-    backgroundColor: '#0B0D1A',
-    justifyContent: 'flex-end',
-    paddingTop: 16,
-    paddingBottom: 28,
-  },
-  heroDetails: {
-    gap: 6,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  profileName: {
-    flexShrink: 1,
-  },
-  heroName: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: '#FFF',
-    letterSpacing: 0.3,
-  },
-  taglineText: {
-    color: 'rgba(212, 175, 55, 0.92)',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  locationMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  heroSubtitle: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: 15,
-    fontWeight: '500',
-    flexShrink: 1,
-  },
-  pronouns: {
-    fontSize: 14,
-    opacity: 0.85,
-    marginRight: 10,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 4,
-    flexWrap: 'wrap',
-  },
-  activeStatusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  activeDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: theme.colors.success,
-    marginRight: 6,
-  },
-  activeStatusText: {
-    color: theme.colors.success,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  trustBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 16,
-  },
-  trustScore: {
-    color: theme.colors.background,
-    fontWeight: 'bold',
-    fontSize: 13,
-    marginLeft: 4,
-  },
-  paginationContainer: {
-    position: 'absolute',
-    bottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  paginationDotsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 14,
-    backgroundColor: 'rgba(11, 13, 26, 0.62)',
-  },
-  photoCounterPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
-    backgroundColor: 'rgba(11, 13, 26, 0.68)',
-  },
-  photoCounterText: {
-    color: '#FFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  viewerBackdrop: {
-    flex: 1,
-    backgroundColor: '#05070E',
-    justifyContent: 'space-between',
-  },
-  viewerTopBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 8,
-  },
-  viewerCounter: {
-    color: '#FFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  viewerCloseBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  viewerSlide: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  viewerDotsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingTop: 12,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.45)',
-  },
-  paginationActiveDot: {
-    backgroundColor: theme.colors.primary,
-    width: 20,
-  },
-  contentBody: {
-    padding: 16,
-    marginTop: -16,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    backgroundColor: theme.colors.surface,
-    borderRadius: 20,
-    padding: 16,
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.2)',
-    elevation: 6,
-  },
-  stackedRow: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: 12,
-  },
-  stackedDivider: {
-    width: '100%',
-    height: 1,
-  },
-  statItem: {
-    alignItems: 'center',
-    flex: 1,
-    paddingHorizontal: 4,
-  },
-  statDivider: {
-    width: 1,
-    height: 40,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  statValue: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: theme.colors.textPrimary,
-    marginTop: 5,
-    textAlign: 'center',
-  },
-  statLabel: {
-    fontSize: 11,
-    color: theme.colors.textSecondary,
-    marginTop: 3,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.14)',
-    elevation: 4,
-  },
-  compactCard: {
-    padding: 16,
-  },
-  cardTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: theme.colors.textPrimary,
-    marginBottom: 12,
-  },
-  cardHelperText: {
-    color: theme.colors.textSecondary,
-    fontSize: 12,
-    marginBottom: 10,
-  },
-  bioText: {
-    fontSize: 15,
-    lineHeight: 23,
-    color: 'rgba(255,255,255,0.86)',
-    marginBottom: 14,
-  },
-  emptySectionText: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-    lineHeight: 20,
-    flexShrink: 1,
-  },
-  emptyNoticeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    padding: 12,
-    borderRadius: 12,
-  },
-  tagsContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  tag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(212, 175, 55, 0.08)',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.2)',
-    gap: 6,
-  },
-  tagText: {
-    color: theme.colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  pricingRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 12,
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
-    backgroundColor: 'rgba(255,255,255,0.02)',
-    marginBottom: 10,
-  },
-  pricingRowSelected: {
-    borderColor: theme.colors.primary,
-    backgroundColor: 'rgba(212, 175, 55, 0.09)',
-  },
-  pricingLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    paddingRight: 8,
-  },
-  pricingIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(212, 175, 55, 0.12)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-    flexShrink: 0,
-  },
-  pricingIconBoxSelected: {
-    backgroundColor: theme.colors.primary,
-  },
-  pricingTextCol: {
-    flex: 1,
-  },
-  pricingActivity: {
-    fontSize: 15,
-    color: theme.colors.textPrimary,
-    fontWeight: '600',
-  },
-  pricingSubMeta: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-    marginTop: 2,
-  },
-  pricingRightCol: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexShrink: 0,
-  },
-  pricingAmount: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: theme.colors.primary,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginTop: 10,
-    gap: 8,
-  },
-  infoRowCompact: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 8,
-  },
-  infoText: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-    lineHeight: 20,
-    flex: 1,
-  },
-  vacationBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: 'rgba(212, 175, 55, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.35)',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-  },
-  vacationBannerText: {
-    color: theme.colors.primary,
-    fontSize: 13,
-    fontWeight: '600',
-    flex: 1,
-  },
-  scheduleWrap: {
-    gap: 8,
-    marginBottom: 12,
-  },
-  scheduleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 10,
-  },
-  scheduleRowInactive: {
-    opacity: 0.55,
-  },
-  scheduleDay: {
-    color: theme.colors.textPrimary,
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  scheduleTime: {
-    color: theme.colors.primary,
-    fontWeight: '600',
-    fontSize: 13,
-  },
-  scheduleTextMuted: {
-    color: theme.colors.textSecondary,
-  },
-  scheduleSummaryText: {
-    color: theme.colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-    flex: 1,
-  },
-  rulesList: {
-    marginTop: 10,
-    gap: 10,
-  },
-  ruleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  ruleText: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-    lineHeight: 20,
-    flex: 1,
-  },
-  policyRow: {
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.06)',
-  },
-  policyText: {
-    color: theme.colors.textSecondary,
-    fontSize: 13,
-    lineHeight: 19,
-    flex: 1,
-  },
-  mutedText: {
-    color: theme.colors.textSecondary,
-    fontSize: 13,
-    marginBottom: 12,
-  },
-  verificationList: {
-    gap: 10,
-  },
-  verifyItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  verifyLabel: {
-    color: theme.colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  reviewHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  reviewTitle: {
-    flex: 1,
-    marginBottom: 0,
-    marginRight: 12,
-  },
-  reviewSeeAll: {
-    color: theme.colors.primary,
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  reviewBox: {
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
-  },
-  reviewAuthorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  reviewAvatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(212, 175, 55, 0.14)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  reviewAvatarText: {
-    color: theme.colors.primary,
-    fontSize: 15,
-    fontWeight: 'bold',
-  },
-  reviewAuthorDetails: {
-    flex: 1,
-  },
-  reviewAuthor: {
-    color: theme.colors.textPrimary,
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  reviewDate: {
-    color: theme.colors.textSecondary,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  reviewRatingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(212, 175, 55, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  reviewRatingText: {
-    color: theme.colors.primary,
-    fontWeight: '700',
-    fontSize: 12,
-  },
-  reviewText: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-    lineHeight: 21,
-  },
-  reviewHighlightRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 8,
-  },
-  reviewHighlightChip: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  reviewHighlightText: {
-    color: theme.colors.textSecondary,
-    fontSize: 12,
-  },
-  sheetScroll: {
-    maxHeight: 420,
-  },
-  sheetContent: {
-    paddingBottom: 24,
-  },
-  sheetRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-  },
-  sheetIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  sheetRowText: {
-    fontSize: 16,
-    color: theme.colors.textPrimary,
-    fontWeight: '500',
-  },
-  sheetDivider: {
-    height: 1,
-    backgroundColor: theme.colors.border,
-    marginVertical: 8,
-  },
-  stickyHeader: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: theme.colors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-    zIndex: 10,
-  },
-  stickyHeaderTitle: {
-    color: theme.colors.textPrimary,
-    fontSize: 17,
-    fontWeight: 'bold',
-  },
-  floatingActions: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    zIndex: 20,
-  },
-  iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(11, 13, 26, 0.84)',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.25)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  bottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: theme.colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(212, 175, 55, 0.28)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: 14,
-    elevation: 24,
-  },
-  bottomBarLeft: {
-    flex: 1,
-    paddingRight: 12,
-  },
-  bottomPriceLabel: {
-    color: theme.colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-  },
-  bottomPriceValue: {
-    color: theme.colors.primary,
-    fontSize: 22,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  bottomPriceUnit: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-    fontWeight: '500',
-  },
-  bottomUnavailableText: {
-    color: theme.colors.textSecondary,
-    fontSize: 15,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  footerRequestBtn: {
-    flexShrink: 0,
-  },
-  requestBtn: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 26,
-    height: 50,
-    borderRadius: 25,
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 6,
-  },
-  requestBtnDisabled: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    elevation: 0,
-  },
-  requestBtnText: {
-    color: theme.colors.background,
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: 0.3,
-  },
-  requestBtnTextDisabled: {
-    color: 'rgba(255,255,255,0.45)',
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          container: {
+            flex: 1,
+            backgroundColor: _tc.background,
+          },
+          centerState: {
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: 12,
+          },
+          stateMuted: {
+            color: _tc.textSecondary,
+            fontSize: 15,
+            marginTop: 8,
+          },
+          errorIconCircle: {
+            width: 84,
+            height: 84,
+            borderRadius: 42,
+            backgroundColor: 'rgba(212, 175, 55, 0.1)',
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.25)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginBottom: 6,
+          },
+          errorTitle: {
+            color: _tc.textPrimary,
+            fontSize: 21,
+            fontWeight: '800',
+            textAlign: 'center',
+          },
+          errorBody: {
+            color: _tc.textSecondary,
+            fontSize: 14,
+            lineHeight: 21,
+            textAlign: 'center',
+            maxWidth: 320,
+            marginBottom: 8,
+          },
+          errorActionsRow: {
+            flexDirection: 'row',
+            gap: 12,
+            marginTop: 8,
+          },
+          secondaryActionBtn: {
+            height: 48,
+            paddingHorizontal: 22,
+            borderRadius: 24,
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          secondaryActionText: {
+            color: _tc.textPrimary,
+            fontSize: 15,
+            fontWeight: '700',
+          },
+          scrollView: {
+            flex: 1,
+          },
+          scrollContent: {
+            paddingBottom: 140,
+          },
+          heroContainer: {
+            width: '100%',
+            minHeight: 350,
+            position: 'relative',
+            overflow: 'hidden',
+            backgroundColor: '#101326',
+          },
+          heroPhotoStage: {
+            width: '100%',
+            position: 'relative',
+            overflow: 'hidden',
+            backgroundColor: '#101326',
+          },
+          heroImage: {
+            resizeMode: 'cover',
+          },
+          heroImageHidden: {
+            opacity: 0,
+          },
+          heroFallback: {
+            backgroundColor: '#12152A',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 10,
+          },
+          heroFallbackRing: {
+            width: 108,
+            height: 108,
+            borderRadius: 54,
+            backgroundColor: 'rgba(212, 175, 55, 0.14)',
+            borderWidth: 2,
+            borderColor: _tc.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          heroFallbackInitial: {
+            fontSize: 42,
+            fontWeight: '800',
+            color: _tc.primary,
+          },
+          heroFallbackCaption: {
+            fontSize: 12,
+            letterSpacing: 1.2,
+            textTransform: 'uppercase',
+            color: 'rgba(212, 175, 55, 0.8)',
+            fontWeight: '700',
+          },
+          heroTopScrim: {
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 96,
+            backgroundColor: _tc.glassBg,
+          },
+          heroBottomScrim: {
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: 72,
+            backgroundColor: _tc.glassBg,
+          },
+          heroOverlay: {
+            position: 'relative',
+            width: '100%',
+            minHeight: 150,
+            backgroundColor: _tc.background,
+            justifyContent: 'flex-end',
+            paddingTop: 16,
+            paddingBottom: 28,
+          },
+          heroDetails: {
+            gap: 6,
+          },
+          nameRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 10,
+          },
+          profileName: {
+            flexShrink: 1,
+          },
+          heroName: {
+            fontSize: 30,
+            fontWeight: '800',
+            color: '#FFF',
+            letterSpacing: 0.3,
+          },
+          taglineText: {
+            color: 'rgba(212, 175, 55, 0.92)',
+            fontSize: 15,
+            fontWeight: '600',
+          },
+          locationMetaRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+          },
+          heroSubtitle: {
+            color: 'rgba(255,255,255,0.9)',
+            fontSize: 15,
+            fontWeight: '500',
+            flexShrink: 1,
+          },
+          pronouns: {
+            fontSize: 14,
+            opacity: 0.85,
+            marginRight: 10,
+          },
+          metaRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            marginTop: 4,
+            flexWrap: 'wrap',
+          },
+          activeStatusRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+          },
+          activeDot: {
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: _tc.success,
+            marginRight: 6,
+          },
+          activeStatusText: {
+            color: _tc.success,
+            fontSize: 13,
+            fontWeight: '600',
+          },
+          trustBadge: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: _tc.primary,
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+            borderRadius: 16,
+          },
+          trustScore: {
+            color: _tc.background,
+            fontWeight: 'bold',
+            fontSize: 13,
+            marginLeft: 4,
+          },
+          paginationContainer: {
+            position: 'absolute',
+            bottom: 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          },
+          paginationDotsPill: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            borderRadius: 14,
+            backgroundColor: _tc.glassBg,
+          },
+          photoCounterPill: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderRadius: 14,
+            backgroundColor: _tc.glassBg,
+          },
+          photoCounterText: {
+            color: '#FFF',
+            fontSize: 12,
+            fontWeight: '700',
+          },
+          viewerBackdrop: {
+            flex: 1,
+            backgroundColor: '#05070E',
+            justifyContent: 'space-between',
+          },
+          viewerTopBar: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingBottom: 8,
+          },
+          viewerCounter: {
+            color: '#FFF',
+            fontSize: 15,
+            fontWeight: '700',
+          },
+          viewerCloseBtn: {
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            backgroundColor: _tc.subtleTint,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          viewerSlide: {
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          viewerDotsRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            paddingTop: 12,
+          },
+          dot: {
+            width: 6,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: 'rgba(255,255,255,0.45)',
+          },
+          paginationActiveDot: {
+            backgroundColor: _tc.primary,
+            width: 20,
+          },
+          contentBody: {
+            padding: 16,
+            marginTop: -16,
+          },
+          statsRow: {
+            flexDirection: 'row',
+            backgroundColor: _tc.surface,
+            borderRadius: 20,
+            padding: 16,
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 16,
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.2)',
+            elevation: 6,
+          },
+          stackedRow: {
+            flexDirection: 'column',
+            alignItems: 'stretch',
+            gap: 12,
+          },
+          stackedDivider: {
+            width: '100%',
+            height: 1,
+          },
+          statItem: {
+            alignItems: 'center',
+            flex: 1,
+            paddingHorizontal: 4,
+          },
+          statDivider: {
+            width: 1,
+            height: 40,
+            backgroundColor: _tc.subtleTint,
+          },
+          statValue: {
+            fontSize: 18,
+            fontWeight: '800',
+            color: _tc.textPrimary,
+            marginTop: 5,
+            textAlign: 'center',
+          },
+          statLabel: {
+            fontSize: 11,
+            color: _tc.textSecondary,
+            marginTop: 3,
+            textTransform: 'uppercase',
+            letterSpacing: 0.8,
+            fontWeight: '600',
+            textAlign: 'center',
+          },
+          card: {
+            backgroundColor: _tc.surface,
+            borderRadius: 20,
+            padding: 20,
+            marginBottom: 16,
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.14)',
+            elevation: 4,
+          },
+          compactCard: {
+            padding: 16,
+          },
+          cardTitle: {
+            fontSize: 19,
+            fontWeight: '800',
+            color: _tc.textPrimary,
+            marginBottom: 12,
+          },
+          cardHelperText: {
+            color: _tc.textSecondary,
+            fontSize: 12,
+            marginBottom: 10,
+          },
+          bioText: {
+            fontSize: 15,
+            lineHeight: 23,
+            color: 'rgba(255,255,255,0.86)',
+            marginBottom: 14,
+          },
+          emptySectionText: {
+            color: _tc.textSecondary,
+            fontSize: 14,
+            lineHeight: 20,
+            flexShrink: 1,
+          },
+          emptyNoticeBox: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            backgroundColor: _tc.subtleTint,
+            padding: 12,
+            borderRadius: 12,
+          },
+          tagsContainer: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: 8,
+          },
+          tag: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: 'rgba(212, 175, 55, 0.08)',
+            paddingHorizontal: 12,
+            paddingVertical: 7,
+            borderRadius: 18,
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.2)',
+            gap: 6,
+          },
+          tagText: {
+            color: _tc.textPrimary,
+            fontSize: 13,
+            fontWeight: '500',
+          },
+          pricingRow: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            padding: 12,
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+            backgroundColor: _tc.subtleTint,
+            marginBottom: 10,
+          },
+          pricingRowSelected: {
+            borderColor: _tc.primary,
+            backgroundColor: 'rgba(212, 175, 55, 0.09)',
+          },
+          pricingLeft: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            flex: 1,
+            paddingRight: 8,
+          },
+          pricingIconBox: {
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            backgroundColor: 'rgba(212, 175, 55, 0.12)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginRight: 12,
+            flexShrink: 0,
+          },
+          pricingIconBoxSelected: {
+            backgroundColor: _tc.primary,
+          },
+          pricingTextCol: {
+            flex: 1,
+          },
+          pricingActivity: {
+            fontSize: 15,
+            color: _tc.textPrimary,
+            fontWeight: '600',
+          },
+          pricingSubMeta: {
+            fontSize: 12,
+            color: _tc.textSecondary,
+            marginTop: 2,
+          },
+          pricingRightCol: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            flexShrink: 0,
+          },
+          pricingAmount: {
+            fontSize: 15,
+            fontWeight: '800',
+            color: _tc.primary,
+          },
+          infoRow: {
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            marginTop: 10,
+            gap: 8,
+          },
+          infoRowCompact: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            marginBottom: 8,
+          },
+          infoText: {
+            color: _tc.textSecondary,
+            fontSize: 14,
+            lineHeight: 20,
+            flex: 1,
+          },
+          vacationBanner: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            backgroundColor: 'rgba(212, 175, 55, 0.12)',
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.35)',
+            borderRadius: 12,
+            padding: 12,
+            marginBottom: 12,
+          },
+          vacationBannerText: {
+            color: _tc.primary,
+            fontSize: 13,
+            fontWeight: '600',
+            flex: 1,
+          },
+          scheduleWrap: {
+            gap: 8,
+            marginBottom: 12,
+          },
+          scheduleRow: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            backgroundColor: _tc.subtleTint,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            borderRadius: 10,
+          },
+          scheduleRowInactive: {
+            opacity: 0.55,
+          },
+          scheduleDay: {
+            color: _tc.textPrimary,
+            fontWeight: '700',
+            fontSize: 14,
+          },
+          scheduleTime: {
+            color: _tc.primary,
+            fontWeight: '600',
+            fontSize: 13,
+          },
+          scheduleTextMuted: {
+            color: _tc.textSecondary,
+          },
+          scheduleSummaryText: {
+            color: _tc.textPrimary,
+            fontSize: 14,
+            fontWeight: '600',
+            flex: 1,
+          },
+          rulesList: {
+            marginTop: 10,
+            gap: 10,
+          },
+          ruleRow: {
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: 10,
+          },
+          ruleText: {
+            color: _tc.textSecondary,
+            fontSize: 14,
+            lineHeight: 20,
+            flex: 1,
+          },
+          policyRow: {
+            marginTop: 12,
+            paddingTop: 12,
+            borderTopWidth: 1,
+            borderTopColor: _tc.hairline,
+          },
+          policyText: {
+            color: _tc.textSecondary,
+            fontSize: 13,
+            lineHeight: 19,
+            flex: 1,
+          },
+          mutedText: {
+            color: _tc.textSecondary,
+            fontSize: 13,
+            marginBottom: 12,
+          },
+          verificationList: {
+            gap: 10,
+          },
+          verifyItem: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+          },
+          verifyLabel: {
+            color: _tc.textPrimary,
+            fontSize: 14,
+            fontWeight: '500',
+          },
+          reviewHeader: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 12,
+          },
+          reviewTitle: {
+            flex: 1,
+            marginBottom: 0,
+            marginRight: 12,
+          },
+          reviewSeeAll: {
+            color: _tc.primary,
+            fontWeight: '700',
+            fontSize: 14,
+          },
+          reviewBox: {
+            paddingVertical: 14,
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.hairline,
+          },
+          reviewAuthorRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            marginBottom: 8,
+          },
+          reviewAvatar: {
+            width: 38,
+            height: 38,
+            borderRadius: 19,
+            backgroundColor: 'rgba(212, 175, 55, 0.14)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginRight: 10,
+          },
+          reviewAvatarText: {
+            color: _tc.primary,
+            fontSize: 15,
+            fontWeight: 'bold',
+          },
+          reviewAuthorDetails: {
+            flex: 1,
+          },
+          reviewAuthor: {
+            color: _tc.textPrimary,
+            fontWeight: '700',
+            fontSize: 14,
+          },
+          reviewDate: {
+            color: _tc.textSecondary,
+            fontSize: 12,
+            marginTop: 2,
+          },
+          reviewRatingPill: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            backgroundColor: 'rgba(212, 175, 55, 0.12)',
+            paddingHorizontal: 8,
+            paddingVertical: 4,
+            borderRadius: 10,
+          },
+          reviewRatingText: {
+            color: _tc.primary,
+            fontWeight: '700',
+            fontSize: 12,
+          },
+          reviewText: {
+            color: _tc.textSecondary,
+            fontSize: 14,
+            lineHeight: 21,
+          },
+          reviewHighlightRow: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: 6,
+            marginTop: 8,
+          },
+          reviewHighlightChip: {
+            backgroundColor: _tc.subtleTint,
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+            borderRadius: 10,
+          },
+          reviewHighlightText: {
+            color: _tc.textSecondary,
+            fontSize: 12,
+          },
+          sheetScroll: {
+            maxHeight: 420,
+          },
+          sheetContent: {
+            paddingBottom: 24,
+          },
+          sheetRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingVertical: 14,
+          },
+          sheetIconWrap: {
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            backgroundColor: _tc.subtleTint,
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginRight: 16,
+          },
+          sheetRowText: {
+            fontSize: 16,
+            color: _tc.textPrimary,
+            fontWeight: '500',
+          },
+          sheetDivider: {
+            height: 1,
+            backgroundColor: _tc.border,
+            marginVertical: 8,
+          },
+          stickyHeader: {
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            backgroundColor: _tc.surface,
+            justifyContent: 'center',
+            alignItems: 'center',
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+            zIndex: 10,
+          },
+          stickyHeaderTitle: {
+            color: _tc.textPrimary,
+            fontSize: 17,
+            fontWeight: 'bold',
+          },
+          floatingActions: {
+            position: 'absolute',
+            left: 16,
+            right: 16,
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            zIndex: 20,
+          },
+          iconCircle: {
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            backgroundColor: _tc.glassBg,
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.25)',
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          bottomBar: {
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            backgroundColor: _tc.surface,
+            borderTopWidth: 1,
+            borderTopColor: 'rgba(212, 175, 55, 0.28)',
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingTop: 14,
+            elevation: 24,
+          },
+          bottomBarLeft: {
+            flex: 1,
+            paddingRight: 12,
+          },
+          bottomPriceLabel: {
+            color: _tc.textSecondary,
+            fontSize: 12,
+            fontWeight: '600',
+            letterSpacing: 0.4,
+            textTransform: 'uppercase',
+          },
+          bottomPriceValue: {
+            color: _tc.primary,
+            fontSize: 22,
+            fontWeight: '800',
+            marginTop: 2,
+          },
+          bottomPriceUnit: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+            fontWeight: '500',
+          },
+          bottomUnavailableText: {
+            color: _tc.textSecondary,
+            fontSize: 15,
+            fontWeight: '700',
+            marginTop: 2,
+          },
+          footerRequestBtn: {
+            flexShrink: 0,
+          },
+          requestBtn: {
+            backgroundColor: _tc.primary,
+            paddingHorizontal: 26,
+            height: 50,
+            borderRadius: 25,
+            justifyContent: 'center',
+            alignItems: 'center',
+            elevation: 6,
+          },
+          requestBtnDisabled: {
+            backgroundColor: _tc.subtleTint,
+            elevation: 0,
+          },
+          requestBtnText: {
+            color: _tc.background,
+            fontSize: 16,
+            fontWeight: '800',
+            letterSpacing: 0.3,
+          },
+          requestBtnTextDisabled: {
+            color: 'rgba(255,255,255,0.45)',
+          },
+        });

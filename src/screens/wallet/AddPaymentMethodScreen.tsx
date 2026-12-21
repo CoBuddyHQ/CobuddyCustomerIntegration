@@ -9,8 +9,11 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { walletApi } from '../../services/api';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export const AddPaymentMethodScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('wallet.addPaymentMethod');
   const { smartGoBack } = useSmartNavigation();
   const [label, setLabel] = useState('');
@@ -49,7 +52,7 @@ export const AddPaymentMethodScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
@@ -57,7 +60,7 @@ export const AddPaymentMethodScreen = () => {
           accessibilityRole="button"
           accessibilityLabel={t('a11yGoBack', 'Go back')}
         >
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Add New Card')}</Text>
         <View style={styles.backButton} />
@@ -66,7 +69,7 @@ export const AddPaymentMethodScreen = () => {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.infoBanner}>
-            <Icon name="shield-check-outline" size={20} color={theme.colors.primary} />
+            <Icon name="shield-check-outline" size={20} color={_tc.primary} />
             <Text style={styles.infoText}>
               For your security, only your card label and last 4 digits are saved for wallet checkout.
             </Text>
@@ -92,7 +95,7 @@ export const AddPaymentMethodScreen = () => {
             value={cardLast4}
             onChangeText={(txt) => setCardLast4(txt.replace(/\D/g, '').slice(0, 4))}
             placeholder="4242"
-            placeholderTextColor={theme.colors.textSecondary}
+            placeholderTextColor={_tc.textSecondary}
             keyboardType="number-pad"
             maxLength={4}
           />
@@ -103,7 +106,7 @@ export const AddPaymentMethodScreen = () => {
             value={label}
             onChangeText={setLabel}
             placeholder="Personal HDFC Card"
-            placeholderTextColor={theme.colors.textSecondary}
+            placeholderTextColor={_tc.textSecondary}
           />
 
           <TouchableOpacity
@@ -114,7 +117,7 @@ export const AddPaymentMethodScreen = () => {
             <Icon
               name={isDefault ? 'checkbox-marked' : 'checkbox-blank-outline'}
               size={22}
-              color={isDefault ? theme.colors.primary : theme.colors.textSecondary}
+              color={isDefault ? _tc.primary : _tc.textSecondary}
             />
             <Text style={styles.toggleLabel}>Set as default payment method</Text>
           </TouchableOpacity>
@@ -129,7 +132,7 @@ export const AddPaymentMethodScreen = () => {
           accessibilityRole="button"
         >
           {isSaving ? (
-            <ActivityIndicator color={theme.colors.background} />
+            <ActivityIndicator color={_tc.background} />
           ) : (
             <Text style={styles.saveBtnText}>Save Payment Method</Text>
           )}
@@ -139,64 +142,64 @@ export const AddPaymentMethodScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: {
-    minHeight: 60,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  backButton: { width: 40, paddingVertical: 8 },
-  headerTitle: { color: theme.colors.textPrimary, fontSize: 18, fontWeight: '700' },
-  content: { padding: 20, gap: 14 },
-  infoBanner: {
-    flexDirection: 'row',
-    gap: 10,
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: 'rgba(212, 175, 55, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.2)',
-    alignItems: 'center',
-  },
-  infoText: { flex: 1, color: theme.colors.textSecondary, fontSize: 13, lineHeight: 18 },
-  label: { color: theme.colors.textSecondary, fontSize: 11, fontWeight: '700', marginTop: 8, letterSpacing: 0.8 },
-  chipRow: { flexDirection: 'row', gap: 10 },
-  chip: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    alignItems: 'center',
-  },
-  chipActive: { borderColor: theme.colors.primary, backgroundColor: 'rgba(212, 175, 55, 0.12)' },
-  chipText: { color: theme.colors.textSecondary, fontWeight: '600' },
-  chipTextActive: { color: theme.colors.primary },
-  input: {
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    color: theme.colors.textPrimary,
-    fontSize: 16,
-  },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
-  toggleLabel: { color: theme.colors.textPrimary, fontSize: 14 },
-  footer: { padding: 16, borderTopWidth: 1, borderTopColor: theme.colors.border },
-  saveBtn: {
-    backgroundColor: theme.colors.primary,
-    paddingVertical: 16,
-    borderRadius: 14,
-    alignItems: 'center',
-  },
-  saveBtnDisabled: { opacity: 0.5 },
-  saveBtnText: { color: theme.colors.background, fontSize: 16, fontWeight: '700' },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: {
+            minHeight: 60,
+            paddingHorizontal: 16,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          backButton: { width: 40, paddingVertical: 8 },
+          headerTitle: { color: _tc.textPrimary, fontSize: 18, fontWeight: '700' },
+          content: { padding: 20, gap: 14 },
+          infoBanner: {
+            flexDirection: 'row',
+            gap: 10,
+            padding: 14,
+            borderRadius: 14,
+            backgroundColor: 'rgba(212, 175, 55, 0.08)',
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.2)',
+            alignItems: 'center',
+          },
+          infoText: { flex: 1, color: _tc.textSecondary, fontSize: 13, lineHeight: 18 },
+          label: { color: _tc.textSecondary, fontSize: 11, fontWeight: '700', marginTop: 8, letterSpacing: 0.8 },
+          chipRow: { flexDirection: 'row', gap: 10 },
+          chip: {
+            flex: 1,
+            paddingVertical: 12,
+            borderRadius: 12,
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            alignItems: 'center',
+          },
+          chipActive: { borderColor: _tc.primary, backgroundColor: 'rgba(212, 175, 55, 0.12)' },
+          chipText: { color: _tc.textSecondary, fontWeight: '600' },
+          chipTextActive: { color: _tc.primary },
+          input: {
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            borderRadius: 12,
+            paddingHorizontal: 14,
+            paddingVertical: 14,
+            color: _tc.textPrimary,
+            fontSize: 16,
+          },
+          toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
+          toggleLabel: { color: _tc.textPrimary, fontSize: 14 },
+          footer: { padding: 16, borderTopWidth: 1, borderTopColor: _tc.border },
+          saveBtn: {
+            backgroundColor: _tc.primary,
+            paddingVertical: 16,
+            borderRadius: 14,
+            alignItems: 'center',
+          },
+          saveBtnDisabled: { opacity: 0.5 },
+          saveBtnText: { color: _tc.background, fontSize: 16, fontWeight: '700' },
+        });

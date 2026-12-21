@@ -96,7 +96,9 @@ export const RootNavigator = () => {
         }
       });
       const pollTimer = setInterval(() => {
-        void customerCallManager.checkPendingCall();
+        if (AppState.currentState === 'active') {
+          void customerCallManager.checkPendingCall();
+        }
       }, 8000);
       (pollTimer as any)?.unref?.();
       return () => {

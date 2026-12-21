@@ -199,7 +199,7 @@ export const ThemedAlertHost: React.FC = () => {
                     : 'rgba(212, 175, 55, 0.25)';
 
               const btnTextColor = isPrimary
-                ? theme.colors.background
+                ? theme.colors.onPrimary
                 : isDestructive
                   ? theme.colors.error
                   : isCancel
@@ -223,7 +223,7 @@ export const ThemedAlertHost: React.FC = () => {
                     <Icon
                       name={btnIcon as any}
                       size={18}
-                      color={isPrimary ? theme.colors.background : isDestructive ? theme.colors.error : theme.colors.primary}
+                      color={isPrimary ? theme.colors.onPrimary : isDestructive ? theme.colors.error : theme.colors.primary}
                     />
                   ) : null}
                   <Text

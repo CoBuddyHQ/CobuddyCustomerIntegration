@@ -1,6 +1,7 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { theme } from '../../theme';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 interface Props {
   title: string;
@@ -13,6 +14,8 @@ interface Props {
 }
 
 export const Button = ({ title, onPress, variant = 'primary', loading, disabled, accessibilityLabel, accessibilityHint }: Props) => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   return (
     <TouchableOpacity 
       style={[
@@ -28,7 +31,7 @@ export const Button = ({ title, onPress, variant = 'primary', loading, disabled,
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
     >
-      {loading ? <ActivityIndicator color={variant === 'primary' ? theme.colors.background : theme.colors.primary} /> : (
+      {loading ? <ActivityIndicator color={variant === 'primary' ? _tc.onPrimary : _tc.primary} /> : (
         <Text style={[
           styles.text, 
           variant === 'outline' && styles.outlineText
@@ -38,33 +41,33 @@ export const Button = ({ title, onPress, variant = 'primary', loading, disabled,
   );
 };
 
-const styles = StyleSheet.create({
-  button: {
-    backgroundColor: theme.colors.primary,
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    marginVertical: 8,
-  },
-  secondary: {
-    backgroundColor: theme.colors.surface,
-  },
-  outline: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  text: {
-    color: theme.colors.background,
-    fontSize: theme.typography.sizes.body,
-    fontWeight: '600',
-  },
-  outlineText: {
-    color: theme.colors.textPrimary,
-  }
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          button: {
+            backgroundColor: _tc.primary,
+            paddingVertical: 16,
+            borderRadius: 12,
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: '100%',
+            marginVertical: 8,
+          },
+          secondary: {
+            backgroundColor: _tc.surface,
+          },
+          outline: {
+            backgroundColor: 'transparent',
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
+          disabled: {
+            opacity: 0.5,
+          },
+          text: {
+            color: _tc.onPrimary,
+            fontSize: theme.typography.sizes.body,
+            fontWeight: '600',
+          },
+          outlineText: {
+            color: _tc.textPrimary,
+          }
+        });

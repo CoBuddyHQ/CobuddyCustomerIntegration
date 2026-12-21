@@ -10,10 +10,13 @@ import { formatPublicBookingId } from '../../utils/bookingPresentation';
 import { ResumeSessionBanner } from '../../components/session/ResumeSessionBanner';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 type TabType = 'pending' | 'accepted' | 'history';
 
-export const BookingsListScreen = () => { 
+export const BookingsListScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('bookings.list');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [activeTab, setActiveTab] = useState<TabType>('pending');
@@ -107,40 +110,40 @@ export const BookingsListScreen = () => {
   };
 
   const renderStatusBadge = (status: string) => {
-    let color = theme.colors.textSecondary;
-    let bgColor = theme.colors.surface;
+    let color = _tc.textSecondary;
+    let bgColor = _tc.surface;
     let icon = 'clock-outline';
 
     if (status === 'Accepted' || status === 'In Progress') {
-      color = theme.colors.success;
+      color = _tc.success;
       bgColor = 'rgba(16, 185, 129, 0.15)';
       icon = status === 'In Progress' ? 'play-circle-outline' : 'check-decagram-outline';
     } else if (status === 'Payment Pending') {
-      color = theme.colors.primary;
+      color = _tc.primary;
       bgColor = 'rgba(212, 175, 55, 0.15)';
       icon = 'credit-card-clock-outline';
     } else if (status === 'Counter-Proposed') {
-      color = theme.colors.warning;
+      color = _tc.warning;
       bgColor = 'rgba(245, 158, 11, 0.15)';
       icon = 'swap-horizontal';
     } else if (status === 'Disputed') {
-      color = theme.colors.warning;
+      color = _tc.warning;
       bgColor = 'rgba(245, 158, 11, 0.15)';
       icon = 'shield-alert-outline';
     } else if (status === 'Awaiting Reply') {
-      color = theme.colors.primary;
+      color = _tc.primary;
       bgColor = 'rgba(212, 175, 55, 0.15)';
       icon = 'timer-sand';
     } else if (status === 'Completed') {
-      color = theme.colors.textSecondary;
-      bgColor = theme.colors.border;
+      color = _tc.textSecondary;
+      bgColor = _tc.border;
       icon = 'check-all';
     } else if (status === 'Declined') {
-      color = theme.colors.error;
+      color = _tc.error;
       bgColor = 'rgba(239, 68, 68, 0.15)';
       icon = 'cancel';
     } else if (status === 'Cancelled') {
-      color = theme.colors.error;
+      color = _tc.error;
       bgColor = 'rgba(239, 68, 68, 0.15)';
       icon = 'close-circle-outline';
     }
@@ -155,7 +158,7 @@ export const BookingsListScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       
       {/* Luxury Header */}
       <View style={styles.header}>
@@ -166,7 +169,7 @@ export const BookingsListScreen = () => {
             activeOpacity={0.8}
             onPress={() => navigation.navigate('SafetySupportStack', { screen: 'HelpCenterScreen' })} accessibilityRole="button" accessibilityLabel={t('a11yHelp', 'Help')}
           >
-             <Icon name="help-circle-outline" size={24} color={theme.colors.textPrimary} />
+             <Icon name="help-circle-outline" size={24} color={_tc.textPrimary} />
           </TouchableOpacity>
         </View>
         <Text style={styles.headerSubtitle}>{t('headerSubtitle', 'Manage your upcoming and past meetups.')}</Text>
@@ -199,21 +202,21 @@ export const BookingsListScreen = () => {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => loadBookings(false, true)}
-            tintColor={theme.colors.primary}
-            colors={[theme.colors.primary]}
+            tintColor={_tc.primary}
+            colors={[_tc.primary]}
           />
         }
       >
         {isLoading && displayList.length === 0 ? (
           <View style={[styles.emptyState, { paddingTop: 60 }]}>
-            <ActivityIndicator size="large" color={theme.colors.primary} />
+            <ActivityIndicator size="large" color={_tc.primary} />
             <Text style={[styles.emptyDesc, { marginTop: 16 }]}>Loading your bookings...</Text>
           </View>
         ) : displayList.length === 0 ? (
           <View style={styles.emptyState}>
             <View style={styles.emptyIconGlow}>
               <View style={styles.emptyIconCircle}>
-                <Icon name="calendar-star" size={48} color={theme.colors.primary} />
+                <Icon name="calendar-star" size={48} color={_tc.primary} />
               </View>
             </View>
             <Text style={styles.emptyTitle}>
@@ -251,7 +254,7 @@ export const BookingsListScreen = () => {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Text style={styles.companionName}>{booking.companionName}</Text>
                     <View style={styles.ratingBadge}>
-                      <Icon name="star" size={10} color={theme.colors.primary} />
+                      <Icon name="star" size={10} color={_tc.primary} />
                       <Text style={styles.ratingText}>{booking.rating}</Text>
                     </View>
                   </View>
@@ -264,14 +267,14 @@ export const BookingsListScreen = () => {
               {/* Itinerary Grid */}
               <View style={styles.itineraryGrid}>
                 <View style={styles.gridItem}>
-                  <Icon name="calendar-month-outline" size={18} color={theme.colors.primary} style={styles.gridIcon} />
+                  <Icon name="calendar-month-outline" size={18} color={_tc.primary} style={styles.gridIcon} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.gridLabel}>{t('gridLabelDate', 'Date')}</Text>
                     <Text style={styles.gridValue}>{booking.date}</Text>
                   </View>
                 </View>
                 <View style={styles.gridItem}>
-                  <Icon name="clock-outline" size={18} color={theme.colors.primary} style={styles.gridIcon} />
+                  <Icon name="clock-outline" size={18} color={_tc.primary} style={styles.gridIcon} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.gridLabel}>{t('gridLabelTime', 'Time ({{duration}})', { duration: booking.duration })}</Text>
                     <Text style={styles.gridValue}>{(booking.time || '').split(' - ')[0] || 'Unavailable'}</Text>
@@ -282,7 +285,7 @@ export const BookingsListScreen = () => {
               {/* Venue & Total */}
               <View style={styles.cardFooter}>
                 <View style={styles.venueContainer}>
-                  <Icon name="map-marker-outline" size={16} color={theme.colors.textSecondary} />
+                  <Icon name="map-marker-outline" size={16} color={_tc.textSecondary} />
                   <Text style={styles.venueText} numberOfLines={1}>
                     {typeof booking.venue === 'object' ? (booking.venue as any)?.name : String(booking.venue || 'Public Venue')}
                   </Text>
@@ -299,75 +302,75 @@ export const BookingsListScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16 },
-  headerTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  headerTitle: { fontSize: 24, fontWeight: '800', color: theme.colors.textPrimary, letterSpacing: 0.5 },
-  headerIconBtn: { padding: 8, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 20 },
-  headerSubtitle: { fontSize: 14, color: theme.colors.textSecondary, marginTop: 4 },
-  
-  tabWrapper: { paddingHorizontal: 20, marginBottom: 20 },
-  tabContainer: { 
-    flexDirection: 'row', 
-    backgroundColor: theme.colors.background, 
-    borderRadius: 16, 
-    padding: 6,
-    borderWidth: 1,
-    borderColor: theme.colors.border
-  },
-  tabBtn: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 12 },
-  tabBtnActive: { backgroundColor: theme.colors.surface, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.5, shadowRadius: 4, elevation: 5 },
-  tabText: { fontSize: 13, color: theme.colors.textSecondary, fontWeight: '600' },
-  tabTextActive: { color: theme.colors.primary, fontWeight: 'bold' },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16 },
+          headerTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+          headerTitle: { fontSize: 24, fontWeight: '800', color: _tc.textPrimary, letterSpacing: 0.5 },
+          headerIconBtn: { padding: 8, backgroundColor: _tc.subtleTint, borderRadius: 20 },
+          headerSubtitle: { fontSize: 14, color: _tc.textSecondary, marginTop: 4 },
+          
+          tabWrapper: { paddingHorizontal: 20, marginBottom: 20 },
+          tabContainer: { 
+            flexDirection: 'row', 
+            backgroundColor: _tc.background, 
+            borderRadius: 16, 
+            padding: 6,
+            borderWidth: 1,
+            borderColor: _tc.border
+          },
+          tabBtn: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 12 },
+          tabBtnActive: { backgroundColor: _tc.surface, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.5, shadowRadius: 4, elevation: 5 },
+          tabText: { fontSize: 13, color: _tc.textSecondary, fontWeight: '600' },
+          tabTextActive: { color: _tc.primary, fontWeight: 'bold' },
 
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 40, gap: 20 },
-  
-  card: { 
-    backgroundColor: theme.colors.surface, 
-    borderRadius: 20, 
-    padding: 20, 
-    borderWidth: 1, 
-    borderColor: 'rgba(212, 175, 55, 0.2)', // Subtle gold border for luxury
-    shadowColor: theme.colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 4
-  },
-  cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 8 },
-  bookingId: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '700', letterSpacing: 0.3, flexShrink: 1 },
-  statusBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, borderWidth: 1, flexShrink: 0 },
-  statusText: { fontSize: 11, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 0.5 },
+          scrollContent: { paddingHorizontal: 20, paddingBottom: 40, gap: 20 },
+          
+          card: { 
+            backgroundColor: _tc.surface, 
+            borderRadius: 20, 
+            padding: 20, 
+            borderWidth: 1, 
+            borderColor: 'rgba(212, 175, 55, 0.2)', // Subtle gold border for luxury
+            shadowColor: _tc.primary,
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.05,
+            shadowRadius: 12,
+            elevation: 4
+          },
+          cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 8 },
+          bookingId: { fontSize: 12, color: _tc.textSecondary, fontWeight: '700', letterSpacing: 0.3, flexShrink: 1 },
+          statusBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, borderWidth: 1, flexShrink: 0 },
+          statusText: { fontSize: 11, fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: 0.5 },
 
-  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 16, width: '100%' },
-  avatarPlaceholder: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(255, 255, 255, 0.05)', justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: theme.colors.primary },
-  avatarInitials: { color: theme.colors.primary, fontSize: 20, fontWeight: 'bold' },
-  profileInfo: { flex: 1, justifyContent: 'center' },
-  companionName: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 4, flexShrink: 1 },
-  ratingBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(212, 175, 55, 0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, gap: 4 },
-  ratingText: { color: theme.colors.primary, fontSize: 10, fontWeight: 'bold' },
-  activityText: { fontSize: 13, color: theme.colors.textSecondary, flexShrink: 1 },
-  
-  cardDivider: { height: 1, backgroundColor: theme.colors.border, marginVertical: 20 },
-  
-  itineraryGrid: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20, gap: 12 },
-  gridItem: { flexDirection: 'row', alignItems: 'center', flex: 1 },
-  gridIcon: { marginRight: 12, backgroundColor: 'rgba(212, 175, 55, 0.1)', padding: 8, borderRadius: 12 },
-  gridLabel: { fontSize: 11, color: theme.colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
-  gridValue: { fontSize: 13, color: theme.colors.textPrimary, fontWeight: 'bold', flexShrink: 1 },
+          profileRow: { flexDirection: 'row', alignItems: 'center', gap: 16, width: '100%' },
+          avatarPlaceholder: { width: 56, height: 56, borderRadius: 28, backgroundColor: _tc.subtleTint, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: _tc.primary },
+          avatarInitials: { color: _tc.primary, fontSize: 20, fontWeight: 'bold' },
+          profileInfo: { flex: 1, justifyContent: 'center' },
+          companionName: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 4, flexShrink: 1 },
+          ratingBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(212, 175, 55, 0.1)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, gap: 4 },
+          ratingText: { color: _tc.primary, fontSize: 10, fontWeight: 'bold' },
+          activityText: { fontSize: 13, color: _tc.textSecondary, flexShrink: 1 },
+          
+          cardDivider: { height: 1, backgroundColor: _tc.border, marginVertical: 20 },
+          
+          itineraryGrid: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20, gap: 12 },
+          gridItem: { flexDirection: 'row', alignItems: 'center', flex: 1 },
+          gridIcon: { marginRight: 12, backgroundColor: 'rgba(212, 175, 55, 0.1)', padding: 8, borderRadius: 12 },
+          gridLabel: { fontSize: 11, color: _tc.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
+          gridValue: { fontSize: 13, color: _tc.textPrimary, fontWeight: 'bold', flexShrink: 1 },
 
-  cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'rgba(0, 0, 0, 0.2)', padding: 12, borderRadius: 12 },
-  venueContainer: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, paddingRight: 10 },
-  venueText: { fontSize: 12, color: theme.colors.textSecondary, flexShrink: 1 },
-  priceContainer: { backgroundColor: theme.colors.primary, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  priceValue: { fontSize: 14, color: theme.colors.background, fontWeight: 'bold' },
+          cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'rgba(0, 0, 0, 0.2)', padding: 12, borderRadius: 12 },
+          venueContainer: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, paddingRight: 10 },
+          venueText: { fontSize: 12, color: _tc.textSecondary, flexShrink: 1 },
+          priceContainer: { backgroundColor: _tc.primary, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
+          priceValue: { fontSize: 14, color: _tc.background, fontWeight: 'bold' },
 
-  emptyState: { alignItems: 'center', justifyContent: 'center', paddingTop: 28, paddingBottom: 32 },
-  emptyIconGlow: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(212, 175, 55, 0.05)', justifyContent: 'center', alignItems: 'center', marginBottom: 16 },
-  emptyIconCircle: { width: 68, height: 68, borderRadius: 34, backgroundColor: theme.colors.surface, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.primary },
-  emptyTitle: { fontSize: 20, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 10 },
-  emptyDesc: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', marginBottom: 22, paddingHorizontal: 24, lineHeight: 20 },
-  primaryBtn: { backgroundColor: theme.colors.primary, paddingHorizontal: 32, paddingVertical: 16, borderRadius: 30, shadowColor: theme.colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
-  primaryBtnText: { color: theme.colors.background, fontSize: 16, fontWeight: 'bold' },
-});
+          emptyState: { alignItems: 'center', justifyContent: 'center', paddingTop: 28, paddingBottom: 32 },
+          emptyIconGlow: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(212, 175, 55, 0.05)', justifyContent: 'center', alignItems: 'center', marginBottom: 16 },
+          emptyIconCircle: { width: 68, height: 68, borderRadius: 34, backgroundColor: _tc.surface, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: _tc.primary },
+          emptyTitle: { fontSize: 20, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 10 },
+          emptyDesc: { fontSize: 14, color: _tc.textSecondary, textAlign: 'center', marginBottom: 22, paddingHorizontal: 24, lineHeight: 20 },
+          primaryBtn: { backgroundColor: _tc.primary, paddingHorizontal: 32, paddingVertical: 16, borderRadius: 30, shadowColor: _tc.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
+          primaryBtnText: { color: _tc.background, fontSize: 16, fontWeight: 'bold' },
+        });

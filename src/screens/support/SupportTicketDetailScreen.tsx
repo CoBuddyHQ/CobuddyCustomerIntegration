@@ -27,6 +27,7 @@ import { pickMedia } from '../../utils/mediaPicker';
 import { extractErrorMessage } from '../../utils/errorHandler';
 import { extractLegacyAttachment, resolveChatMediaUrl } from '../../utils/chatMedia';
 import { RootStackParamList } from '../../types/navigation';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 function parseTicketMessageMedia(m: any): { text: string; imageUrl: string | null } {
   const rawText = String(m?.content ?? m?.text ?? '');
@@ -43,6 +44,8 @@ function parseTicketMessageMedia(m: any): { text: string; imageUrl: string | nul
 }
 
 export const SupportTicketDetailScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('support.ticketDetail');
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'SupportTicketDetailScreen'>>();
@@ -195,7 +198,7 @@ export const SupportTicketDetailScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity
@@ -205,7 +208,7 @@ export const SupportTicketDetailScreen = () => {
           accessibilityRole="button"
           accessibilityLabel={t('a11yGoBack', 'Go back')}
         >
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
           <Text style={styles.headerTitle} numberOfLines={1} ellipsizeMode="middle">
@@ -216,9 +219,9 @@ export const SupportTicketDetailScreen = () => {
             <Text
               style={[
                 styles.statusText,
-                ticketInfo?.status === 'resolved' && { color: theme.colors.success },
-                ticketInfo?.status === 'closed' && { color: theme.colors.textSecondary },
-                ticketInfo?.status === 'in_progress' && { color: theme.colors.primary },
+                ticketInfo?.status === 'resolved' && { color: _tc.success },
+                ticketInfo?.status === 'closed' && { color: _tc.textSecondary },
+                ticketInfo?.status === 'in_progress' && { color: _tc.primary },
               ]}
             >
               {statusLabel}
@@ -251,7 +254,7 @@ export const SupportTicketDetailScreen = () => {
 
         {loadError && !ticketInfo ? (
           <View style={styles.errorState}>
-            <Icon name="cloud-off-outline" size={40} color={theme.colors.error} />
+            <Icon name="cloud-off-outline" size={40} color={_tc.error} />
             <Text style={styles.errorText}>{loadError}</Text>
             {ticketId ? (
               <TouchableOpacity
@@ -272,7 +275,7 @@ export const SupportTicketDetailScreen = () => {
               <RefreshControl
                 refreshing={isRefreshing}
                 onRefresh={() => loadTicket(true)}
-                tintColor={theme.colors.primary}
+                tintColor={_tc.primary}
               />
             }
           >
@@ -290,7 +293,7 @@ export const SupportTicketDetailScreen = () => {
                 >
                   {!isUser && (
                     <View style={styles.supportAvatar}>
-                      <Icon name="face-agent" size={16} color={theme.colors.primary} />
+                      <Icon name="face-agent" size={16} color={_tc.primary} />
                     </View>
                   )}
                   <View
@@ -310,12 +313,12 @@ export const SupportTicketDetailScreen = () => {
                           <Icon
                             name="image-refresh"
                             size={22}
-                            color={isUser ? theme.colors.background : theme.colors.primary}
+                            color={isUser ? _tc.background : _tc.primary}
                           />
                           <Text
                             style={[
                               styles.imageErrorText,
-                              isUser && { color: theme.colors.background },
+                              isUser && { color: _tc.background },
                             ]}
                           >
                             Photo unavailable · Tap to retry
@@ -342,7 +345,7 @@ export const SupportTicketDetailScreen = () => {
                       <Text
                         style={[
                           styles.bubbleText,
-                          isUser && { color: theme.colors.background },
+                          isUser && { color: _tc.background },
                         ]}
                       >
                         {msg.text}
@@ -374,15 +377,15 @@ export const SupportTicketDetailScreen = () => {
               accessibilityLabel={t('a11yAttachFile', 'Attach file')}
             >
               {isSending ? (
-                <ActivityIndicator size="small" color={theme.colors.primary} />
+                <ActivityIndicator size="small" color={_tc.primary} />
               ) : (
-                <Icon name="paperclip" size={24} color={theme.colors.textSecondary} />
+                <Icon name="paperclip" size={24} color={_tc.textSecondary} />
               )}
             </TouchableOpacity>
             <TextInput
               style={styles.replyInput}
               placeholder={t('placeholder.WriteAReply', 'Write a reply...')}
-              placeholderTextColor={theme.colors.textSecondary}
+              placeholderTextColor={_tc.textSecondary}
               value={replyText}
               onChangeText={setReplyText}
               multiline
@@ -395,12 +398,12 @@ export const SupportTicketDetailScreen = () => {
               accessibilityRole="button"
               accessibilityLabel={t('a11ySend', 'Send')}
             >
-              <Icon name="send" size={20} color={theme.colors.background} />
+              <Icon name="send" size={20} color={_tc.background} />
             </TouchableOpacity>
           </View>
         ) : ticketId && isClosed ? (
           <View style={styles.closedBanner}>
-            <Icon name="lock-outline" size={20} color={theme.colors.textSecondary} />
+            <Icon name="lock-outline" size={20} color={_tc.textSecondary} />
             <Text style={styles.closedText}>
               {t('closedText', 'This ticket has been marked as closed.')}
             </Text>
@@ -432,161 +435,161 @@ export const SupportTicketDetailScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    height: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitleWrap: { alignItems: 'center', flex: 1, marginHorizontal: 8 },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    marginBottom: 2,
-    maxWidth: '100%',
-  },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            height: 60,
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitleWrap: { alignItems: 'center', flex: 1, marginHorizontal: 8 },
+          headerTitle: {
+            fontSize: 16,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginBottom: 2,
+            maxWidth: '100%',
+          },
 
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
-    gap: 4,
-  },
-  statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.colors.error },
-  statusText: {
-    fontSize: 10,
-    fontWeight: 'bold',
-    color: theme.colors.error,
-    textTransform: 'uppercase',
-  },
+          statusBadge: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+            paddingHorizontal: 6,
+            paddingVertical: 2,
+            borderRadius: 8,
+            gap: 4,
+          },
+          statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: _tc.error },
+          statusText: {
+            fontSize: 10,
+            fontWeight: 'bold',
+            color: _tc.error,
+            textTransform: 'uppercase',
+          },
 
-  contextCard: {
-    backgroundColor: theme.colors.surface,
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  contextLabel: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    marginBottom: 6,
-  },
-  contextMeta: { fontSize: 12, color: theme.colors.textSecondary },
+          contextCard: {
+            backgroundColor: _tc.surface,
+            padding: 16,
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          contextLabel: {
+            fontSize: 16,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginBottom: 6,
+          },
+          contextMeta: { fontSize: 12, color: _tc.textSecondary },
 
-  chatScroll: { padding: 16, paddingBottom: 24, gap: 16 },
-  errorState: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
-  errorText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center' },
-  inlineWarning: { fontSize: 12, color: theme.colors.warning, textAlign: 'center' },
-  retryBtn: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  retryBtnText: { color: theme.colors.background, fontWeight: '700' },
+          chatScroll: { padding: 16, paddingBottom: 24, gap: 16 },
+          errorState: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
+          errorText: { fontSize: 14, color: _tc.textSecondary, textAlign: 'center' },
+          inlineWarning: { fontSize: 12, color: _tc.warning, textAlign: 'center' },
+          retryBtn: {
+            backgroundColor: _tc.primary,
+            paddingHorizontal: 20,
+            paddingVertical: 10,
+            borderRadius: 12,
+          },
+          retryBtnText: { color: _tc.background, fontWeight: '700' },
 
-  messageWrapper: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 8, width: '100%' },
-  messageUser: { justifyContent: 'flex-end' },
-  messageSupport: { justifyContent: 'flex-start' },
+          messageWrapper: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 8, width: '100%' },
+          messageUser: { justifyContent: 'flex-end' },
+          messageSupport: { justifyContent: 'flex-start' },
 
-  supportAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(212,175,55,0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 8,
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-  },
+          supportAvatar: {
+            width: 28,
+            height: 28,
+            borderRadius: 14,
+            backgroundColor: 'rgba(212,175,55,0.1)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginRight: 8,
+            borderWidth: 1,
+            borderColor: _tc.primary,
+          },
 
-  bubble: { maxWidth: '80%', padding: 14, borderRadius: 20 },
-  bubbleUser: { backgroundColor: theme.colors.primary, borderBottomRightRadius: 4 },
-  bubbleSupport: {
-    backgroundColor: theme.colors.surface,
-    borderBottomLeftRadius: 4,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
+          bubble: { maxWidth: '80%', padding: 14, borderRadius: 20 },
+          bubbleUser: { backgroundColor: _tc.primary, borderBottomRightRadius: 4 },
+          bubbleSupport: {
+            backgroundColor: _tc.surface,
+            borderBottomLeftRadius: 4,
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
 
-  attachmentImage: { width: 200, height: 150, borderRadius: 12, marginBottom: 6 },
-  imageErrorBox: {
-    width: 200,
-    height: 92,
-    borderRadius: 12,
-    marginBottom: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(0,0,0,0.14)',
-  },
-  imageErrorText: { fontSize: 11, color: theme.colors.textSecondary, fontWeight: '600' },
+          attachmentImage: { width: 200, height: 150, borderRadius: 12, marginBottom: 6 },
+          imageErrorBox: {
+            width: 200,
+            height: 92,
+            borderRadius: 12,
+            marginBottom: 6,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            backgroundColor: 'rgba(0,0,0,0.14)',
+          },
+          imageErrorText: { fontSize: 11, color: _tc.textSecondary, fontWeight: '600' },
 
-  bubbleText: { fontSize: 15, color: theme.colors.textPrimary, lineHeight: 22, marginBottom: 4 },
-  bubbleTime: { fontSize: 11, color: theme.colors.textSecondary, alignSelf: 'flex-end' },
+          bubbleText: { fontSize: 15, color: _tc.textPrimary, lineHeight: 22, marginBottom: 4 },
+          bubbleTime: { fontSize: 11, color: _tc.textSecondary, alignSelf: 'flex-end' },
 
-  replyBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    padding: 16,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    backgroundColor: theme.colors.background,
-  },
-  attachBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
-  replyInput: {
-    flex: 1,
-    minHeight: 44,
-    maxHeight: 120,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 22,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 12,
-    color: theme.colors.textPrimary,
-    fontSize: 15,
-    marginHorizontal: 8,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: theme.colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+          replyBox: {
+            flexDirection: 'row',
+            alignItems: 'flex-end',
+            padding: 16,
+            borderTopWidth: 1,
+            borderTopColor: _tc.border,
+            backgroundColor: _tc.background,
+          },
+          attachBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+          replyInput: {
+            flex: 1,
+            minHeight: 44,
+            maxHeight: 120,
+            backgroundColor: _tc.surface,
+            borderRadius: 22,
+            paddingHorizontal: 16,
+            paddingTop: 12,
+            paddingBottom: 12,
+            color: _tc.textPrimary,
+            fontSize: 15,
+            marginHorizontal: 8,
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
+          sendBtn: {
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            backgroundColor: _tc.primary,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
 
-  closedBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
-    backgroundColor: theme.colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    gap: 8,
-  },
-  closedText: { fontSize: 13, color: theme.colors.textSecondary },
-  previewBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.92)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
-  },
-  previewFullImage: { width: '100%', height: '80%' },
-});
+          closedBanner: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+            backgroundColor: _tc.surface,
+            borderTopWidth: 1,
+            borderTopColor: _tc.border,
+            gap: 8,
+          },
+          closedText: { fontSize: 13, color: _tc.textSecondary },
+          previewBackdrop: {
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.92)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          },
+          previewFullImage: { width: '100%', height: '80%' },
+        });

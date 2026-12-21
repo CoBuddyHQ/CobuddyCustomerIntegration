@@ -41,27 +41,27 @@ export const GlassCard = ({
 
 const styles = StyleSheet.create({
   base: {
-    backgroundColor: 'rgba(11,13,26,0.6)', // matching surface color but translucent
+    backgroundColor: theme.colors.glassBg,
     borderRadius: theme.borders.radius.md,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: theme.colors.hairline,
     padding: theme.spacing.lg,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.18,
     shadowRadius: 12,
-    elevation: 6,
+    elevation: 4,
   },
   elevated: {
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.colors.surfaceElevated,
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.25,
     shadowRadius: 20,
-    elevation: 12,
+    elevation: 8,
   },
   outlined: {
-    backgroundColor: 'rgba(20,20,15,0.6)',
-    borderColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: theme.colors.glassOutlinedBg,
+    borderColor: theme.colors.border,
     borderWidth: 1,
   },
   glow: {

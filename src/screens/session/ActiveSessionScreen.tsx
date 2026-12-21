@@ -30,8 +30,11 @@ import { resolveSessionClock } from '../../utils/sessionClock';
 import type { Session } from '../../services/api/session.api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const ActiveSessionScreen = () => { 
+export const ActiveSessionScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const preview = useSessionPreview();
   const sessionApi = preview ? preview.sessionApi : liveSessions;
   const { t } = useTranslation('session.active');
@@ -495,8 +498,8 @@ export const ActiveSessionScreen = () => {
   if (sessionLoadState === 'loading') {
     return (
       <SafeAreaView style={[styles.root, { justifyContent: 'center', alignItems: 'center', gap: 12 }]}>
-        <ActivityIndicator color={theme.colors.primary} />
-        <Text style={{ color: theme.colors.textSecondary }}>Checking session status…</Text>
+        <ActivityIndicator color={_tc.primary} />
+        <Text style={{ color: _tc.textSecondary }}>Checking session status…</Text>
       </SafeAreaView>
     );
   }
@@ -504,9 +507,9 @@ export const ActiveSessionScreen = () => {
   if (sessionLoadState !== 'ready' || !sessionData) {
     return (
       <SafeAreaView style={[styles.root, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
-        <Icon name="alert-circle-outline" size={52} color={theme.colors.warning} />
+        <Icon name="alert-circle-outline" size={52} color={_tc.warning} />
         <Text style={[styles.modalTitle, { textAlign: 'center', marginVertical: 12 }]}>Session unavailable</Text>
-        <Text style={{ color: theme.colors.textSecondary, textAlign: 'center', marginBottom: 20 }}>
+        <Text style={{ color: _tc.textSecondary, textAlign: 'center', marginBottom: 20 }}>
           {sessionLoadState === 'error'
             ? 'The Customer Backend could not confirm an active session. No session timer was started.'
             : 'No active, server-confirmed session was found.'}
@@ -531,7 +534,7 @@ export const ActiveSessionScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       
       {/* Urgent Header */}
       <View style={styles.header}>
@@ -549,7 +552,7 @@ export const ActiveSessionScreen = () => {
             accessibilityLabel="Back to home while keeping session active"
             style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center' }}
           >
-            <Icon name="arrow-left" size={20} color={theme.colors.textPrimary} />
+            <Icon name="arrow-left" size={20} color={_tc.textPrimary} />
           </TouchableOpacity>)}
           <View style={isTimedOut ? styles.timeoutBadge : styles.liveBadge}>
             <Animated.View style={[isTimedOut ? styles.timeoutDot : styles.liveDot, { opacity: pulseAnim }]} />
@@ -564,7 +567,7 @@ export const ActiveSessionScreen = () => {
           accessibilityRole="button" 
           accessibilityLabel={t('a11ySosEmergency', 'SOS / EMERGENCY')}
         >
-          <Icon name="shield-half-full" size={18} color={theme.colors.background} />
+          <Icon name="shield-half-full" size={18} color={_tc.background} />
           <Text style={styles.sosBtnText}>{t('sosEmergency', 'SOS / EMERGENCY')}</Text>
         </TouchableOpacity>)}
       </View>
@@ -581,11 +584,11 @@ export const ActiveSessionScreen = () => {
           <View style={styles.etiquetteCard}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, justifyContent: 'space-between' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Icon name="information" size={18} color={theme.colors.primary} />
+                <Icon name="information" size={18} color={_tc.primary} />
                 <Text style={styles.etiquetteTitle}>{t('etiquetteReminder', 'Etiquette Reminder')}</Text>
               </View>
               <TouchableOpacity onPress={() => setEtiquetteVisible(false)} accessibilityRole="button" accessibilityLabel={t('a11yClose', 'Close')}>
-                <Icon name="close" size={18} color={theme.colors.textSecondary} />
+                <Icon name="close" size={18} color={_tc.textSecondary} />
               </TouchableOpacity>
             </View>
             <Text style={styles.etiquetteDesc}>{t('pleaseRemainInPublicSpaces', 'Please remain in public spaces at all times. Treat your companion with absolute respect. CoBuddy has a strict zero-tolerance policy for harassment.')}</Text>
@@ -594,10 +597,10 @@ export const ActiveSessionScreen = () => {
 
         {/* Live Timer Card */}
         <View style={[styles.timerCard, isTimedOut && styles.timerCardTimeout]}>
-          <Text style={[styles.timerSub, isTimedOut && { color: theme.colors.warning }]}>
+          <Text style={[styles.timerSub, isTimedOut && { color: _tc.warning }]}>
             {isTimedOut ? t('meetupEndedLabel', 'Meetup Duration Reached') : t('timeRemainingLabel', 'Time Remaining')}
           </Text>
-          <Text style={[styles.timerMain, isTimedOut && { color: theme.colors.warning }]}>
+          <Text style={[styles.timerMain, isTimedOut && { color: _tc.warning }]}>
             {formatTime(timeLeft)}
           </Text>
           
@@ -605,18 +608,18 @@ export const ActiveSessionScreen = () => {
             <View style={[
               styles.timerProgressFill, 
               { width: `${progressPercentage}%` },
-              isTimedOut && { backgroundColor: theme.colors.warning }
+              isTimedOut && { backgroundColor: _tc.warning }
             ]} />
           </View>
           
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%', marginTop: 8 }}>
             <Text style={styles.timerLimitText}>{startedLabel}</Text>
-            <Text style={[styles.timerLimitText, isTimedOut && { color: theme.colors.warning, fontWeight: '700' }]}>{endsLabel}</Text>
+            <Text style={[styles.timerLimitText, isTimedOut && { color: _tc.warning, fontWeight: '700' }]}>{endsLabel}</Text>
           </View>
 
           {isTimedOut && (
             <View style={styles.timeoutNoticePill}>
-              <Icon name="alert-circle-outline" size={16} color={theme.colors.warning} />
+              <Icon name="alert-circle-outline" size={16} color={_tc.warning} />
               <Text style={styles.timeoutNoticeText}>
                 {t('sessionOvertimeNotice', 'Meetup time ended. Please complete session or extend.')}
               </Text>
@@ -640,32 +643,32 @@ export const ActiveSessionScreen = () => {
               accessibilityRole="button" 
               accessibilityLabel={t('a11yViewFullProfile', 'View Full Profile')}
             >
-              <Text style={{ color: theme.colors.primary, fontSize: 13, fontWeight: 'bold' }}>{t('viewFullProfile', 'View Full Profile')}</Text>
-              <Icon name="chevron-right" size={14} color={theme.colors.primary} />
+              <Text style={{ color: _tc.primary, fontSize: 13, fontWeight: 'bold' }}>{t('viewFullProfile', 'View Full Profile')}</Text>
+              <Icon name="chevron-right" size={14} color={_tc.primary} />
             </TouchableOpacity>)}
           </View>
           {!preview && (<View style={{ flexDirection: 'row', gap: 8 }}>
             <TouchableOpacity style={styles.circleBtn} onPress={handleCall} accessibilityRole="button" accessibilityLabel={t('a11yCall', 'Call')}>
-              <Icon name="phone" size={18} color={theme.colors.textPrimary} />
+              <Icon name="phone" size={18} color={_tc.textPrimary} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.circleBtn} onPress={handleOpenChat} accessibilityRole="button" accessibilityLabel={t('a11yChat', 'Chat')}>
-              <Icon name="chat" size={18} color={theme.colors.textPrimary} />
+              <Icon name="chat" size={18} color={_tc.textPrimary} />
             </TouchableOpacity>
           </View>)}
         </View>
 
         {/* View Details Link */}
         <TouchableOpacity style={styles.detailsBtn} onPress={() => setBookingDetailsModalVisible(true)} accessibilityRole="button" accessibilityLabel={t('a11yViewBookingDetails', 'View Booking Details')}>
-          <Icon name="file-document-outline" size={18} color={theme.colors.textSecondary} />
+          <Icon name="file-document-outline" size={18} color={_tc.textSecondary} />
           <Text style={styles.detailsText}>{t('viewBookingDetails', 'View Booking Details')}</Text>
-          <Icon name="chevron-right" size={16} color={theme.colors.textSecondary} style={{ marginLeft: 'auto' }} />
+          <Icon name="chevron-right" size={16} color={_tc.textSecondary} style={{ marginLeft: 'auto' }} />
         </TouchableOpacity>
 
         {/* Live Safety GPS Opt-In */}
         {!preview && (<View style={styles.companionCard}>
           <View style={{ flex: 1, paddingRight: 12 }}>
             <Text style={styles.companionName}>Live Safety GPS</Text>
-            <Text style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: 2 }}>
+            <Text style={{ color: _tc.textSecondary, fontSize: 12, marginTop: 2 }}>
               {liveLocationStatus === 'live' && liveCoords
                 ? `${liveCoords.latitude.toFixed(4)}, ${liveCoords.longitude.toFixed(4)} · ${liveLocationNote}`
                 : liveLocationStatus === 'stale'
@@ -688,23 +691,23 @@ export const ActiveSessionScreen = () => {
         {/* Action Controls */}
         <View style={styles.actionGrid}>
           <TouchableOpacity style={styles.actionBtnPrimary} onPress={() => setExtendModalVisible(true)} accessibilityRole="button" accessibilityLabel={t('a11yAdd', 'Add')}>
-            <Icon name="clock-plus-outline" size={24} color={theme.colors.background} />
+            <Icon name="clock-plus-outline" size={24} color={_tc.background} />
             <Text style={styles.actionBtnPrimaryText}>{t('extendSession', 'Extend Session')}</Text>
             <Text style={styles.actionBtnPrimarySub}>{t('addMoreTime', 'Add more time')}</Text>
           </TouchableOpacity>
           
           <TouchableOpacity 
-            style={[styles.actionBtnSecondary, isTimedOut && { borderColor: theme.colors.primary, backgroundColor: 'rgba(212,175,55,0.1)' }]} 
+            style={[styles.actionBtnSecondary, isTimedOut && { borderColor: _tc.primary, backgroundColor: 'rgba(212,175,55,0.1)' }]} 
             onPress={() => isTimedOut ? handleFinishSession() : setEndEarlyModalVisible(true)}
             disabled={isEndingSession}
             accessibilityRole="button" 
             accessibilityLabel={isTimedOut ? 'Complete Meetup' : 'End Early'}
           >
-            <Icon name={isTimedOut ? 'check-decagram' : 'clock-remove-outline'} size={24} color={isTimedOut ? theme.colors.primary : theme.colors.error} />
-            <Text style={[styles.actionBtnSecondaryText, isTimedOut && { color: theme.colors.primary }]}>
+            <Icon name={isTimedOut ? 'check-decagram' : 'clock-remove-outline'} size={24} color={isTimedOut ? _tc.primary : _tc.error} />
+            <Text style={[styles.actionBtnSecondaryText, isTimedOut && { color: _tc.primary }]}>
               {isTimedOut ? t('completeMeetup', 'Complete Meetup') : t('endEarly', 'End Early')}
             </Text>
-            <Text style={[styles.actionBtnSecondarySub, isTimedOut && { color: theme.colors.primary }]}>
+            <Text style={[styles.actionBtnSecondarySub, isTimedOut && { color: _tc.primary }]}>
               {preview ? 'No charge' : isTimedOut ? t('reviewAndPay', 'Finish and review') : t('proRataCharges', 'Wrap up meetup')}
             </Text>
           </TouchableOpacity>
@@ -718,11 +721,11 @@ export const ActiveSessionScreen = () => {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Icon name="clock-check-outline" size={24} color={theme.colors.warning} />
+                <Icon name="clock-check-outline" size={24} color={_tc.warning} />
                 <Text style={styles.modalTitle}>{t('meetupTimeComplete', 'Meetup Time Complete')}</Text>
               </View>
               <TouchableOpacity onPress={() => setTimeoutModalVisible(false)} style={styles.modalCloseBtn} accessibilityRole="button" accessibilityLabel={t('a11yClose', 'Close')}>
-                <Icon name="close" size={20} color={theme.colors.textSecondary} />
+                <Icon name="close" size={20} color={_tc.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -746,7 +749,7 @@ export const ActiveSessionScreen = () => {
               </TouchableOpacity>
 
               <TouchableOpacity 
-                style={[styles.primaryBtn, { backgroundColor: 'transparent', borderWidth: 1, borderColor: theme.colors.primary }]} 
+                style={[styles.primaryBtn, { backgroundColor: 'transparent', borderWidth: 1, borderColor: _tc.primary }]} 
                 onPress={() => {
                   setTimeoutModalVisible(false);
                   setExtendModalVisible(true);
@@ -754,7 +757,7 @@ export const ActiveSessionScreen = () => {
                 accessibilityRole="button" 
                 accessibilityLabel="Extend Meetup Time"
               >
-                <Text style={[styles.primaryBtnText, { color: theme.colors.primary }]}>{t('extendMeetupTime', '+ Extend Meetup Time')}</Text>
+                <Text style={[styles.primaryBtnText, { color: _tc.primary }]}>{t('extendMeetupTime', '+ Extend Meetup Time')}</Text>
               </TouchableOpacity>
             </View>
 
@@ -764,7 +767,7 @@ export const ActiveSessionScreen = () => {
               accessibilityRole="button" 
               accessibilityLabel="Dismiss modal and wrap up"
             >
-              <Text style={{ color: theme.colors.textSecondary, fontWeight: '600' }}>{t('dismissWrapUp', 'Wrap up in person')}</Text>
+              <Text style={{ color: _tc.textSecondary, fontWeight: '600' }}>{t('dismissWrapUp', 'Wrap up in person')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -776,11 +779,11 @@ export const ActiveSessionScreen = () => {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Icon name="clock-plus-outline" size={24} color={theme.colors.primary} />
+                <Icon name="clock-plus-outline" size={24} color={_tc.primary} />
                 <Text style={styles.modalTitle}>{t('extendSession', 'Extend Session')}</Text>
               </View>
               <TouchableOpacity onPress={() => setExtendModalVisible(false)} style={styles.modalCloseBtn} accessibilityRole="button" accessibilityLabel={t('a11yClose', 'Close')}>
-                <Icon name="close" size={20} color={theme.colors.textSecondary} />
+                <Icon name="close" size={20} color={_tc.textSecondary} />
               </TouchableOpacity>
             </View>
             <Text style={styles.modalDesc}>
@@ -797,13 +800,13 @@ export const ActiveSessionScreen = () => {
                     key={mins}
                     style={[
                       styles.extensionOption,
-                      activeOpt && { borderColor: theme.colors.primary, backgroundColor: 'rgba(212, 175, 55, 0.1)' },
+                      activeOpt && { borderColor: _tc.primary, backgroundColor: 'rgba(212, 175, 55, 0.1)' },
                     ]}
                     onPress={() => setSelectedExtendMins(mins)}
                     accessibilityRole="button"
                   >
-                    <Text style={[styles.extensionTime, activeOpt && { color: theme.colors.primary }]}>+{mins} minutes</Text>
-                    <Text style={[styles.extensionPrice, activeOpt && { color: theme.colors.primary }]}>{preview ? '₹0 · Test' : `₹${extraCost.toLocaleString('en-IN')}`}</Text>
+                    <Text style={[styles.extensionTime, activeOpt && { color: _tc.primary }]}>+{mins} minutes</Text>
+                    <Text style={[styles.extensionPrice, activeOpt && { color: _tc.primary }]}>{preview ? '₹0 · Test' : `₹${extraCost.toLocaleString('en-IN')}`}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -828,33 +831,33 @@ export const ActiveSessionScreen = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.colors.error }]}>{t('endSessionEarly', 'End Session Early?')}</Text>
+              <Text style={[styles.modalTitle, { color: _tc.error }]}>{t('endSessionEarly', 'End Session Early?')}</Text>
               <TouchableOpacity onPress={() => setEndEarlyModalVisible(false)} style={styles.modalCloseBtn} accessibilityRole="button" accessibilityLabel={t('a11yClose', 'Close')}>
-                <Icon name="close" size={20} color={theme.colors.textSecondary} />
+                <Icon name="close" size={20} color={_tc.textSecondary} />
               </TouchableOpacity>
             </View>
             
             <View style={styles.warningBox}>
-              <Icon name="alert-circle-outline" size={20} color={theme.colors.warning} />
+              <Icon name="alert-circle-outline" size={20} color={_tc.warning} />
               <Text style={styles.warningBoxText}>{preview ? 'End this test only. No payment, payout or notification will be sent.' : t('endingNowWillReleaseEscrow', 'Ending the session now will finalize your meetup and notify your companion.')}</Text>
             </View>
 
             <View style={{ gap: 8, marginBottom: 24 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ color: theme.colors.textSecondary }}>{t('timeCompleted', 'Time completed')}</Text>
-                <Text style={{ color: theme.colors.textPrimary, fontWeight: 'bold' }}>{timeCompletedText}</Text>
+                <Text style={{ color: _tc.textSecondary }}>{t('timeCompleted', 'Time completed')}</Text>
+                <Text style={{ color: _tc.textPrimary, fontWeight: 'bold' }}>{timeCompletedText}</Text>
               </View>
             </View>
 
             <TouchableOpacity 
-              style={[styles.primaryBtn, { backgroundColor: theme.colors.error }]} 
+              style={[styles.primaryBtn, { backgroundColor: _tc.error }]} 
               onPress={handleFinishSession} disabled={isEndingSession} accessibilityRole="button" accessibilityLabel={t('a11yConfirmEndSession', 'Confirm & End Session')}
             >
               <Text style={styles.primaryBtnText}>{isEndingSession ? 'Ending session…' : t('confirmEndSession', 'Confirm & End Session')}</Text>
             </TouchableOpacity>
             
             <TouchableOpacity style={{ marginTop: 16, alignItems: 'center' }} onPress={() => setEndEarlyModalVisible(false)} accessibilityRole="button" accessibilityLabel={t('a11yKeepSessionActive', 'Keep Session Active')}>
-              <Text style={{ color: theme.colors.textSecondary, fontWeight: 'bold' }}>{t('keepSessionActive', 'Keep Session Active')}</Text>
+              <Text style={{ color: _tc.textSecondary, fontWeight: 'bold' }}>{t('keepSessionActive', 'Keep Session Active')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -867,14 +870,14 @@ export const ActiveSessionScreen = () => {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{t('bookingDetails', 'Booking Details')}</Text>
               <TouchableOpacity onPress={() => setBookingDetailsModalVisible(false)} style={styles.modalCloseBtn} accessibilityRole="button" accessibilityLabel={t('a11yClose', 'Close')}>
-                <Icon name="close" size={20} color={theme.colors.textSecondary} />
+                <Icon name="close" size={20} color={_tc.textSecondary} />
               </TouchableOpacity>
             </View>
             
             <View style={{ gap: 16, marginBottom: 24 }}>
               <View>
-                <Text style={{ color: theme.colors.textSecondary, fontSize: 12, textTransform: 'uppercase', marginBottom: 4 }}>Booking ID</Text>
-                <Text style={{ color: theme.colors.primary, fontSize: 15, fontWeight: 'bold' }} selectable>
+                <Text style={{ color: _tc.textSecondary, fontSize: 12, textTransform: 'uppercase', marginBottom: 4 }}>Booking ID</Text>
+                <Text style={{ color: _tc.primary, fontSize: 15, fontWeight: 'bold' }} selectable>
                   {(() => {
                     const candidate = String((sessionData as any)?.bookingRef || sessionData?.booking?.bookingRef || '').trim();
                     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(candidate);
@@ -883,23 +886,23 @@ export const ActiveSessionScreen = () => {
                 </Text>
               </View>
               <View>
-                <Text style={{ color: theme.colors.textSecondary, fontSize: 12, textTransform: 'uppercase', marginBottom: 4 }}>{t('activityLabel', 'Activity')}</Text>
-                <Text style={{ color: theme.colors.textPrimary, fontSize: 15, fontWeight: 'bold' }}>
+                <Text style={{ color: _tc.textSecondary, fontSize: 12, textTransform: 'uppercase', marginBottom: 4 }}>{t('activityLabel', 'Activity')}</Text>
+                <Text style={{ color: _tc.textPrimary, fontSize: 15, fontWeight: 'bold' }}>
                   {sessionData?.booking?.activityName || t('fineDiningDrinks', 'Fine Dining & Social Meetup')}
                 </Text>
               </View>
               
               <View>
-                <Text style={{ color: theme.colors.textSecondary, fontSize: 12, textTransform: 'uppercase', marginBottom: 4 }}>{t('dateTimeLabel', 'Date & Time')}</Text>
-                <Text style={{ color: theme.colors.textPrimary, fontSize: 15, fontWeight: 'bold' }}>
+                <Text style={{ color: _tc.textSecondary, fontSize: 12, textTransform: 'uppercase', marginBottom: 4 }}>{t('dateTimeLabel', 'Date & Time')}</Text>
+                <Text style={{ color: _tc.textPrimary, fontSize: 15, fontWeight: 'bold' }}>
                   {startedLabel} — {endsLabel}
                 </Text>
               </View>
 
               <View>
-                <Text style={{ color: theme.colors.textSecondary, fontSize: 12, textTransform: 'uppercase', marginBottom: 4 }}>{t('specialNoteLabel', 'Your Special Note')}</Text>
-                <View style={{ backgroundColor: 'rgba(255,255,255,0.05)', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border }}>
-                  <Text style={{ color: theme.colors.textPrimary, fontSize: 14, fontStyle: 'italic' }}>
+                <Text style={{ color: _tc.textSecondary, fontSize: 12, textTransform: 'uppercase', marginBottom: 4 }}>{t('specialNoteLabel', 'Your Special Note')}</Text>
+                <View style={{ backgroundColor: 'rgba(255,255,255,0.05)', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: _tc.border }}>
+                  <Text style={{ color: _tc.textPrimary, fontSize: 14, fontStyle: 'italic' }}>
                     {sessionData?.booking?.specialInstructions ? `"${sessionData.booking.specialInstructions}"` : t('standardPublicMeetup', '"Standard public venue meetup. Please observe etiquette policy."')}
                   </Text>
                 </View>
@@ -917,14 +920,14 @@ export const ActiveSessionScreen = () => {
       <View style={styles.bottomBar}>
         {isTimedOut ? (
           <TouchableOpacity 
-            style={[styles.primaryBtn, { backgroundColor: theme.colors.primary }]} 
+            style={[styles.primaryBtn, { backgroundColor: _tc.primary }]} 
             onPress={handleFinishSession}
             disabled={isEndingSession}
             accessibilityRole="button" 
             accessibilityLabel={t('a11yCompleteReview', 'Complete & Review Meetup')}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Icon name="check-decagram" size={20} color={theme.colors.background} />
+              <Icon name="check-decagram" size={20} color={_tc.background} />
               <Text style={styles.primaryBtnText}>{t('completeAndReview', 'Complete & Review Meetup')}</Text>
             </View>
           </TouchableOpacity>
@@ -936,7 +939,7 @@ export const ActiveSessionScreen = () => {
             accessibilityLabel={t('a11yExtendMeetupTime', 'Extend Meetup Time')}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Icon name="clock-plus-outline" size={20} color={theme.colors.background} />
+              <Icon name="clock-plus-outline" size={20} color={_tc.background} />
               <Text style={styles.primaryBtnText}>{t('extendMeetupTime', 'Extend Meetup Time')}</Text>
             </View>
           </TouchableOpacity>
@@ -946,73 +949,73 @@ export const ActiveSessionScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  
-  liveBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(16, 185, 129, 0.15)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, gap: 6 },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.success },
-  liveText: { color: theme.colors.success, fontSize: 12, fontWeight: 'bold', letterSpacing: 1 },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          
+          liveBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(16, 185, 129, 0.15)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, gap: 6 },
+          liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: _tc.success },
+          liveText: { color: _tc.success, fontSize: 12, fontWeight: 'bold', letterSpacing: 1 },
 
-  timeoutBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(245, 158, 11, 0.2)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, gap: 6 },
-  timeoutDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.warning },
-  timeoutText: { color: theme.colors.warning, fontSize: 12, fontWeight: 'bold', letterSpacing: 1 },
-  
-  sosBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.error, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, gap: 6, shadowColor: theme.colors.error, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
-  sosBtnText: { color: theme.colors.background, fontSize: 13, fontWeight: '900', letterSpacing: 0.5 },
-  
-  content: { padding: 20, gap: 24, paddingBottom: 40 },
-  
-  etiquetteCard: { backgroundColor: 'rgba(212, 175, 55, 0.1)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.primary },
-  etiquetteTitle: { fontSize: 14, fontWeight: 'bold', color: theme.colors.primary },
-  etiquetteDesc: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 20 },
+          timeoutBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(245, 158, 11, 0.2)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, gap: 6 },
+          timeoutDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: _tc.warning },
+          timeoutText: { color: _tc.warning, fontSize: 12, fontWeight: 'bold', letterSpacing: 1 },
+          
+          sosBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: _tc.error, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, gap: 6, shadowColor: _tc.error, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
+          sosBtnText: { color: _tc.background, fontSize: 13, fontWeight: '900', letterSpacing: 0.5 },
+          
+          content: { padding: 20, gap: 24, paddingBottom: 40 },
+          
+          etiquetteCard: { backgroundColor: 'rgba(212, 175, 55, 0.1)', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: _tc.primary },
+          etiquetteTitle: { fontSize: 14, fontWeight: 'bold', color: _tc.primary },
+          etiquetteDesc: { fontSize: 13, color: _tc.textSecondary, lineHeight: 20 },
 
-  timerCard: { alignItems: 'center', padding: 32, backgroundColor: theme.colors.surface, borderRadius: 24, borderWidth: 1, borderColor: theme.colors.border },
-  timerCardTimeout: { borderColor: 'rgba(245, 158, 11, 0.5)', backgroundColor: 'rgba(245, 158, 11, 0.05)' },
-  timerSub: { fontSize: 14, color: theme.colors.textSecondary, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 },
-  timerMain: { fontSize: 48, fontWeight: '900', color: theme.colors.textPrimary, fontVariant: ['tabular-nums'], letterSpacing: 2, marginBottom: 24 },
-  timerProgressBg: { width: '100%', height: 8, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 4, overflow: 'hidden' },
-  timerProgressFill: { height: '100%', backgroundColor: theme.colors.primary, borderRadius: 4 },
-  timerLimitText: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '500' },
-  timeoutNoticePill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(245, 158, 11, 0.15)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, marginTop: 16 },
-  timeoutNoticeText: { color: theme.colors.warning, fontSize: 12, fontWeight: '600' },
+          timerCard: { alignItems: 'center', padding: 32, backgroundColor: _tc.surface, borderRadius: 24, borderWidth: 1, borderColor: _tc.border },
+          timerCardTimeout: { borderColor: 'rgba(245, 158, 11, 0.5)', backgroundColor: 'rgba(245, 158, 11, 0.05)' },
+          timerSub: { fontSize: 14, color: _tc.textSecondary, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 },
+          timerMain: { fontSize: 48, fontWeight: '900', color: _tc.textPrimary, fontVariant: ['tabular-nums'], letterSpacing: 2, marginBottom: 24 },
+          timerProgressBg: { width: '100%', height: 8, backgroundColor: _tc.subtleTint, borderRadius: 4, overflow: 'hidden' },
+          timerProgressFill: { height: '100%', backgroundColor: _tc.primary, borderRadius: 4 },
+          timerLimitText: { fontSize: 12, color: _tc.textSecondary, fontWeight: '500' },
+          timeoutNoticePill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(245, 158, 11, 0.15)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, marginTop: 16 },
+          timeoutNoticeText: { color: _tc.warning, fontSize: 12, fontWeight: '600' },
 
-  companionCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.surface, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border },
-  avatarPlaceholder: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.05)', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.primary },
-  avatarInitials: { color: theme.colors.primary, fontSize: 18, fontWeight: 'bold' },
-  companionName: { fontSize: 15, fontWeight: 'bold', color: theme.colors.textPrimary },
-  circleBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.05)', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border },
+          companionCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: _tc.surface, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: _tc.border },
+          avatarPlaceholder: { width: 48, height: 48, borderRadius: 24, backgroundColor: _tc.subtleTint, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: _tc.primary },
+          avatarInitials: { color: _tc.primary, fontSize: 18, fontWeight: 'bold' },
+          companionName: { fontSize: 15, fontWeight: 'bold', color: _tc.textPrimary },
+          circleBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: _tc.subtleTint, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: _tc.border },
 
-  detailsBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.surface, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, gap: 12 },
-  detailsText: { fontSize: 14, color: theme.colors.textSecondary, fontWeight: '500' },
+          detailsBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: _tc.surface, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 12, borderWidth: 1, borderColor: _tc.border, gap: 12 },
+          detailsText: { fontSize: 14, color: _tc.textSecondary, fontWeight: '500' },
 
-  actionGrid: { flexDirection: 'row', gap: 16 },
-  actionBtnPrimary: { flex: 1, backgroundColor: theme.colors.primary, padding: 20, borderRadius: 20, alignItems: 'center', gap: 8 },
-  actionBtnPrimaryText: { fontSize: 15, fontWeight: 'bold', color: theme.colors.background },
-  actionBtnPrimarySub: { fontSize: 11, color: theme.colors.background, opacity: 0.8 },
-  
-  actionBtnSecondary: { flex: 1, backgroundColor: 'rgba(239, 68, 68, 0.05)', borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.2)', padding: 20, borderRadius: 20, alignItems: 'center', gap: 8 },
-  actionBtnSecondaryText: { fontSize: 15, fontWeight: 'bold', color: theme.colors.error },
-  actionBtnSecondarySub: { fontSize: 11, color: theme.colors.error, opacity: 0.8 },
+          actionGrid: { flexDirection: 'row', gap: 16 },
+          actionBtnPrimary: { flex: 1, backgroundColor: _tc.primary, padding: 20, borderRadius: 20, alignItems: 'center', gap: 8 },
+          actionBtnPrimaryText: { fontSize: 15, fontWeight: 'bold', color: _tc.background },
+          actionBtnPrimarySub: { fontSize: 11, color: _tc.background, opacity: 0.8 },
+          
+          actionBtnSecondary: { flex: 1, backgroundColor: 'rgba(239, 68, 68, 0.05)', borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.2)', padding: 20, borderRadius: 20, alignItems: 'center', gap: 8 },
+          actionBtnSecondaryText: { fontSize: 15, fontWeight: 'bold', color: _tc.error },
+          actionBtnSecondarySub: { fontSize: 11, color: _tc.error, opacity: 0.8 },
 
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: theme.colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 64 },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  modalTitle: { fontSize: 20, fontWeight: 'bold', color: theme.colors.textPrimary },
-  modalCloseBtn: { padding: 4 },
-  modalDesc: { color: theme.colors.textSecondary, fontSize: 14, marginBottom: 24, lineHeight: 22 },
-  
-  timeoutAlertCard: { backgroundColor: 'rgba(245, 158, 11, 0.1)', padding: 16, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.3)', marginBottom: 20 },
-  timeoutAlertText: { color: theme.colors.textPrimary, fontSize: 14, lineHeight: 22 },
+          modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
+          modalContent: { backgroundColor: _tc.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 64 },
+          modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+          modalTitle: { fontSize: 20, fontWeight: 'bold', color: _tc.textPrimary },
+          modalCloseBtn: { padding: 4 },
+          modalDesc: { color: _tc.textSecondary, fontSize: 14, marginBottom: 24, lineHeight: 22 },
+          
+          timeoutAlertCard: { backgroundColor: 'rgba(245, 158, 11, 0.1)', padding: 16, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.3)', marginBottom: 20 },
+          timeoutAlertText: { color: _tc.textPrimary, fontSize: 14, lineHeight: 22 },
 
-  extensionOption: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.background },
-  extensionTime: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary },
-  extensionPrice: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary },
+          extensionOption: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: _tc.border, backgroundColor: _tc.background },
+          extensionTime: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary },
+          extensionPrice: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary },
 
-  warningBox: { flexDirection: 'row', backgroundColor: 'rgba(245, 158, 11, 0.1)', padding: 16, borderRadius: 12, gap: 12, marginBottom: 24 },
-  warningBoxText: { flex: 1, color: theme.colors.warning, fontSize: 13, lineHeight: 20 },
+          warningBox: { flexDirection: 'row', backgroundColor: 'rgba(245, 158, 11, 0.1)', padding: 16, borderRadius: 12, gap: 12, marginBottom: 24 },
+          warningBoxText: { flex: 1, color: _tc.warning, fontSize: 13, lineHeight: 20 },
 
-  bottomBar: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.border },
-  primaryBtn: { width: '100%', backgroundColor: theme.colors.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  primaryBtnText: { color: theme.colors.background, fontSize: 15, fontWeight: 'bold' },
-});
+          bottomBar: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16, backgroundColor: _tc.surface, borderTopWidth: 1, borderTopColor: _tc.border },
+          primaryBtn: { width: '100%', backgroundColor: _tc.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+          primaryBtnText: { color: _tc.background, fontSize: 15, fontWeight: 'bold' },
+        });

@@ -10,10 +10,13 @@ import { ActiveSessionScreen } from '../../session/ActiveSessionScreen';
 import { SessionCompleteScreen } from '../../session/SessionCompleteScreen';
 import { CompanionReviewScreen } from '../../session/CompanionReviewScreen';
 import { createPreviewSession, SessionPreview, useSessionPreview } from './previewSession';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../../theme/colors";
 
 const Stack = createNativeStackNavigator();
 
 function Result() {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const rating = useSessionPreview()?.getRating();
   return (
     <View style={styles.result}>
@@ -24,6 +27,8 @@ function Result() {
 }
 
 export function SessionPreviewModal({ booking, close }: { booking: Booking; close: () => void }) {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const [preview] = useState(() => createPreviewSession(booking));
   return (
     <Modal visible animationType="slide" onRequestClose={close}>
@@ -55,12 +60,12 @@ export function SessionPreviewModal({ booking, close }: { booking: Booking; clos
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  bar: { paddingHorizontal: 16, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', backgroundColor: '#332B14' },
-  label: { fontSize: 13, color: '#FFDB77', fontWeight: '700' },
-  note: { color: '#F2E9CC', fontSize: 12, lineHeight: 18 },
-  exit: { minHeight: 44, paddingLeft: 12, justifyContent: 'center' },
-  result: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
-  title: { color: theme.colors.primary, fontWeight: '700', fontSize: 22, marginBottom: 12 },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          bar: { paddingHorizontal: 16, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', backgroundColor: '#332B14' },
+          label: { fontSize: 13, color: '#FFDB77', fontWeight: '700' },
+          note: { color: '#F2E9CC', fontSize: 12, lineHeight: 18 },
+          exit: { minHeight: 44, paddingLeft: 12, justifyContent: 'center' },
+          result: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
+          title: { color: _tc.primary, fontWeight: '700', fontSize: 22, marginBottom: 12 },
+        });

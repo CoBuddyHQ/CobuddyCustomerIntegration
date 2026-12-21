@@ -3,15 +3,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAppLockStore } from '../store/slices/appLockStore';
 import { useThemeStore } from '../theme/themeStore';
 
-describe('Customer biometric AppLock & Dark/Light theme stores', () => {
+describe('Customer biometric AppLock, screenshot unlock & Dark/Light theme stores', () => {
   beforeEach(async () => {
     await AsyncStorage.clear();
     useAppLockStore.setState({
       hydrated: false,
       enabled: false,
       timeout: 'immediate',
-      hideScreen: true,
+      hideScreen: false,
       isLocked: false,
+      authInFlight: false,
+      suppressLockUntil: 0,
       backgroundedAt: null,
       lastError: null,
     });
@@ -33,13 +35,20 @@ describe('Customer biometric AppLock & Dark/Light theme stores', () => {
     delete NativeModules.CoBuddyBiometric;
   });
 
-  it('requires real native prompt before enabling app lock and locks after background timeout', async () => {
+  it('keeps FLAG_SECURE disabled even when old storage had true and requires real prompt before enabling lock', async () => {
+    await AsyncStorage.setItem('@cobuddy_applock_hide_screen', 'true');
+    await useAppLockStore.getState().hydrate();
+    expect(useAppLockStore.getState().hideScreen).toBe(false);
+    expect(NativeModules.CoBuddyBiometric.setSecureScreen).toHaveBeenCalledWith(false);
+    expect(await AsyncStorage.getItem('@cobuddy_applock_hide_screen')).toBe('false');
+
     const res = await useAppLockStore.getState().enableWithBiometric();
     expect(res.success).toBe(true);
     expect(useAppLockStore.getState().enabled).toBe(true);
     expect(NativeModules.CoBuddyBiometric.authenticate).toHaveBeenCalledTimes(1);
-    expect(NativeModules.CoBuddyBiometric.setSecureScreen).toHaveBeenCalledWith(true);
+    expect(NativeModules.CoBuddyBiometric.setSecureScreen).toHaveBeenCalledWith(false);
 
+    useAppLockStore.setState({ suppressLockUntil: 0 });
     useAppLockStore.getState().setTimeoutOption('1min');
     useAppLockStore.setState({ backgroundedAt: Date.now() - 10_000 });
     useAppLockStore.getState().noteForegrounded();
@@ -51,6 +60,21 @@ describe('Customer biometric AppLock & Dark/Light theme stores', () => {
 
     const unlocked = await useAppLockStore.getState().unlockWithBiometric();
     expect(unlocked.success).toBe(true);
+    expect(useAppLockStore.getState().isLocked).toBe(false);
+  });
+
+  it('prevents AppState lock loops while biometric prompt or system picker is active and clears lock on logout', async () => {
+    useAppLockStore.setState({ hydrated: true, enabled: true, isLocked: false, suppressLockUntil: 0, authInFlight: true });
+    useAppLockStore.getState().noteBackgrounded();
+    expect(useAppLockStore.getState().backgroundedAt).toBeNull();
+
+    useAppLockStore.setState({ authInFlight: false });
+    useAppLockStore.getState().suppressAutoLock(10_000);
+    useAppLockStore.getState().noteBackgrounded();
+    expect(useAppLockStore.getState().backgroundedAt).toBeNull();
+
+    useAppLockStore.getState().forceUnlockOnLogout();
+    expect(useAppLockStore.getState().enabled).toBe(false);
     expect(useAppLockStore.getState().isLocked).toBe(false);
   });
 

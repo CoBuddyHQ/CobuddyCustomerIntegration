@@ -14,11 +14,14 @@ import { useAuthStore } from '../../store/slices/authStore';
 import { ResumeSessionBanner } from '../../components/session/ResumeSessionBanner';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 // Ring constants for CSS-based ring
 const RING_SIZE = 110;
 
-export const ProfileScreen = () => { 
+export const ProfileScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('profile.main');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
@@ -121,13 +124,13 @@ export const ProfileScreen = () => {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       {/* ── Polished Theme Header ── */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>{t('headerTitle', 'My Profile')}</Text>
         <TouchableOpacity style={styles.headerIconBtn} activeOpacity={0.7} onPress={() => navigation.navigate('SettingsHubScreen')} accessibilityRole="button" accessibilityLabel={t('a11ySettings', 'Settings')}>
-          <Icon name="cog-outline" size={24} color={theme.colors.textPrimary} />
+          <Icon name="cog-outline" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -149,7 +152,7 @@ export const ProfileScreen = () => {
                 />
               ) : (
                 <View style={styles.heroAvatarPlaceholder}>
-                  <Icon name="account" size={44} color={theme.colors.primary} />
+                  <Icon name="account" size={44} color={_tc.primary} />
                 </View>
               )}
             </View>
@@ -160,10 +163,10 @@ export const ProfileScreen = () => {
             {/* Top Right Actions */}
             <View style={styles.heroActions}>
               <TouchableOpacity style={styles.heroBtn} activeOpacity={0.7} onPress={handleShareProfile} accessibilityRole="button" accessibilityLabel={t('a11yShare', 'Share')}>
-                <Icon name="share-variant" size={16} color={theme.colors.background} />
+                <Icon name="share-variant" size={16} color={_tc.background} />
               </TouchableOpacity>
               <TouchableOpacity style={styles.heroBtn} activeOpacity={0.7} onPress={() => navigation.navigate('EditProfileScreen')} accessibilityRole="button" accessibilityLabel={t('a11yEdit', 'Edit')}>
-                <Icon name="pencil" size={16} color={theme.colors.background} />
+                <Icon name="pencil" size={16} color={_tc.background} />
               </TouchableOpacity>
             </View>
 
@@ -174,12 +177,12 @@ export const ProfileScreen = () => {
               <View style={styles.heroBadgesRow}>
                 {user.kycStatus === 'verified' && (
                   <View style={styles.kycBadge}>
-                    <Icon name="check-decagram" size={12} color={theme.colors.primary} />
+                    <Icon name="check-decagram" size={12} color={_tc.primary} />
                     <Text style={styles.kycBadgeText}>{t('kycVerified', 'Identity Verified')}</Text>
                   </View>
                 )}
                 <View style={styles.locationBadge}>
-                  <Icon name="map-marker" size={12} color={theme.colors.textSecondary} />
+                  <Icon name="map-marker" size={12} color={_tc.textSecondary} />
                   <Text style={styles.locationText}>{user.location || t('locationUnavailable', 'Location not set')}</Text>
                 </View>
               </View>
@@ -216,7 +219,7 @@ export const ProfileScreen = () => {
           <View style={styles.trustGlow} />
           <View style={styles.trustHeader}>
             <Text style={styles.cardTitle}>{t('trustScoreTitle', 'Trust Score')}</Text>
-            <Icon name="shield-star" size={20} color={theme.colors.primary} />
+            <Icon name="shield-star" size={20} color={_tc.primary} />
           </View>
           {user.trustScore !== null ? (
             <View style={styles.scoreTextWrapper}>
@@ -258,7 +261,7 @@ export const ProfileScreen = () => {
             {/* Phone (Always Verified) */}
             {user.phone ? <View style={styles.verifyItem}>
               <View style={styles.verifyIconBox}>
-                <Icon name="check" size={16} color={theme.colors.primary} />
+                <Icon name="check" size={16} color={_tc.primary} />
               </View>
               <View style={styles.verifyMeta}>
                 <Text style={styles.verifyTitle}>{t('phoneNumber', 'Phone Number')}</Text>
@@ -286,8 +289,8 @@ export const ProfileScreen = () => {
                   } 
                   size={18} 
                   color={
-                    user.kycStatus === 'verified' ? theme.colors.primary :
-                    user.kycStatus === 'pending' ? '#F59E0B' : theme.colors.error
+                    user.kycStatus === 'verified' ? _tc.primary :
+                    user.kycStatus === 'pending' ? '#F59E0B' : _tc.error
                   } 
                 />
               </View>
@@ -295,9 +298,9 @@ export const ProfileScreen = () => {
                 <Text style={styles.verifyTitle}>{t('govId', 'Government ID')}</Text>
                 <Text style={[
                   styles.verifySub,
-                  user.kycStatus === 'verified' && { color: theme.colors.primary },
+                  user.kycStatus === 'verified' && { color: _tc.primary },
                   user.kycStatus === 'pending' && { color: '#F59E0B' },
-                  (user.kycStatus === 'unverified' || user.kycStatus === 'rejected') && { color: theme.colors.error },
+                  (user.kycStatus === 'unverified' || user.kycStatus === 'rejected') && { color: _tc.error },
                 ]}>
                   {user.kycStatus === 'verified'
                     ? t('kycDocumentsReviewed', 'Identity verified • Confirmed by CoBuddy')
@@ -316,7 +319,7 @@ export const ProfileScreen = () => {
           <TouchableOpacity 
             style={[
               styles.kycBtn,
-              user.kycStatus === 'verified' && { borderColor: theme.colors.primary, borderWidth: 1 },
+              user.kycStatus === 'verified' && { borderColor: _tc.primary, borderWidth: 1 },
               user.kycStatus === 'pending' && { borderColor: '#F59E0B', borderWidth: 1, backgroundColor: 'rgba(245, 158, 11, 0.1)' },
               (user.kycStatus === 'unverified' || user.kycStatus === 'rejected') && styles.kycBtnPrimary,
             ]}
@@ -337,16 +340,16 @@ export const ProfileScreen = () => {
               } 
               size={18} 
               color={
-                user.kycStatus === 'verified' ? theme.colors.primary :
+                user.kycStatus === 'verified' ? _tc.primary :
                 user.kycStatus === 'pending' ? '#F59E0B' :
-                theme.colors.background
+                _tc.background
               } 
             />
             <Text style={[
               styles.kycBtnText,
-              user.kycStatus === 'verified' && { color: theme.colors.primary },
+              user.kycStatus === 'verified' && { color: _tc.primary },
               user.kycStatus === 'pending' && { color: '#F59E0B' },
-              (user.kycStatus === 'unverified' || user.kycStatus === 'rejected') && { color: theme.colors.background },
+              (user.kycStatus === 'unverified' || user.kycStatus === 'rejected') && { color: _tc.background },
             ]}>
               {user.kycStatus === 'verified' ? t('kycViewDetails', 'View Identity Details') :
                user.kycStatus === 'pending' ? t('kycCheckStatus', 'Verification Under Review') :
@@ -357,9 +360,9 @@ export const ProfileScreen = () => {
               name="chevron-right" 
               size={20} 
               color={
-                user.kycStatus === 'verified' ? theme.colors.primary :
+                user.kycStatus === 'verified' ? _tc.primary :
                 user.kycStatus === 'pending' ? '#F59E0B' :
-                theme.colors.background
+                _tc.background
               } 
             />
           </TouchableOpacity>
@@ -376,52 +379,33 @@ export const ProfileScreen = () => {
           ].map((item, i, arr) => (
             <TouchableOpacity key={item.id} style={[styles.linkRow, i < arr.length - 1 && styles.linkRowBorder]} onPress={item.action} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yOpenItem', 'Open {{label}}', { label: item.label })}>
               <View style={styles.linkIconBox}>
-                <Icon name={item.icon} size={18} color={theme.colors.primary} />
+                <Icon name={item.icon} size={18} color={_tc.primary} />
               </View>
               <View style={styles.linkMeta}>
                 <Text style={styles.linkLabel}>{item.label}</Text>
                 <Text style={styles.linkSub}>{item.sub}</Text>
               </View>
-              <Icon name="chevron-right" size={18} color={theme.colors.textSecondary} />
+              <Icon name="chevron-right" size={18} color={_tc.textSecondary} />
             </TouchableOpacity>
           ))}
         </View>
 
-        {/* ── Safety Settings Inline Toggles ── */}
+        {/* ── Settings & Safety (consolidated — no duplicates) ── */}
         <View style={styles.infoCard}>
-          <Text style={styles.cardTitle}>{t('safetySettingsTitle', 'Safety Settings')}</Text>
-          <Text style={styles.linkSub}>
-            {t('safety.integrationsSummary', 'Emergency SOS triggers, incident reporting, and trusted contact management are active inside Safety Hub.')}
-          </Text>
-          
-          <TouchableOpacity 
-            style={styles.hubBtn}
-            activeOpacity={0.8}
-            onPress={() => navigation.navigate('SafetySupportStack', { screen: 'SafetyHubScreen' })} accessibilityRole="button" accessibilityLabel={t('a11yOpenSafetyHub', 'Open Safety Hub')}
-          >
-            <Icon name="security" size={16} color={theme.colors.primary} />
-            <Text style={styles.hubBtnText}>{t('openSafetyHub', 'Open Safety Hub')}</Text>
-            <Icon name="chevron-right" size={20} color={theme.colors.primary} />
-          </TouchableOpacity>
-        </View>
-
-        {/* ── Legal & App Settings ── */}
-        <View style={styles.infoCard}>
-          <Text style={styles.cardTitle}>{t('prefsLegalTitle', 'Preferences & Legal')}</Text>
+          <Text style={styles.cardTitle}>{t('prefsLegalTitle', 'Settings & Safety')}</Text>
           {[
-            { id: 'settings', icon: 'cog-outline', label: t('profile.settingsHub', 'Settings Hub'), sub: t('profile.settingsHubSub', 'Account, Notifications, Language'), action: () => navigation.navigate('SettingsHubScreen') },
-            { id: 'support', icon: 'lifebuoy', label: t('profile.supportCenter', 'Support Center'), sub: t('profile.supportCenterSub', 'Get help or report an issue'), action: () => navigation.navigate('SafetySupportStack', { screen: 'SupportCenterScreen' }) },
-            { id: 'legal', icon: 'file-document-outline', label: t('profile.legalAgreements', 'Legal Agreements'), sub: t('profile.legalAgreementsSub', 'Terms of Service & Privacy'), action: () => navigation.navigate('LegalAgreementsScreen') },
+            { id: 'settings', icon: 'cog-outline', label: t('profile.settingsHub', 'Settings'), sub: 'Appearance, Security, App Lock, Language & Legal', action: () => navigation.navigate('SettingsHubScreen') },
+            { id: 'safety', icon: 'shield-check-outline', label: t('openSafetyHub', 'Safety Hub'), sub: 'SOS emergency trigger, incidents & trusted contacts', action: () => navigation.navigate('SafetySupportStack', { screen: 'SafetyHubScreen' }) },
           ].map((item, i, arr) => (
             <TouchableOpacity key={item.id} style={[styles.linkRow, i < arr.length - 1 && styles.linkRowBorder]} onPress={item.action} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yOpenItem', 'Open {{label}}', { label: item.label })}>
               <View style={styles.linkIconBox}>
-                <Icon name={item.icon} size={18} color={theme.colors.primary} />
+                <Icon name={item.icon} size={18} color={_tc.primary} />
               </View>
               <View style={styles.linkMeta}>
                 <Text style={styles.linkLabel}>{item.label}</Text>
                 <Text style={styles.linkSub}>{item.sub}</Text>
               </View>
-              <Icon name="chevron-right" size={18} color={theme.colors.textSecondary} />
+              <Icon name="chevron-right" size={18} color={_tc.textSecondary} />
             </TouchableOpacity>
           ))}
         </View>
@@ -434,7 +418,7 @@ export const ProfileScreen = () => {
           accessibilityRole="button"
           accessibilityLabel={t('a11yLogOut', 'Log Out')}
         >
-          <Icon name="logout-variant" size={20} color={theme.colors.error} />
+          <Icon name="logout-variant" size={20} color={_tc.error} />
           <Text style={styles.logoutText}>{t('logOut', 'Log Out')}</Text>
         </TouchableOpacity>
 
@@ -445,151 +429,151 @@ export const ProfileScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  
-  // ── Polished App Theme Header ──
-  header: {
-    height: 60,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    backgroundColor: theme.colors.background,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border,
-  },
-  headerTitle: { fontSize: 24, fontWeight: 'bold', color: theme.colors.textPrimary },
-  headerIconBtn: {
-    padding: 8,
-  },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          
+          // ── Polished App Theme Header ──
+          header: {
+            height: 60,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 20,
+            backgroundColor: _tc.background,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: _tc.border,
+          },
+          headerTitle: { fontSize: 24, fontWeight: 'bold', color: _tc.textPrimary },
+          headerIconBtn: {
+            padding: 8,
+          },
 
-  scrollContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 16 },
+          scrollContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 16 },
 
-  // Active Booking
-  activeBookingBanner: {
-    flexDirection: 'row', alignItems: 'center', 
-    backgroundColor: theme.colors.primary, 
-    borderRadius: 16, padding: 16,
-    shadowColor: theme.colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5
-  },
-  bannerIconBox: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.1)', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
-  bannerTitle: { fontSize: 16, fontWeight: 'bold', color: theme.colors.background, marginBottom: 2 },
-  bannerSubtitle: { fontSize: 12, color: 'rgba(20, 20, 15, 0.7)' },
+          // Active Booking
+          activeBookingBanner: {
+            flexDirection: 'row', alignItems: 'center', 
+            backgroundColor: _tc.primary, 
+            borderRadius: 16, padding: 16,
+            shadowColor: _tc.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5
+          },
+          bannerIconBox: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.1)', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+          bannerTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.background, marginBottom: 2 },
+          bannerSubtitle: { fontSize: 12, color: 'rgba(20, 20, 15, 0.7)' },
 
-  // Cinematic Hero Banner
-  heroShadow: {
-    aspectRatio: 4 / 3, borderRadius: 24,
-    backgroundColor: theme.colors.surface,
-    shadowColor: theme.colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 20, elevation: 5,
-  },
-  heroCard: {
-    flex: 1, borderRadius: 24, overflow: 'hidden',
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
-  },
-  heroImgBg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'flex-start', backgroundColor: '#121528' },
-  heroAvatarPlaceholder: { marginTop: 28, width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(212,175,55,0.14)', borderWidth: 1.5, borderColor: 'rgba(212,175,55,0.45)', alignItems: 'center', justifyContent: 'center' },
-  heroGradient: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(11,13,26,0.44)' },
-  heroBottomScrim: { position: 'absolute', top: '36%', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(11,13,26,0.72)' },
-  heroActions: { position: 'absolute', top: 16, right: 16, flexDirection: 'row', gap: 10, zIndex: 2 },
-  heroBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.8)', alignItems: 'center', justifyContent: 'center' },
-  heroBottom: { position: 'absolute', bottom: 20, left: 20, right: 20, gap: 8, zIndex: 2 },
-  heroName: { fontSize: 28, fontWeight: 'bold', color: theme.colors.textPrimary, letterSpacing: 0.5 },
-  
-  heroBadgesRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  kycBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(212,175,55,0.15)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(212,175,55,0.3)' },
-  kycBadgeText: { fontSize: 11, fontWeight: 'bold', color: theme.colors.primary, textTransform: 'uppercase' },
-  locationBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  locationText: { fontSize: 12, color: theme.colors.textSecondary },
+          // Cinematic Hero Banner
+          heroShadow: {
+            aspectRatio: 4 / 3, borderRadius: 24,
+            backgroundColor: _tc.surface,
+            shadowColor: _tc.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 20, elevation: 5,
+          },
+          heroCard: {
+            flex: 1, borderRadius: 24, overflow: 'hidden',
+            backgroundColor: _tc.surface,
+            borderWidth: 1, borderColor: _tc.hairline,
+          },
+          heroImgBg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'flex-start', backgroundColor: '#121528' },
+          heroAvatarPlaceholder: { marginTop: 28, width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(212,175,55,0.14)', borderWidth: 1.5, borderColor: 'rgba(212,175,55,0.45)', alignItems: 'center', justifyContent: 'center' },
+          heroGradient: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(11,13,26,0.44)' },
+          heroBottomScrim: { position: 'absolute', top: '36%', left: 0, right: 0, bottom: 0, backgroundColor: _tc.glassBg },
+          heroActions: { position: 'absolute', top: 16, right: 16, flexDirection: 'row', gap: 10, zIndex: 2 },
+          heroBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.8)', alignItems: 'center', justifyContent: 'center' },
+          heroBottom: { position: 'absolute', bottom: 20, left: 20, right: 20, gap: 8, zIndex: 2 },
+          heroName: { fontSize: 28, fontWeight: 'bold', color: _tc.textPrimary, letterSpacing: 0.5 },
+          
+          heroBadgesRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+          kycBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(212,175,55,0.15)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(212,175,55,0.3)' },
+          kycBadgeText: { fontSize: 11, fontWeight: 'bold', color: _tc.primary, textTransform: 'uppercase' },
+          locationBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+          locationText: { fontSize: 12, color: _tc.textSecondary },
 
-  langTagsRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  langTag: { backgroundColor: 'rgba(255,255,255,0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
-  langTagText: { fontSize: 11, color: theme.colors.textSecondary, fontWeight: '600' },
-  
-  heroBio: { fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 18 },
-  readMoreText: { fontSize: 12, color: theme.colors.primary, fontWeight: 'bold', marginTop: 2 },
+          langTagsRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
+          langTag: { backgroundColor: _tc.subtleTint, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: _tc.hairline },
+          langTagText: { fontSize: 11, color: _tc.textSecondary, fontWeight: '600' },
+          
+          heroBio: { fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 18 },
+          readMoreText: { fontSize: 12, color: _tc.primary, fontWeight: 'bold', marginTop: 2 },
 
-  // Trust Score Card
-  trustCard: {
-    backgroundColor: theme.colors.surface, borderRadius: 24, padding: 20,
-    borderWidth: 1, borderColor: 'rgba(212, 175, 55, 0.15)', overflow: 'hidden', position: 'relative'
-  },
-  trustGlow: { position: 'absolute', top: -40, right: -40, width: 100, height: 100, borderRadius: 50, backgroundColor: 'rgba(212,175,55,0.1)' },
-  trustHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardTitle: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 8 },
-  
-  // Pure CSS Ring
-  circleWrapper: { alignItems: 'center', justifyContent: 'center', paddingVertical: 10, height: RING_SIZE + 20 },
-  cssRingBase: {
-    width: RING_SIZE, height: RING_SIZE, borderRadius: RING_SIZE / 2,
-    borderWidth: 6, borderColor: 'rgba(255,255,255,0.06)',
-    alignItems: 'center', justifyContent: 'center', position: 'absolute'
-  },
-  cssRingProgress: {
-    width: RING_SIZE, height: RING_SIZE, borderRadius: RING_SIZE / 2,
-    borderWidth: 6, borderColor: 'transparent',
-    borderTopColor: theme.colors.primary, borderRightColor: theme.colors.primary, borderBottomColor: theme.colors.primary,
-    position: 'absolute', transform: [{ rotate: '-45deg' }]
-  },
+          // Trust Score Card
+          trustCard: {
+            backgroundColor: _tc.surface, borderRadius: 24, padding: 20,
+            borderWidth: 1, borderColor: 'rgba(212, 175, 55, 0.15)', overflow: 'hidden', position: 'relative'
+          },
+          trustGlow: { position: 'absolute', top: -40, right: -40, width: 100, height: 100, borderRadius: 50, backgroundColor: 'rgba(212,175,55,0.1)' },
+          trustHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+          cardTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 8 },
+          
+          // Pure CSS Ring
+          circleWrapper: { alignItems: 'center', justifyContent: 'center', paddingVertical: 10, height: RING_SIZE + 20 },
+          cssRingBase: {
+            width: RING_SIZE, height: RING_SIZE, borderRadius: RING_SIZE / 2,
+            borderWidth: 6, borderColor: _tc.hairline,
+            alignItems: 'center', justifyContent: 'center', position: 'absolute'
+          },
+          cssRingProgress: {
+            width: RING_SIZE, height: RING_SIZE, borderRadius: RING_SIZE / 2,
+            borderWidth: 6, borderColor: 'transparent',
+            borderTopColor: _tc.primary, borderRightColor: _tc.primary, borderBottomColor: _tc.primary,
+            position: 'absolute', transform: [{ rotate: '-45deg' }]
+          },
 
-  scoreTextWrapper: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 4 },
-  scoreNumber: { fontSize: 34, fontWeight: 'bold', color: theme.colors.textPrimary },
-  scoreMax: { fontSize: 13, color: theme.colors.textSecondary, fontWeight: 'bold', letterSpacing: 1 },
+          scoreTextWrapper: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 4 },
+          scoreNumber: { fontSize: 34, fontWeight: 'bold', color: _tc.textPrimary },
+          scoreMax: { fontSize: 13, color: _tc.textSecondary, fontWeight: 'bold', letterSpacing: 1 },
 
-  trustStats: { gap: 12, marginTop: 10 },
-  trustStatRow: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  trustStatLabel: { fontSize: 13, color: theme.colors.textSecondary },
-  trustStatValue: { fontSize: 13, fontWeight: 'bold', color: theme.colors.textPrimary },
+          trustStats: { gap: 12, marginTop: 10 },
+          trustStatRow: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          trustStatLabel: { fontSize: 13, color: _tc.textSecondary },
+          trustStatValue: { fontSize: 13, fontWeight: 'bold', color: _tc.textPrimary },
 
-  // General Info Card
-  infoCard: { backgroundColor: theme.colors.surface, borderRadius: 24, padding: 20, borderWidth: 1, borderColor: theme.colors.border, gap: 12 },
-  
-  completenessBox: { marginBottom: 8 },
-  completenessHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  completenessTitle: { fontSize: 13, color: theme.colors.textSecondary, fontWeight: '600' },
-  completenessValue: { fontSize: 13, color: theme.colors.primary, fontWeight: 'bold' },
-  progressBarBg: { height: 6, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 3, overflow: 'hidden' },
-  progressBarFill: { height: '100%', backgroundColor: theme.colors.primary, borderRadius: 3 },
+          // General Info Card
+          infoCard: { backgroundColor: _tc.surface, borderRadius: 24, padding: 20, borderWidth: 1, borderColor: _tc.border, gap: 12 },
+          
+          completenessBox: { marginBottom: 8 },
+          completenessHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
+          completenessTitle: { fontSize: 13, color: _tc.textSecondary, fontWeight: '600' },
+          completenessValue: { fontSize: 13, color: _tc.primary, fontWeight: 'bold' },
+          progressBarBg: { height: 6, backgroundColor: _tc.subtleTint, borderRadius: 3, overflow: 'hidden' },
+          progressBarFill: { height: '100%', backgroundColor: _tc.primary, borderRadius: 3 },
 
-  contactInfoBox: { paddingVertical: 8, marginBottom: 8, flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  contactEmailText: { fontSize: 12, color: theme.colors.textPrimary, fontWeight: '500' },
-  memberSinceText: { fontSize: 12, color: theme.colors.textSecondary },
+          contactInfoBox: { paddingVertical: 8, marginBottom: 8, flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: _tc.border },
+          contactEmailText: { fontSize: 12, color: _tc.textPrimary, fontWeight: '500' },
+          memberSinceText: { fontSize: 12, color: _tc.textSecondary },
 
-  // KYC Checklist
-  checklistContainer: { gap: 12, marginBottom: 8 },
-  verifyItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border },
-  verifyIconBox: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(212,175,55,0.1)', justifyContent: 'center', alignItems: 'center' },
-  verifyMeta: { flex: 1, justifyContent: 'center' },
-  verifyTitle: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 2 },
-  verifySub: { fontSize: 12, color: theme.colors.textSecondary },
+          // KYC Checklist
+          checklistContainer: { gap: 12, marginBottom: 8 },
+          verifyItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, backgroundColor: _tc.subtleTint, borderRadius: 12, borderWidth: 1, borderColor: _tc.border },
+          verifyIconBox: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(212,175,55,0.1)', justifyContent: 'center', alignItems: 'center' },
+          verifyMeta: { flex: 1, justifyContent: 'center' },
+          verifyTitle: { fontSize: 14, fontWeight: '600', color: _tc.textPrimary, marginBottom: 2 },
+          verifySub: { fontSize: 12, color: _tc.textSecondary },
 
-  kycBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: 'rgba(212,175,55,0.3)', borderRadius: 20, paddingVertical: 14, paddingHorizontal: 16, marginTop: 4 },
-  kycBtnPrimary: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
-  kycBtnText: { flex: 1, fontSize: 14, fontWeight: 'bold', color: theme.colors.primary },
-  
-  hubBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: 'rgba(212,175,55,0.3)', borderRadius: 20, paddingVertical: 14, paddingHorizontal: 16, marginTop: 4 },
-  hubBtnText: { flex: 1, fontSize: 14, fontWeight: 'bold', color: theme.colors.primary },
+          kycBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: 'rgba(212,175,55,0.3)', borderRadius: 20, paddingVertical: 14, paddingHorizontal: 16, marginTop: 4 },
+          kycBtnPrimary: { backgroundColor: _tc.primary, borderColor: _tc.primary },
+          kycBtnText: { flex: 1, fontSize: 14, fontWeight: 'bold', color: _tc.primary },
+          
+          hubBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: 'rgba(212,175,55,0.3)', borderRadius: 20, paddingVertical: 14, paddingHorizontal: 16, marginTop: 4 },
+          hubBtnText: { flex: 1, fontSize: 14, fontWeight: 'bold', color: _tc.primary },
 
-  // Links List
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
-  linkRowBorder: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  linkIconBox: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(212,175,55,0.1)', borderWidth: 1, borderColor: 'rgba(212,175,55,0.2)', alignItems: 'center', justifyContent: 'center' },
-  linkMeta: { flex: 1 },
-  linkLabel: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 2 },
-  linkSub: { fontSize: 12, color: theme.colors.textSecondary },
+          // Links List
+          linkRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
+          linkRowBorder: { borderBottomWidth: 1, borderBottomColor: _tc.border },
+          linkIconBox: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(212,175,55,0.1)', borderWidth: 1, borderColor: 'rgba(212,175,55,0.2)', alignItems: 'center', justifyContent: 'center' },
+          linkMeta: { flex: 1 },
+          linkLabel: { fontSize: 14, fontWeight: '600', color: _tc.textPrimary, marginBottom: 2 },
+          linkSub: { fontSize: 12, color: _tc.textSecondary },
 
-  // Inline Safety Toggles
-  safetyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 },
-  safetyMeta: { flex: 1, marginRight: 12 },
-  safetyTitle: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 2 },
-  safetySub: { fontSize: 12, color: theme.colors.textSecondary },
-  toggleTrack: { width: 48, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.1)', justifyContent: 'center', paddingHorizontal: 3 },
-  toggleTrackOn: { backgroundColor: theme.colors.primary },
-  toggleThumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: theme.colors.background, alignSelf: 'flex-start', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 2, elevation: 2 },
-  toggleThumbOn: { alignSelf: 'flex-end' },
+          // Inline Safety Toggles
+          safetyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 },
+          safetyMeta: { flex: 1, marginRight: 12 },
+          safetyTitle: { fontSize: 14, fontWeight: '600', color: _tc.textPrimary, marginBottom: 2 },
+          safetySub: { fontSize: 12, color: _tc.textSecondary },
+          toggleTrack: { width: 48, height: 26, borderRadius: 13, backgroundColor: _tc.subtleTint, justifyContent: 'center', paddingHorizontal: 3 },
+          toggleTrackOn: { backgroundColor: _tc.primary },
+          toggleThumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: _tc.background, alignSelf: 'flex-start', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 2, elevation: 2 },
+          toggleThumbOn: { alignSelf: 'flex-end' },
 
-  logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(239, 68, 68, 0.1)', paddingVertical: 16, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.3)', marginTop: 8 },
-  logoutText: { color: theme.colors.error, fontSize: 15, fontWeight: 'bold', marginLeft: 8 },
-  versionText: { textAlign: 'center', color: theme.colors.textSecondary, fontSize: 11, marginTop: 16, marginBottom: 16 }
-});
+          logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(239, 68, 68, 0.1)', paddingVertical: 16, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.3)', marginTop: 8 },
+          logoutText: { color: _tc.error, fontSize: 15, fontWeight: 'bold', marginLeft: 8 },
+          versionText: { textAlign: 'center', color: _tc.textSecondary, fontSize: 11, marginTop: 16, marginBottom: 16 }
+        });

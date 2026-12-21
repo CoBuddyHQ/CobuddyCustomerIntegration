@@ -9,8 +9,11 @@ import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { kycApi } from '../../services/api';
 import type { KycStatus } from '../../services/api/kyc.api';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const VerificationPendingScreen = () => { 
+export const VerificationPendingScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('verify.pending');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [kycStatus, setKycStatus] = useState<KycStatus | null>(null);
@@ -78,7 +81,7 @@ export const VerificationPendingScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity
@@ -86,11 +89,11 @@ export const VerificationPendingScreen = () => {
           onPress={handleGoToIdentity}
           hitSlop={{top:10,bottom:10,left:10,right:10}}
           activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yClose', 'Close')}>
-          <Icon name="close" size={24} color={theme.colors.textPrimary} />
+          <Icon name="close" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Verification Status')}</Text>
         <View style={styles.headerIconWrap}>
-          <Icon name="shield-check" size={24} color={theme.colors.primary} />
+          <Icon name="shield-check" size={24} color={_tc.primary} />
         </View>
       </View>
 
@@ -103,7 +106,7 @@ export const VerificationPendingScreen = () => {
           <View style={styles.heroGlow} pointerEvents="none" />
           <View style={styles.heroIconRing}>
             <View style={styles.heroIconInner}>
-              <Icon name="shield-account" size={44} color={theme.colors.primary} />
+              <Icon name="shield-account" size={44} color={_tc.primary} />
             </View>
           </View>
 
@@ -112,14 +115,14 @@ export const VerificationPendingScreen = () => {
           </Text>
 
           <View style={styles.statusBadge}>
-            <Icon name="clock-outline" size={14} color={theme.colors.warning} />
+            <Icon name="clock-outline" size={14} color={_tc.warning} />
             <Text style={styles.statusBadgeLabel}>{t('statusLabel', 'STATUS')}</Text>
             <View style={styles.statusBadgeDivider} />
             <Text style={styles.statusBadgeValue}>{loadError ? 'Unavailable' : kycStatus?.status || 'Unavailable'}</Text>
           </View>
 
           <View style={styles.etaRow}>
-            {isLoading ? <ActivityIndicator size="small" color={theme.colors.textSecondary} /> : <Icon name="information-outline" size={14} color={theme.colors.textSecondary} />}
+            {isLoading ? <ActivityIndicator size="small" color={_tc.textSecondary} /> : <Icon name="information-outline" size={14} color={_tc.textSecondary} />}
             <Text style={styles.etaText}>
               {loadError
                 ? 'The Customer Backend could not return a verification status.'
@@ -141,7 +144,7 @@ export const VerificationPendingScreen = () => {
                 <Icon
                   name={step.icon}
                   size={16}
-                  color={step.done ? theme.colors.success : theme.colors.textSecondary}
+                  color={step.done ? _tc.success : _tc.textSecondary}
                 />
               </View>
               <View style={styles.reviewMeta}>
@@ -151,9 +154,9 @@ export const VerificationPendingScreen = () => {
                 </Text>
               </View>
               {step.done ? (
-                <Icon name="check-circle" size={18} color={theme.colors.success} />
+                <Icon name="check-circle" size={18} color={_tc.success} />
               ) : (
-                <Icon name="timer-sand" size={16} color={theme.colors.warning} />
+                <Icon name="timer-sand" size={16} color={_tc.warning} />
               )}
             </View>
           ))}
@@ -161,7 +164,7 @@ export const VerificationPendingScreen = () => {
 
         <View style={styles.nextCard}>
           <View style={styles.nextIconWrap}>
-            <Icon name="information" size={20} color={theme.colors.primary} />
+            <Icon name="information" size={20} color={_tc.primary} />
           </View>
           <View style={styles.nextMeta}>
             <Text style={styles.nextTitle}>{t('continueSetup', 'Continue Setting Up Your Experience')}</Text>
@@ -171,11 +174,11 @@ export const VerificationPendingScreen = () => {
 
         <TouchableOpacity style={styles.ctaBtn} onPress={handleGoToIdentity} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={isFromFlow ? t('actions.goBack', 'Go Back') : t('actions.continue', 'Continue')}>
           <Text style={styles.ctaBtnText}>{isFromFlow ? t('actions.goBack', 'Go Back') : t('actions.continueToApp', 'Continue to App')}</Text>
-          <Icon name={isFromFlow ? "arrow-left" : "arrow-right"} size={18} color={theme.colors.background} />
+          <Icon name={isFromFlow ? "arrow-left" : "arrow-right"} size={18} color={_tc.background} />
         </TouchableOpacity>
 
         <View style={styles.securityNote}>
-          <Icon name="lock" size={13} color={theme.colors.textSecondary} />
+          <Icon name="lock" size={13} color={_tc.textSecondary} />
           <Text style={styles.securityText}>{t('allVerificationDataIsProtected', 'Evidence is stored by the Customer Backend. This app build does not perform an automated identity match or administrative review.')}</Text>
         </View>
 
@@ -185,108 +188,108 @@ export const VerificationPendingScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: {flex: 1, backgroundColor: theme.colors.background},
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: {flex: 1, backgroundColor: _tc.background},
 
-  header: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: 16, paddingVertical: 12,
-  },
-  backBtn: {
-    width: 40, height: 40, borderRadius: 20,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1, borderColor: theme.colors.border,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  headerTitle: {flex: 1, fontWeight: '600', fontSize: 17, color: theme.colors.textPrimary, letterSpacing: 0.2, textAlign: 'center'},
-  headerIconWrap: {width: 40, alignItems: 'flex-end'},
+          header: {
+            flexDirection: 'row', alignItems: 'center',
+            paddingHorizontal: 16, paddingVertical: 12,
+          },
+          backBtn: {
+            width: 40, height: 40, borderRadius: 20,
+            backgroundColor: _tc.surface,
+            borderWidth: 1, borderColor: _tc.border,
+            alignItems: 'center', justifyContent: 'center',
+          },
+          headerTitle: {flex: 1, fontWeight: '600', fontSize: 17, color: _tc.textPrimary, letterSpacing: 0.2, textAlign: 'center'},
+          headerIconWrap: {width: 40, alignItems: 'flex-end'},
 
-  scroll: {flex: 1},
-  scrollContent: {paddingHorizontal: 20, paddingTop: 24, gap: 20, paddingBottom: 40},
+          scroll: {flex: 1},
+          scrollContent: {paddingHorizontal: 20, paddingTop: 24, gap: 20, paddingBottom: 40},
 
-  heroCard: {
-    backgroundColor: theme.colors.surface, borderRadius: 28,
-    borderWidth: 1, borderColor: theme.colors.border,
-    padding: 28, alignItems: 'center', gap: 16,
-    position: 'relative', overflow: 'hidden',
-  },
-  heroGlow: {
-    position: 'absolute', top: -80, left: 0, right: 0,
-    height: 220, backgroundColor: 'rgba(212, 175, 55, 0.03)', borderRadius: 200,
-  },
-  heroIconRing: {
-    width: 100, height: 100, borderRadius: 50,
-    backgroundColor: theme.colors.background,
-    borderWidth: 2, borderColor: theme.colors.border,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  heroIconInner: {
-    width: 76, height: 76, borderRadius: 38,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1, borderColor: theme.colors.primary,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  heroTitle: {fontWeight: 'bold', fontSize: 26, color: theme.colors.textPrimary, textAlign: 'center'},
+          heroCard: {
+            backgroundColor: _tc.surface, borderRadius: 28,
+            borderWidth: 1, borderColor: _tc.border,
+            padding: 28, alignItems: 'center', gap: 16,
+            position: 'relative', overflow: 'hidden',
+          },
+          heroGlow: {
+            position: 'absolute', top: -80, left: 0, right: 0,
+            height: 220, backgroundColor: 'rgba(212, 175, 55, 0.03)', borderRadius: 200,
+          },
+          heroIconRing: {
+            width: 100, height: 100, borderRadius: 50,
+            backgroundColor: _tc.background,
+            borderWidth: 2, borderColor: _tc.border,
+            alignItems: 'center', justifyContent: 'center',
+          },
+          heroIconInner: {
+            width: 76, height: 76, borderRadius: 38,
+            backgroundColor: _tc.surface,
+            borderWidth: 1, borderColor: _tc.primary,
+            alignItems: 'center', justifyContent: 'center',
+          },
+          heroTitle: {fontWeight: 'bold', fontSize: 26, color: _tc.textPrimary, textAlign: 'center'},
 
-  statusBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: theme.colors.background,
-    borderRadius: 100, borderWidth: 1, borderColor: theme.colors.border,
-    paddingHorizontal: 16, paddingVertical: 8,
-  },
-  statusBadgeLabel: {fontWeight: '600', fontSize: 10, color: theme.colors.textSecondary, letterSpacing: 1.5},
-  statusBadgeDivider: {width: 1, height: 12, backgroundColor: theme.colors.border},
-  statusBadgeValue: {fontWeight: '600', fontSize: 13, color: theme.colors.warning},
+          statusBadge: {
+            flexDirection: 'row', alignItems: 'center', gap: 8,
+            backgroundColor: _tc.background,
+            borderRadius: 100, borderWidth: 1, borderColor: _tc.border,
+            paddingHorizontal: 16, paddingVertical: 8,
+          },
+          statusBadgeLabel: {fontWeight: '600', fontSize: 10, color: _tc.textSecondary, letterSpacing: 1.5},
+          statusBadgeDivider: {width: 1, height: 12, backgroundColor: _tc.border},
+          statusBadgeValue: {fontWeight: '600', fontSize: 13, color: _tc.warning},
 
-  etaRow: {flexDirection: 'row', alignItems: 'center', gap: 8},
-  etaText: {fontSize: 12, color: theme.colors.textSecondary, flex: 1, lineHeight: 17},
+          etaRow: {flexDirection: 'row', alignItems: 'center', gap: 8},
+          etaText: {fontSize: 12, color: _tc.textSecondary, flex: 1, lineHeight: 17},
 
-  card: {
-    backgroundColor: theme.colors.surface, borderRadius: 20,
-    borderWidth: 1, borderColor: theme.colors.border, padding: 20,
-  },
-  sectionLabel: {
-    fontWeight: '600', fontSize: 10,
-    color: theme.colors.textSecondary, letterSpacing: 1.5, marginBottom: 14,
-  },
-  reviewRow: {flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12},
-  reviewRowBorder: {borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border},
-  reviewIconWrap: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: theme.colors.background,
-    borderWidth: 1, borderColor: theme.colors.border,
-    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-  },
-  reviewIconWrapDone: {
-    borderColor: theme.colors.success,
-  },
-  reviewMeta: {flex: 1},
-  reviewLabel: {fontWeight: '500', fontSize: 14, color: theme.colors.textPrimary},
-  reviewStatus: {fontSize: 11, color: theme.colors.warning, marginTop: 2},
-  reviewStatusDone: {color: theme.colors.success},
+          card: {
+            backgroundColor: _tc.surface, borderRadius: 20,
+            borderWidth: 1, borderColor: _tc.border, padding: 20,
+          },
+          sectionLabel: {
+            fontWeight: '600', fontSize: 10,
+            color: _tc.textSecondary, letterSpacing: 1.5, marginBottom: 14,
+          },
+          reviewRow: {flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12},
+          reviewRowBorder: {borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: _tc.border},
+          reviewIconWrap: {
+            width: 36, height: 36, borderRadius: 18,
+            backgroundColor: _tc.background,
+            borderWidth: 1, borderColor: _tc.border,
+            alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+          },
+          reviewIconWrapDone: {
+            borderColor: _tc.success,
+          },
+          reviewMeta: {flex: 1},
+          reviewLabel: {fontWeight: '500', fontSize: 14, color: _tc.textPrimary},
+          reviewStatus: {fontSize: 11, color: _tc.warning, marginTop: 2},
+          reviewStatusDone: {color: _tc.success},
 
-  nextCard: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: 14,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border,
-    borderLeftWidth: 3, borderLeftColor: theme.colors.primary, padding: 16,
-  },
-  nextIconWrap: {
-    width: 40, height: 40, borderRadius: 20,
-    backgroundColor: theme.colors.background,
-    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-  },
-  nextMeta: {flex: 1},
-  nextTitle: {fontWeight: '600', fontSize: 14, color: theme.colors.textPrimary, marginBottom: 6},
-  nextSub: {fontSize: 12, color: theme.colors.textSecondary, lineHeight: 17},
+          nextCard: {
+            flexDirection: 'row', alignItems: 'flex-start', gap: 14,
+            backgroundColor: _tc.surface,
+            borderRadius: 16, borderWidth: 1, borderColor: _tc.border,
+            borderLeftWidth: 3, borderLeftColor: _tc.primary, padding: 16,
+          },
+          nextIconWrap: {
+            width: 40, height: 40, borderRadius: 20,
+            backgroundColor: _tc.background,
+            alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+          },
+          nextMeta: {flex: 1},
+          nextTitle: {fontWeight: '600', fontSize: 14, color: _tc.textPrimary, marginBottom: 6},
+          nextSub: {fontSize: 12, color: _tc.textSecondary, lineHeight: 17},
 
-  ctaBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 10, paddingVertical: 17, borderRadius: 100,
-    backgroundColor: theme.colors.primary,
-  },
-  ctaBtnText: {fontWeight: '600', fontSize: 16, color: theme.colors.background, letterSpacing: 0.3},
+          ctaBtn: {
+            flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+            gap: 10, paddingVertical: 17, borderRadius: 100,
+            backgroundColor: _tc.primary,
+          },
+          ctaBtnText: {fontWeight: '600', fontSize: 16, color: _tc.background, letterSpacing: 0.3},
 
-  securityNote: {flexDirection: 'row', alignItems: 'flex-start', gap: 8, opacity: 0.6},
-  securityText: {flex: 1, fontSize: 11, color: theme.colors.textSecondary, lineHeight: 16},
-});
+          securityNote: {flexDirection: 'row', alignItems: 'flex-start', gap: 8, opacity: 0.6},
+          securityText: {flex: 1, fontSize: 11, color: _tc.textSecondary, lineHeight: 16},
+        });

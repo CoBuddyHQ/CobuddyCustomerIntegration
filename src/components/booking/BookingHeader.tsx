@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ViewStyle } from 'react-nativ
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useTranslation } from 'react-i18next';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export interface BookingHeaderProps {
   step: number;
@@ -12,6 +13,8 @@ export interface BookingHeaderProps {
 }
 
 export const BookingHeader: React.FC<BookingHeaderProps> = ({ step, totalSteps, onBack, style }) => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('common');
   
   return (
@@ -22,7 +25,7 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({ step, totalSteps, 
         accessibilityRole="button" 
         accessibilityLabel={t('a11yGoBack', 'Go back')}
       >
-        <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+        <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
       </TouchableOpacity>
       
       <View style={styles.titleContainer}>
@@ -41,44 +44,44 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({ step, totalSteps, 
   );
 };
 
-const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
-    justifyContent: 'space-between',
-  },
-  backBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  titleContainer: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.colors.textPrimary,
-    marginBottom: 8,
-  },
-  progressTrack: {
-    height: 4,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 2,
-    width: '60%',
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: theme.colors.primary,
-    borderRadius: 2,
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.hairline,
+            justifyContent: 'space-between',
+          },
+          backBtn: {
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            backgroundColor: _tc.subtleTint,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          titleContainer: {
+            flex: 1,
+            alignItems: 'center',
+          },
+          headerTitle: {
+            fontSize: 16,
+            fontWeight: '600',
+            color: _tc.textPrimary,
+            marginBottom: 8,
+          },
+          progressTrack: {
+            height: 4,
+            backgroundColor: _tc.subtleTint,
+            borderRadius: 2,
+            width: '60%',
+            overflow: 'hidden',
+          },
+          progressFill: {
+            height: '100%',
+            backgroundColor: _tc.primary,
+            borderRadius: 2,
+          },
+        });

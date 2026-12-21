@@ -29,10 +29,14 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { safetyApi } from '../../services/api';
 import { showApiError } from '../../utils/errorHandler';
 import { FlowTracker } from '../../services/flowTracker';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const RELATIONSHIPS = ['Family', 'Friend', 'Partner', 'Other'];
 
 export const TrustedContactsScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
+    const sheet = useThemedStyles(_create_sheet);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'TrustedContactsScreen'>>();
@@ -148,7 +152,7 @@ export const TrustedContactsScreen = () => {
         {isFromSettings ? (
           <View style={styles.settingsHeader}>
             <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('contacts.a11yGoBack', 'Go back')}>
-              <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+              <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
             </TouchableOpacity>
             <Text style={styles.settingsHeaderTitle}>{t('contacts.headerTitle', 'Emergency Contacts')}</Text>
             <View style={styles.backBtn} />
@@ -179,7 +183,7 @@ export const TrustedContactsScreen = () => {
             <View style={styles.iconHeroWrap}>
               <View style={styles.iconGlowOuter} />
               <View style={styles.iconCircle}>
-                <Icon name="shield-account-outline" size={36} color={theme.colors.primary} />
+                <Icon name="shield-account-outline" size={36} color={_tc.primary} />
               </View>
             </View>
             <Text style={styles.title}>{t('contacts.title')}</Text>
@@ -214,11 +218,11 @@ export const TrustedContactsScreen = () => {
                   </View>
                 </View>
                 <TouchableOpacity onPress={() => removeContact(contact.id)} style={styles.removeBtn} accessibilityRole="button" accessibilityLabel={t('contacts.a11yRemoveContact', 'Remove contact')}>
-                  <Icon name="close" size={16} color={theme.colors.textSecondary} />
+                  <Icon name="close" size={16} color={_tc.textSecondary} />
                 </TouchableOpacity>
               </View>
               <View style={styles.cardBody}>
-                <Icon name="phone-outline" size={16} color={theme.colors.textSecondary} />
+                <Icon name="phone-outline" size={16} color={_tc.textSecondary} />
                 <Text style={styles.cardPhone}>{contact.maskedPhone || (contact.phone ? '******' + contact.phone.slice(-4) : '')}</Text>
               </View>
               <View style={styles.toggleRow}>
@@ -231,13 +235,13 @@ export const TrustedContactsScreen = () => {
           
           {!isLoading && !contactsLoadError && trustedContacts.length < 3 && (
             <TouchableOpacity onPress={() => setShowAddSheet(true)} style={styles.addButton} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('contacts.a11yAddContact', 'Add new trusted contact')}>
-              <Icon name="plus-circle-outline" size={20} color={theme.colors.primary} />
+              <Icon name="plus-circle-outline" size={20} color={_tc.primary} />
               <Text style={styles.addButtonText}>{t('contacts.btn_add')}</Text>
             </TouchableOpacity>
           )}
 
           <View style={styles.privacyRow}>
-            <Icon name="lock-outline" size={14} color={theme.colors.textSecondary} />
+            <Icon name="lock-outline" size={14} color={_tc.textSecondary} />
             <Text style={styles.privacyText}>
               {t('contacts.privacy')}
             </Text>
@@ -301,7 +305,7 @@ export const TrustedContactsScreen = () => {
                 <Text
                   accessibilityRole="alert"
                   accessibilityLiveRegion="polite"
-                  style={{ color: theme.colors.error, fontSize: 13, marginBottom: 12, textAlign: 'center' }}>
+                  style={{ color: _tc.error, fontSize: 13, marginBottom: 12, textAlign: 'center' }}>
                   {errorMsg}
                 </Text>
               ) : null}
@@ -315,129 +319,129 @@ export const TrustedContactsScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.background },
-  container: { flex: 1, backgroundColor: theme.colors.background },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24 },
-  skipText: { fontSize: 14, color: theme.colors.textSecondary, fontWeight: '500' },
-  
-  settingsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  settingsHeaderTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          flex: { flex: 1, backgroundColor: _tc.background },
+          container: { flex: 1, backgroundColor: _tc.background },
+          scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24 },
+          skipText: { fontSize: 14, color: _tc.textSecondary, fontWeight: '500' },
+          
+          settingsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          settingsHeaderTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
 
-  editorialHeader: { alignItems: 'center', marginBottom: 28 },
-  iconHeroWrap: { alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  iconGlowOuter: {
-    position: 'absolute',
-    width: 100, height: 100, borderRadius: 50,
-    backgroundColor: 'rgba(212,175,55,0.06)',
-  },
-  iconCircle: {
-    width: 64, height: 64, borderRadius: 32,
-    backgroundColor: 'rgba(212,175,55,0.15)',
-    borderWidth: 1.5, borderColor: 'rgba(212,175,55,0.35)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  title: {
-    fontSize: 26, color: theme.colors.textPrimary,
-    textAlign: 'center', letterSpacing: -0.5, marginBottom: 10, fontWeight: 'bold',
-  },
-  subtitle: {
-    fontSize: 14, color: theme.colors.textSecondary,
-    textAlign: 'center', lineHeight: 22,
-  },
+          editorialHeader: { alignItems: 'center', marginBottom: 28 },
+          iconHeroWrap: { alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+          iconGlowOuter: {
+            position: 'absolute',
+            width: 100, height: 100, borderRadius: 50,
+            backgroundColor: 'rgba(212,175,55,0.06)',
+          },
+          iconCircle: {
+            width: 64, height: 64, borderRadius: 32,
+            backgroundColor: 'rgba(212,175,55,0.15)',
+            borderWidth: 1.5, borderColor: 'rgba(212,175,55,0.35)',
+            alignItems: 'center', justifyContent: 'center',
+          },
+          title: {
+            fontSize: 26, color: _tc.textPrimary,
+            textAlign: 'center', letterSpacing: -0.5, marginBottom: 10, fontWeight: 'bold',
+          },
+          subtitle: {
+            fontSize: 14, color: _tc.textSecondary,
+            textAlign: 'center', lineHeight: 22,
+          },
 
-  card: {
-    backgroundColor: theme.colors.surface,
-    padding: 20,
-    borderRadius: 20,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
-  cardHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  cardAvatar: {
-    width: 44, height: 44, borderRadius: 22,
-    backgroundColor: 'rgba(212,175,55,0.1)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  cardAvatarText: { fontSize: 18, color: theme.colors.primary, fontWeight: 'bold' },
-  cardTitle: { fontSize: 16, color: theme.colors.textPrimary, fontWeight: '600', marginBottom: 2 },
-  cardRel: { fontSize: 12, color: theme.colors.textSecondary, textTransform: 'uppercase', letterSpacing: 1 },
-  removeBtn: { padding: 4 },
-  cardBody: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 56, marginBottom: 12 },
-  cardPhone: { fontSize: 14, color: theme.colors.textSecondary },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: 12, paddingLeft: 56 },
-  toggleText: { fontSize: 12, color: theme.colors.textSecondary, flex: 1, marginRight: 12 },
+          card: {
+            backgroundColor: _tc.surface,
+            padding: 20,
+            borderRadius: 20,
+            marginBottom: 14,
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
+          cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
+          cardHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+          cardAvatar: {
+            width: 44, height: 44, borderRadius: 22,
+            backgroundColor: 'rgba(212,175,55,0.1)',
+            alignItems: 'center', justifyContent: 'center',
+          },
+          cardAvatarText: { fontSize: 18, color: _tc.primary, fontWeight: 'bold' },
+          cardTitle: { fontSize: 16, color: _tc.textPrimary, fontWeight: '600', marginBottom: 2 },
+          cardRel: { fontSize: 12, color: _tc.textSecondary, textTransform: 'uppercase', letterSpacing: 1 },
+          removeBtn: { padding: 4 },
+          cardBody: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 56, marginBottom: 12 },
+          cardPhone: { fontSize: 14, color: _tc.textSecondary },
+          toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: _tc.border, paddingTop: 12, paddingLeft: 56 },
+          toggleText: { fontSize: 12, color: _tc.textSecondary, flex: 1, marginRight: 12 },
 
-  addButton: {
-    flexDirection: 'row',
-    paddingVertical: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.02)',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(212,175,55,0.3)',
-    borderStyle: 'dashed',
-    marginBottom: 24,
-  },
-  addButtonText: {
-    color: theme.colors.primary,
-    fontWeight: 'bold',
-    fontSize: 14,
-    marginLeft: 8,
-  },
-  privacyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  privacyText: { fontSize: 12, color: theme.colors.textSecondary, textAlign: 'center' },
-  loadErrorCard: {
-    alignItems: 'center',
-    gap: 12,
-    padding: 16,
-    marginBottom: 16,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
-  },
-  retryButton: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 18, backgroundColor: theme.colors.primary },
-  retryButtonText: { color: theme.colors.background, fontWeight: '700' },
-});
+          addButton: {
+            flexDirection: 'row',
+            paddingVertical: 16,
+            justifyContent: 'center',
+            alignItems: 'center',
+            backgroundColor: _tc.subtleTint,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: 'rgba(212,175,55,0.3)',
+            borderStyle: 'dashed',
+            marginBottom: 24,
+          },
+          addButtonText: {
+            color: _tc.primary,
+            fontWeight: 'bold',
+            fontSize: 14,
+            marginLeft: 8,
+          },
+          privacyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+          privacyText: { fontSize: 12, color: _tc.textSecondary, textAlign: 'center' },
+          loadErrorCard: {
+            alignItems: 'center',
+            gap: 12,
+            padding: 16,
+            marginBottom: 16,
+            backgroundColor: _tc.surface,
+            borderRadius: 16,
+          },
+          retryButton: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 18, backgroundColor: _tc.primary },
+          retryButtonText: { color: _tc.background, fontWeight: '700' },
+        });
 
-const sheet = StyleSheet.create({
-  content: { paddingBottom: 16 },
-  inputGroup: { marginBottom: 20 },
-  inputLabel: {
-    color: theme.colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  relationshipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  relChip: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-  },
-  relChipActive: {
-    backgroundColor: 'rgba(212,175,55,0.1)',
-    borderColor: theme.colors.primary,
-  },
-  relChipText: {
-    color: theme.colors.textSecondary,
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  relChipTextActive: {
-    color: theme.colors.primary,
-    fontWeight: 'bold',
-  },
-});
+const _create_sheet = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          content: { paddingBottom: 16 },
+          inputGroup: { marginBottom: 20 },
+          inputLabel: {
+            color: _tc.textSecondary,
+            fontSize: 12,
+            fontWeight: '600',
+            marginBottom: 10,
+            textTransform: 'uppercase',
+            letterSpacing: 0.5,
+          },
+          relationshipRow: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: 10,
+          },
+          relChip: {
+            paddingVertical: 10,
+            paddingHorizontal: 16,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            backgroundColor: _tc.surface,
+          },
+          relChipActive: {
+            backgroundColor: 'rgba(212,175,55,0.1)',
+            borderColor: _tc.primary,
+          },
+          relChipText: {
+            color: _tc.textSecondary,
+            fontSize: 13,
+            fontWeight: '500',
+          },
+          relChipTextActive: {
+            color: _tc.primary,
+            fontWeight: 'bold',
+          },
+        });

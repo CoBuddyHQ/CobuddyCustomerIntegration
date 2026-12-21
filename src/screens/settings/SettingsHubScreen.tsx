@@ -5,8 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { theme } from '../../theme';
-import { useThemeColors } from '../../theme/colors';
+import { useThemeColors, useThemedStyles, type ThemeColors } from '../../theme/colors';
 import { useThemeStore } from '../../theme/themeStore';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useAuthStore } from '../../store/slices/authStore';
@@ -29,16 +28,11 @@ interface MenuSection {
   items: MenuItem[];
 }
 
-interface DevTestItem {
-  id: string;
-  title: string;
-  route: string;
-}
-
-export const SettingsHubScreen = () => { 
+export const SettingsHubScreen = () => {
   const { t } = useTranslation('settings.hub');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors, isDark } = useThemeColors();
+  const styles = useThemedStyles(createStyles);
   const toggleMode = useThemeStore((s) => s.toggleMode);
   const [appLangCode, setAppLangCode] = useState(i18n.language || 'en');
 
@@ -50,49 +44,54 @@ export const SettingsHubScreen = () => {
           if (active && stored) setAppLangCode(stored);
         })
         .catch(() => {});
-      accountApi.getLanguages()
+      accountApi
+        .getLanguages()
         .then((res) => {
           if (active && res?.appLanguage) setAppLangCode(res.appLanguage);
         })
         .catch(() => {});
-      return () => { active = false; };
+      return () => {
+        active = false;
+      };
     }, []),
   );
 
   const langLabel = appLangCode.toLowerCase().startsWith('hi') ? 'Hindi (IN)' : 'English (US)';
 
+  // Organized with zero duplicates: all security & privacy controls stay together.
   const SETTING_SECTIONS: MenuSection[] = [
+    {
+      title: t('sections.security___privacy', 'SECURITY & PRIVACY'),
+      items: [
+        { id: 'applock', icon: 'fingerprint', title: t('items.applock.title', 'App Lock & Fingerprint'), sub: 'Biometric / screen lock & auto-lock timeout', route: 'AppLockScreen' },
+        { id: 'sessions', icon: 'devices', title: t('items.sessions.title', 'Active Sessions'), sub: t('items.sessions.sub', 'Manage logged-in devices'), route: 'ActiveSessionsScreen' },
+        { id: 'perms', icon: 'shield-account-outline', title: t('items.perms.title', 'App Permissions'), sub: 'Camera, Microphone, Location & Bluetooth', route: 'AppPermissionsScreen' },
+        { id: 'safety', icon: 'shield-check-outline', title: t('items.safety.title', 'Safety & SOS Settings'), sub: t('items.safety.sub', 'Incognito, Location & Trusted Contacts'), route: 'SafetySettingsScreen' },
+        { id: 'blocked', icon: 'account-cancel-outline', title: t('items.blocked.title', 'Blocked Users'), sub: t('items.blocked.sub', 'Manage your blocked list'), route: 'BlockedUsersScreen' },
+      ],
+    },
     {
       title: t('sections.account', 'ACCOUNT'),
       items: [
         { id: 'acc', icon: 'account-cog-outline', title: t('items.acc.title', 'Account Settings'), sub: t('items.acc.sub', 'Phone, Receipt Email & Data Export'), route: 'AccountSettingsScreen' },
-        { id: 'perms', icon: 'shield-account-outline', title: t('items.perms.title', 'App Permissions'), sub: t('items.perms.sub', 'Camera, Location, Microphone'), route: 'AppPermissionsScreen' },
-        { id: 'sessions', icon: 'devices', title: t('items.sessions.title', 'Active Sessions'), sub: t('items.sessions.sub', 'Manage logged-in devices'), route: 'ActiveSessionsScreen' },
-      ]
+      ],
     },
     {
-      title: t('sections.privacy___safety', 'PRIVACY & SAFETY'),
-      items: [
-        { id: 'applock', icon: 'fingerprint', title: t('items.applock.title', 'App Lock'), sub: t('items.applock.sub', 'App lock & screen privacy'), route: 'AppLockScreen' },
-        { id: 'blocked', icon: 'cancel', title: t('items.blocked.title', 'Blocked Users'), sub: t('items.blocked.sub', 'Manage your blocked list'), route: 'BlockedUsersScreen' },
-        { id: 'safety', icon: 'shield-check-outline', title: t('items.safety.title', 'Safety Settings'), sub: t('items.safety.sub', 'Incognito, Location & Trusted Contacts'), route: 'SafetySettingsScreen' },
-      ]
-    },
-    {
-      title: t('sections.data___notifications', 'DATA & NOTIFICATIONS'),
+      title: t('sections.preferences', 'PREFERENCES'),
       items: [
         { id: 'notif', icon: 'bell-outline', title: t('items.notif.title', 'Notifications'), sub: t('items.notif.sub', 'Push & Alert preferences'), route: 'NotificationPreferencesScreen' },
-        { id: 'data', icon: 'database-outline', title: t('items.data.title', 'Data & Cache'), sub: t('items.data.sub', 'Manage cache & media preferences'), route: 'DataCacheScreen' },
         { id: 'lang', icon: 'translate', title: t('items.lang.title', 'App Language'), sub: langLabel, route: 'LanguageSelectionScreen' },
-      ]
+        { id: 'data', icon: 'database-outline', title: t('items.data.title', 'Data & Cache'), sub: t('items.data.sub', 'Manage cache & media preferences'), route: 'DataCacheScreen' },
+      ],
     },
     {
-      title: t('sections.support', 'SUPPORT'),
+      title: t('sections.support', 'SUPPORT & LEGAL'),
       items: [
         { id: 'help', icon: 'help-circle-outline', title: t('items.help.title', 'Help Center'), sub: t('items.help.sub', 'FAQs & Guides'), action: () => navigation.navigate('SafetySupportStack', { screen: 'HelpCenterScreen' }) },
         { id: 'contact', icon: 'headset', title: t('items.contact.title', 'Contact Support'), sub: t('items.contact.sub', 'Support chat'), action: () => navigation.navigate('ChatTab', { screen: 'ConciergeChatScreen', initial: false }) },
         { id: 'report', icon: 'alert-circle-outline', title: t('items.report.title', 'Report a Problem'), sub: t('items.report.sub', 'Flag an issue or bug'), action: () => navigation.navigate('SafetySupportStack', { screen: 'CreateSupportTicketScreen' }) },
-      ]
+        { id: 'legal', icon: 'file-document-outline', title: 'Legal Agreements', sub: 'Terms of Service & Privacy Policy', route: 'LegalAgreementsScreen' },
+      ],
     },
   ];
 
@@ -101,14 +100,12 @@ export const SettingsHubScreen = () => {
     { id: 'delete', icon: 'delete-forever-outline', title: t('items.delete.title', 'Delete Account'), sub: t('items.delete.sub', 'Permanently remove all data'), route: 'DeleteAccountScreen' },
   ];
 
-  // Production settings only — status screens are opened strictly by verified backend state or events.
-
-    const { smartGoBack } = useSmartNavigation();
+  const { smartGoBack } = useSmartNavigation();
 
   const handleLogout = () => {
     Alert.alert(
       t('logOutAlert.title', 'Log Out'),
-      t('logOutAlert.message', 'Are you sure you want to log out of CoBuddy?'),
+      t('logOutAlert.message', 'Are you sure you want to log out of KoBuddy?'),
       [
         { text: t('logOutAlert.cancel', 'Cancel'), style: 'cancel' },
         {
@@ -122,40 +119,40 @@ export const SettingsHubScreen = () => {
             }
           },
         },
-      ]
+      ],
     );
   };
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
 
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+      <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
           <Icon name="arrow-left" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{t('headerTitle', 'Settings')}</Text>
+        <Text style={styles.headerTitle}>{t('headerTitle', 'Settings')}</Text>
         <View style={styles.backBtn} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>APPEARANCE</Text>
-          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={styles.sectionTitle}>APPEARANCE</Text>
+          <View style={styles.card}>
             <View style={styles.row}>
               <View style={styles.iconWrap}>
                 <Icon name={isDark ? 'weather-night' : 'white-balance-sunny'} size={22} color={colors.primary} />
               </View>
               <View style={styles.meta}>
-                <Text style={[styles.title, { color: colors.textPrimary }]}>Dark Mode</Text>
-                <Text style={[styles.sub, { color: colors.textSecondary }]}>
-                  {isDark ? 'Dark gold theme active (saved on device)' : 'Light theme active (navigation, Settings & App Lock)'}
+                <Text style={styles.title}>Dark Mode</Text>
+                <Text style={styles.sub}>
+                  {isDark ? 'Dark gold theme active across app' : 'Light theme active across app'}
                 </Text>
               </View>
               <Switch
                 value={isDark}
                 onValueChange={toggleMode}
-                trackColor={{ false: '#CBD5E1', true: colors.primary }}
+                trackColor={{ false: colors.switchTrackOff, true: colors.primary }}
                 thumbColor="#FFFFFF"
                 accessibilityLabel="Toggle dark mode"
               />
@@ -163,131 +160,132 @@ export const SettingsHubScreen = () => {
           </View>
         </View>
 
-        {/* Privacy Banner */}
         <View style={styles.privacyBanner}>
-            <View style={styles.privacyHeader}>
-                <Icon name="shield-lock-outline" size={24} color={theme.colors.success} />
-                <View style={styles.privacyMeta}>
-                    <Text style={styles.privacyTitle}>{t('privacyTitle', 'Your Privacy, Our Priority')}</Text>
-                    <Text style={styles.privacySub}>{t('privacySub', 'CoBuddy is built on a privacy-first architecture.')}</Text>
-                </View>
+          <View style={styles.privacyHeader}>
+            <Icon name="shield-lock-outline" size={24} color={colors.success} />
+            <View style={styles.privacyMeta}>
+              <Text style={styles.privacyTitle}>{t('privacyTitle', 'Your Privacy, Our Priority')}</Text>
+              <Text style={styles.privacySub}>{t('privacySub', 'KoBuddy is built on a privacy-first architecture.')}</Text>
             </View>
-            <View style={styles.privacyPillars}>
-                <View style={styles.pillar}>
-                    <Icon name="database-lock-outline" size={16} color={theme.colors.primary} />
-                    <Text style={styles.pillarText}>{t('pillar1', 'Data Sovereignty')}</Text>
-                </View>
-                <View style={styles.pillarDivider} />
-                <View style={styles.pillar}>
-                    <Icon name="incognito-circle-off" size={16} color={theme.colors.primary} />
-                    <Text style={styles.pillarText}>{t('pillar2', 'Zero-Share')}</Text>
-                </View>
-                <View style={styles.pillarDivider} />
-                <View style={styles.pillar}>
-                    <Icon name="key-outline" size={16} color={theme.colors.primary} />
-                    <Text style={styles.pillarText}>{t('pillar3', 'Account security')}</Text>
-                </View>
+          </View>
+          <View style={styles.privacyPillars}>
+            <View style={styles.pillar}>
+              <Icon name="database-lock-outline" size={16} color={colors.primary} />
+              <Text style={styles.pillarText}>{t('pillar1', 'Data Sovereignty')}</Text>
             </View>
+            <View style={styles.pillarDivider} />
+            <View style={styles.pillar}>
+              <Icon name="incognito-circle-off" size={16} color={colors.primary} />
+              <Text style={styles.pillarText}>{t('pillar2', 'Zero-Share')}</Text>
+            </View>
+            <View style={styles.pillarDivider} />
+            <View style={styles.pillar}>
+              <Icon name="key-outline" size={16} color={colors.primary} />
+              <Text style={styles.pillarText}>{t('pillar3', 'Account Security')}</Text>
+            </View>
+          </View>
         </View>
 
         {SETTING_SECTIONS.map((section) => (
           <View key={section.title} style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>{section.title}</Text>
-            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <View style={styles.card}>
               {section.items.map((item, index) => (
-                <TouchableOpacity 
-                  key={item.id} 
-                  style={[styles.row, index !== section.items.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.border }]}
+                <TouchableOpacity
+                  key={item.id}
+                  style={[styles.row, index !== section.items.length - 1 && styles.borderBottom]}
                   activeOpacity={0.7}
-                  onPress={() => item.action ? item.action() : item.route ? navigation.navigate(item.route as never) : null}
-                  disabled={!item.route && !item.action} accessibilityRole="button" accessibilityLabel={item.title}
+                  onPress={() => (item.action ? item.action() : item.route ? navigation.navigate(item.route as never) : null)}
+                  disabled={!item.route && !item.action}
+                  accessibilityRole="button"
+                  accessibilityLabel={item.title}
                 >
                   <View style={styles.iconWrap}>
                     <Icon name={item.icon} size={22} color={colors.primary} />
                   </View>
                   <View style={styles.meta}>
-                    <Text style={[styles.title, { color: colors.textPrimary }]}>{item.title}</Text>
-                    {item.sub ? <Text style={[styles.sub, { color: colors.textSecondary }]}>{item.sub}</Text> : null}
+                    <Text style={styles.title}>{item.title}</Text>
+                    {item.sub ? <Text style={styles.sub}>{item.sub}</Text> : null}
                   </View>
-                  {item.route ? <Icon name="chevron-right" size={20} color={colors.textSecondary} /> : null}
+                  <Icon name="chevron-right" size={20} color={colors.textSecondary} />
                 </TouchableOpacity>
               ))}
             </View>
           </View>
         ))}
 
-        {/* Danger Zone */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, {color: theme.colors.error}]}>{t('dangerZone', 'DANGER ZONE')}</Text>
-          <View style={[styles.card, {borderColor: 'rgba(239, 68, 68, 0.2)'}]}>
+          <Text style={[styles.sectionTitle, { color: colors.error }]}>{t('dangerZone', 'DANGER ZONE')}</Text>
+          <View style={[styles.card, { borderColor: colors.errorSubtle }]}>
             {DANGER_ZONE.map((item, index) => (
               <TouchableOpacity
                 key={item.id}
-                style={[styles.row, index !== DANGER_ZONE.length - 1 && {borderBottomWidth: 1, borderBottomColor: 'rgba(239, 68, 68, 0.1)'}]}
+                style={[styles.row, index !== DANGER_ZONE.length - 1 && styles.dangerBorder]}
                 activeOpacity={0.7}
-                onPress={() => item.action ? item.action() : item.route ? navigation.navigate(item.route as never) : null} accessibilityRole="button" accessibilityLabel={item.title}
+                onPress={() => (item.action ? item.action() : item.route ? navigation.navigate(item.route as never) : null)}
+                accessibilityRole="button"
+                accessibilityLabel={item.title}
               >
-                <View style={[styles.iconWrap, {backgroundColor: 'rgba(239, 68, 68, 0.1)'}]}>
-                  <Icon name={item.icon} size={22} color={theme.colors.error} />
+                <View style={[styles.iconWrap, { backgroundColor: colors.errorSubtle }]}>
+                  <Icon name={item.icon} size={22} color={colors.error} />
                 </View>
                 <View style={styles.meta}>
-                  <Text style={[styles.title, {color: theme.colors.error}]}>{item.title}</Text>
-                  {item.sub ? <Text style={[styles.sub, {color: theme.colors.error, opacity: 0.7}]}>{item.sub}</Text> : null}
+                  <Text style={[styles.title, { color: colors.error }]}>{item.title}</Text>
+                  {item.sub ? <Text style={[styles.sub, { color: colors.error, opacity: 0.78 }]}>{item.sub}</Text> : null}
                 </View>
-                <Icon name="chevron-right" size={20} color={theme.colors.error} />
+                <Icon name="chevron-right" size={20} color={colors.error} />
               </TouchableOpacity>
             ))}
           </View>
         </View>
 
         <TouchableOpacity style={styles.logoutBtn} activeOpacity={0.8} onPress={handleLogout} accessibilityRole="button" accessibilityLabel={t('a11yLogOut', 'Log Out')}>
-          <Icon name="logout-variant" size={20} color={theme.colors.error} />
+          <Icon name="logout-variant" size={20} color={colors.error} />
           <Text style={styles.logoutText}>{t('logOut', 'Log Out')}</Text>
         </TouchableOpacity>
 
         <View style={styles.footerBrand}>
-            <Text style={styles.brandText}>{t('brand', 'CoBuddy')}</Text>
-            <Text style={styles.copyrightText}>{t('copyright', '© 2026 CoBuddy Technologies')}</Text>
-            <Text style={styles.versionText}>{t('version', 'v1.0.0 (Build 42)')}</Text>
+          <Text style={styles.brandText}>KoBuddy</Text>
+          <Text style={styles.copyrightText}>{t('copyright', '© 2026 KoBuddy Technologies')}</Text>
         </View>
-
       </ScrollView>
     </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  scrollContent: { padding: 16, paddingBottom: 40 },
-  
-  privacyBanner: { backgroundColor: 'rgba(16, 185, 129, 0.05)', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.2)', padding: 16, marginBottom: 24 },
-  privacyHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
-  privacyMeta: { flex: 1 },
-  privacyTitle: { fontSize: 14, fontWeight: 'bold', color: theme.colors.success, marginBottom: 2 },
-  privacySub: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 16 },
-  privacyPillars: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 12, overflow: 'hidden' },
-  pillar: { flex: 1, paddingVertical: 10, alignItems: 'center', gap: 4 },
-  pillarText: { fontSize: 10, fontWeight: 'bold', color: theme.colors.textPrimary },
-  pillarDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.1)', marginVertical: 8 },
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: colors.background },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: colors.border },
+    backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+    headerTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary },
+    scrollContent: { padding: 16, paddingBottom: 40 },
 
-  section: { marginBottom: 24 },
-  sectionTitle: { fontSize: 11, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1, marginBottom: 12, marginLeft: 8 },
-  card: { backgroundColor: theme.colors.surface, borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 16 },
-  borderBottom: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  iconWrap: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center' },
-  meta: { flex: 1 },
-  title: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 2 },
-  sub: { fontSize: 12, color: theme.colors.textSecondary },
-  
-  logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: 'rgba(239, 68, 68, 0.1)', paddingVertical: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.2)', marginTop: 8 },
-  logoutText: { fontSize: 15, fontWeight: 'bold', color: theme.colors.error },
-  
-  footerBrand: { alignItems: 'center', marginTop: 40, opacity: 0.5 },
-  brandText: { fontSize: 14, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1 },
-  copyrightText: { fontSize: 10, color: theme.colors.textSecondary, marginTop: 4 },
-  versionText: { fontSize: 10, color: theme.colors.textSecondary, marginTop: 2 }
-});
+    privacyBanner: { backgroundColor: colors.successSubtle, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 16, marginBottom: 24 },
+    privacyHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
+    privacyMeta: { flex: 1 },
+    privacyTitle: { fontSize: 14, fontWeight: 'bold', color: colors.success, marginBottom: 2 },
+    privacySub: { fontSize: 12, color: colors.textSecondary, lineHeight: 16 },
+    privacyPillars: { flexDirection: 'row', backgroundColor: colors.subtleTint, borderRadius: 12, overflow: 'hidden' },
+    pillar: { flex: 1, paddingVertical: 10, alignItems: 'center', gap: 4 },
+    pillarText: { fontSize: 10, fontWeight: 'bold', color: colors.textPrimary },
+    pillarDivider: { width: 1, backgroundColor: colors.hairline, marginVertical: 8 },
+
+    section: { marginBottom: 24 },
+    sectionTitle: { fontSize: 11, fontWeight: 'bold', color: colors.textSecondary, letterSpacing: 1, marginBottom: 12, marginLeft: 8 },
+    card: { backgroundColor: colors.surface, borderRadius: 20, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+    row: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 16 },
+    borderBottom: { borderBottomWidth: 1, borderBottomColor: colors.border },
+    dangerBorder: { borderBottomWidth: 1, borderBottomColor: colors.errorSubtle },
+    iconWrap: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySubtle, justifyContent: 'center', alignItems: 'center' },
+    meta: { flex: 1 },
+    title: { fontSize: 15, fontWeight: '600', color: colors.textPrimary, marginBottom: 2 },
+    sub: { fontSize: 12, color: colors.textSecondary },
+
+    logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.errorSubtle, paddingVertical: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.border, marginTop: 8 },
+    logoutText: { fontSize: 15, fontWeight: 'bold', color: colors.error },
+
+    footerBrand: { alignItems: 'center', marginTop: 32, opacity: 0.6 },
+    brandText: { fontSize: 14, fontWeight: 'bold', color: colors.textSecondary, letterSpacing: 1 },
+    copyrightText: { fontSize: 10, color: colors.textSecondary, marginTop: 4 },
+  });

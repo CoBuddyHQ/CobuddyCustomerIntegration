@@ -32,10 +32,13 @@ import {
 import { useAuthStore } from '../../store/slices/authStore';
 import { FlowTracker } from '../../services/flowTracker';
 import { formatBookingAmount, formatPublicBookingId, normalizePaymentState } from '../../utils/bookingPresentation';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 type PaymentScreenRouteProp = RouteProp<RootStackParamList, 'PaymentScreen'>;
 
 export const PaymentScreen: React.FC = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const route = useRoute<PaymentScreenRouteProp>();
   const { smartGoBack } = useSmartNavigation();
 
@@ -356,9 +359,9 @@ export const PaymentScreen: React.FC = () => {
   if (isLoadingBooking) {
     return (
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+        <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <ActivityIndicator size="large" color={_tc.primary} />
           <Text style={styles.loadingText}>Loading booking details…</Text>
         </View>
       </SafeAreaView>
@@ -367,7 +370,7 @@ export const PaymentScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       {/* Header */}
       <View style={styles.header}>
@@ -377,7 +380,7 @@ export const PaymentScreen: React.FC = () => {
           accessibilityRole="button"
           accessibilityLabel="Go back"
         >
-          <Icon name="arrow-left" size={22} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={22} color={_tc.textPrimary} />
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
           <Text style={styles.headerTitle}>Payment details</Text>
@@ -397,16 +400,16 @@ export const PaymentScreen: React.FC = () => {
               <Text style={styles.companionName}>{companionName}</Text>
               <Text style={styles.activityTitle}>{activityName}</Text>
               {formatPublicBookingId((booking as any)?.bookingRef) ? (
-                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.colors.primary, marginBottom: 4 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: _tc.primary, marginBottom: 4 }}>
                   Booking ID: {formatPublicBookingId((booking as any)?.bookingRef)}
                 </Text>
               ) : null}
               <View style={styles.infoRow}>
-                <Icon name="calendar-clock" size={14} color={theme.colors.textSecondary} />
+                <Icon name="calendar-clock" size={14} color={_tc.textSecondary} />
                 <Text style={styles.infoText}>{[formattedDate, timeSlot].filter(Boolean).join(' • ')}</Text>
               </View>
               <View style={styles.infoRow}>
-                <Icon name="map-marker-outline" size={14} color={theme.colors.textSecondary} />
+                <Icon name="map-marker-outline" size={14} color={_tc.textSecondary} />
                 <Text style={styles.infoText} numberOfLines={1}>{venueName}</Text>
               </View>
             </View>
@@ -415,7 +418,7 @@ export const PaymentScreen: React.FC = () => {
 
         <View style={styles.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Icon name="shield-check" size={24} color={theme.colors.primary} />
+            <Icon name="shield-check" size={24} color={_tc.primary} />
             <View style={{ flex: 1 }}>
               <Text style={styles.escrowTitle}>{PAYMENT_TEST_MODE ? 'No-charge test' : 'CoBuddy Escrow Protection'}</Text>
               <Text style={styles.escrowDesc}>
@@ -449,8 +452,8 @@ export const PaymentScreen: React.FC = () => {
 
           {Number.isFinite(discountAmount) && discountAmount > 0 ? (
             <View style={styles.feeRow}>
-              <Text style={[styles.feeLabel, { color: theme.colors.success }]}>Discount</Text>
-              <Text style={[styles.feeValue, { color: theme.colors.success }]}>-{formatBookingAmount(discountAmount)}</Text>
+              <Text style={[styles.feeLabel, { color: _tc.success }]}>Discount</Text>
+              <Text style={[styles.feeValue, { color: _tc.success }]}>-{formatBookingAmount(discountAmount)}</Text>
             </View>
           ) : null}
 
@@ -482,60 +485,60 @@ export const PaymentScreen: React.FC = () => {
         </View>
 
         {paymentSuccess && (
-          <View accessibilityRole="alert" style={[styles.card, { borderColor: theme.colors.success, backgroundColor: 'rgba(16,185,129,0.12)' }]}>
-            <Text style={{ color: theme.colors.success, fontWeight: '700', fontSize: 15 }}>Payment successful</Text>
-            <Text style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: 4 }}>
+          <View accessibilityRole="alert" style={[styles.card, { borderColor: _tc.success, backgroundColor: 'rgba(16,185,129,0.12)' }]}>
+            <Text style={{ color: _tc.success, fontWeight: '700', fontSize: 15 }}>Payment successful</Text>
+            <Text style={{ color: _tc.textSecondary, fontSize: 12, marginTop: 4 }}>
               Confirmed by the Customer Backend{activeOrderId ? ` (Order: ${activeOrderId})` : ''}.
             </Text>
             <TouchableOpacity
               onPress={() => smartGoBack()}
               accessibilityRole="button"
-              style={{ marginTop: 10, alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: theme.colors.success }}
+              style={{ marginTop: 10, alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: _tc.success }}
             >
-              <Text style={{ color: theme.colors.background, fontWeight: '700', fontSize: 12 }}>Back to Booking</Text>
+              <Text style={{ color: _tc.background, fontWeight: '700', fontSize: 12 }}>Back to Booking</Text>
             </TouchableOpacity>
           </View>
         )}
 
         {reconciliationPending && (
-          <View accessibilityRole="alert" style={[styles.card, { borderColor: theme.colors.warning, backgroundColor: 'rgba(245,158,11,0.12)' }]}>
-            <Text style={{ color: theme.colors.warning, fontWeight: '700', fontSize: 14 }}>Payment Captured — Reconciliation Pending</Text>
-            <Text style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: 4 }}>
+          <View accessibilityRole="alert" style={[styles.card, { borderColor: _tc.warning, backgroundColor: 'rgba(245,158,11,0.12)' }]}>
+            <Text style={{ color: _tc.warning, fontWeight: '700', fontSize: 14 }}>Payment Captured — Reconciliation Pending</Text>
+            <Text style={{ color: _tc.textSecondary, fontSize: 12, marginTop: 4 }}>
               Your payment was received by Razorpay. Tap Refresh Status to sync booking confirmation.
             </Text>
             <TouchableOpacity
               onPress={() => void syncAuthoritativePaymentState(false)}
               accessibilityRole="button"
-              style={{ marginTop: 10, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: theme.colors.primary }}
+              style={{ marginTop: 10, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: _tc.primary }}
             >
-              <Text style={{ color: theme.colors.background, fontWeight: '700', fontSize: 12 }}>Refresh Status</Text>
+              <Text style={{ color: _tc.background, fontWeight: '700', fontSize: 12 }}>Refresh Status</Text>
             </TouchableOpacity>
           </View>
         )}
 
         {activeOrderId && !paymentSuccess && !reconciliationPending && (
           <View style={[styles.card, { borderColor: 'rgba(212,175,55,0.35)' }]}>
-            <Text style={{ color: theme.colors.primary, fontWeight: '700', fontSize: 13 }}>
+            <Text style={{ color: _tc.primary, fontWeight: '700', fontSize: 13 }}>
               Checkout in Progress (Order: {activeOrderId})
             </Text>
-            <Text style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: 4 }}>
+            <Text style={{ color: _tc.textSecondary, fontSize: 12, marginTop: 4 }}>
               Complete payment in Razorpay Checkout, then return here or tap Check Payment Status.
             </Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
               <TouchableOpacity
                 onPress={() => void syncAuthoritativePaymentState(false)}
                 accessibilityRole="button"
-                style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: theme.colors.primary }}
+                style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: _tc.primary }}
               >
-                <Text style={{ color: theme.colors.background, fontWeight: '700', fontSize: 12 }}>Check Payment Status</Text>
+                <Text style={{ color: _tc.background, fontWeight: '700', fontSize: 12 }}>Check Payment Status</Text>
               </TouchableOpacity>
               {activeCheckoutUrl && !PAYMENT_TEST_MODE ? (
                 <TouchableOpacity
                   onPress={() => { void Linking.openURL(activeCheckoutUrl); }}
                   accessibilityRole="button"
-                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.primary }}
+                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: _tc.primary }}
                 >
-                  <Text style={{ color: theme.colors.primary, fontWeight: '700', fontSize: 12 }}>Reopen Checkout</Text>
+                  <Text style={{ color: _tc.primary, fontWeight: '700', fontSize: 12 }}>Reopen Checkout</Text>
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -544,14 +547,14 @@ export const PaymentScreen: React.FC = () => {
 
         {paymentError && (
           <View accessibilityRole="alert" style={styles.errorBox}>
-            <Icon name="alert-circle-outline" size={20} color={theme.colors.error} />
+            <Icon name="alert-circle-outline" size={20} color={_tc.error} />
             <Text style={styles.errorText}>{paymentError}</Text>
           </View>
         )}
 
         {loadError && (
           <View style={styles.errorBox}>
-            <Icon name="alert-circle-outline" size={20} color={theme.colors.error} />
+            <Icon name="alert-circle-outline" size={20} color={_tc.error} />
             <Text style={styles.errorText}>Booking details could not be loaded. No price or payment status is being assumed.</Text>
           </View>
         )}
@@ -568,7 +571,7 @@ export const PaymentScreen: React.FC = () => {
             accessibilityRole="button"
             accessibilityLabel="Demo Pay (No Real Charge)"
           >
-            <Icon name="flash-outline" size={16} color={theme.colors.primary} />
+            <Icon name="flash-outline" size={16} color={_tc.primary} />
             <Text style={styles.demoPayButtonText}>Demo Pay (Staging · ₹0 Real Charge)</Text>
           </TouchableOpacity>
         </View>
@@ -603,10 +606,10 @@ export const PaymentScreen: React.FC = () => {
             accessibilityLabel={`Pay ${formatBookingAmount(totalAmount)}`}
           >
             {isProcessing ? (
-              <ActivityIndicator color={theme.colors.background} size="small" />
+              <ActivityIndicator color={_tc.background} size="small" />
             ) : (
               <>
-                <Icon name="credit-card-outline" size={18} color={theme.colors.background} />
+                <Icon name="credit-card-outline" size={18} color={_tc.background} />
                 <Text style={styles.payButtonText}>
                   {paymentSuccess
                     ? 'Paid'
@@ -626,362 +629,362 @@ export const PaymentScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 16,
-  },
-  loadingText: {
-    color: theme.colors.textSecondary,
-    fontSize: 15,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.colors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  headerTitleWrap: {
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  headerSubtitle: {
-    fontSize: 11,
-    color: theme.colors.textSecondary,
-    marginTop: 2,
-  },
-  secureBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    gap: 4,
-  },
-  secureBadgeText: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    color: theme.colors.success,
-  },
-  scrollContent: {
-    padding: 16,
-    gap: 16,
-    paddingBottom: 32,
-  },
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 18,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.1)',
-  },
-  bookingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  companionAvatar: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: 'rgba(212, 175, 55, 0.15)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: theme.colors.primary,
-  },
-  companionAvatarText: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: theme.colors.primary,
-  },
-  bookingDetails: {
-    flex: 1,
-    gap: 4,
-  },
-  companionName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  activityTitle: {
-    fontSize: 13,
-    color: theme.colors.primary,
-    fontWeight: '600',
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 2,
-  },
-  infoText: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-  },
-  checkoutUnavailableCard: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(212, 175, 55, 0.08)',
-    borderRadius: 16,
-    padding: 16,
-    alignItems: 'center',
-    gap: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.25)',
-  },
-  escrowIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(212, 175, 55, 0.15)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  escrowContent: {
-    flex: 1,
-  },
-  escrowTitle: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: theme.colors.primary,
-    marginBottom: 4,
-  },
-  escrowDesc: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-    lineHeight: 18,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: theme.colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: 14,
-  },
-  methodOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    marginBottom: 10,
-    gap: 12,
-  },
-  methodOptionSelected: {
-    backgroundColor: 'rgba(212, 175, 55, 0.08)',
-    borderColor: theme.colors.primary,
-  },
-  methodIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  methodInfo: {
-    flex: 1,
-  },
-  methodTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: theme.colors.textPrimary,
-  },
-  methodSubtitle: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-    marginTop: 2,
-  },
-  insufficientText: {
-    color: theme.colors.error,
-    fontWeight: 'bold',
-  },
-  radioCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: theme.colors.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  radioCircleActive: {
-    borderColor: theme.colors.primary,
-  },
-  radioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: theme.colors.primary,
-  },
-  feeRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 12,
-  },
-  labelWithBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  feeLabel: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-    flex: 1,
-  },
-  feeValue: {
-    fontSize: 14,
-    color: theme.colors.textPrimary,
-    fontWeight: '600',
-    flexShrink: 0,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: theme.colors.border,
-    marginVertical: 12,
-  },
-  totalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 12,
-    paddingTop: 4,
-  },
-  totalLabel: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  totalSubtext: {
-    fontSize: 11,
-    color: theme.colors.textSecondary,
-    marginTop: 2,
-  },
-  totalValue: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: theme.colors.primary,
-    flexShrink: 0,
-  },
-  errorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: theme.colors.error,
-    gap: 8,
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 13,
-    color: theme.colors.error,
-  },
-  testButton: {
-    borderColor: theme.colors.primary, borderWidth: 1, borderRadius: 22,
-    paddingHorizontal: 14, minHeight: 44, justifyContent: 'center', flexShrink: 1,
-  },
-  testLabel: { color: theme.colors.primary, fontWeight: '700', fontSize: 13, textAlign: 'center' },
-  testHint: { color: theme.colors.textSecondary, fontSize: 12, flex: 1, textAlign: 'right' },
-  demoBar: {
-    backgroundColor: theme.colors.surface,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 4,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(212, 175, 55, 0.25)',
-  },
-  demoPayButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-    backgroundColor: 'rgba(212, 175, 55, 0.12)',
-  },
-  demoPayButtonText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: theme.colors.primary,
-  },
-  bottomBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: theme.colors.surface,
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 16,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
-    gap: 16,
-  },
-  bottomTotalWrap: {
-    justifyContent: 'center',
-  },
-  bottomTotalLabel: {
-    fontSize: 11,
-    color: theme.colors.textSecondary,
-    textTransform: 'uppercase',
-  },
-  bottomTotalAmount: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: theme.colors.primary,
-  },
-  payButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.colors.primary,
-    height: 50,
-    borderRadius: 25,
-    gap: 8,
-    shadowColor: theme.colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  payButtonDisabled: {
-    opacity: 0.6,
-  },
-  payButtonText: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: theme.colors.background,
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: {
+            flex: 1,
+            backgroundColor: _tc.background,
+          },
+          loadingContainer: {
+            flex: 1,
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: 16,
+          },
+          loadingText: {
+            color: _tc.textSecondary,
+            fontSize: 15,
+          },
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingVertical: 14,
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          iconBtn: {
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            backgroundColor: _tc.surface,
+            justifyContent: 'center',
+            alignItems: 'center',
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
+          headerTitleWrap: {
+            alignItems: 'center',
+          },
+          headerTitle: {
+            fontSize: 17,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          headerSubtitle: {
+            fontSize: 11,
+            color: _tc.textSecondary,
+            marginTop: 2,
+          },
+          secureBadge: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: 'rgba(16, 185, 129, 0.12)',
+            paddingHorizontal: 8,
+            paddingVertical: 4,
+            borderRadius: 12,
+            gap: 4,
+          },
+          secureBadgeText: {
+            fontSize: 11,
+            fontWeight: 'bold',
+            color: _tc.success,
+          },
+          scrollContent: {
+            padding: 16,
+            gap: 16,
+            paddingBottom: 32,
+          },
+          card: {
+            backgroundColor: _tc.surface,
+            borderRadius: 18,
+            padding: 18,
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.1)',
+          },
+          bookingRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 14,
+          },
+          companionAvatar: {
+            width: 54,
+            height: 54,
+            borderRadius: 27,
+            backgroundColor: 'rgba(212, 175, 55, 0.15)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            borderWidth: 1.5,
+            borderColor: _tc.primary,
+          },
+          companionAvatarText: {
+            fontSize: 22,
+            fontWeight: 'bold',
+            color: _tc.primary,
+          },
+          bookingDetails: {
+            flex: 1,
+            gap: 4,
+          },
+          companionName: {
+            fontSize: 16,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          activityTitle: {
+            fontSize: 13,
+            color: _tc.primary,
+            fontWeight: '600',
+          },
+          infoRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            marginTop: 2,
+          },
+          infoText: {
+            fontSize: 12,
+            color: _tc.textSecondary,
+          },
+          checkoutUnavailableCard: {
+            flexDirection: 'row',
+            backgroundColor: 'rgba(212, 175, 55, 0.08)',
+            borderRadius: 16,
+            padding: 16,
+            alignItems: 'center',
+            gap: 14,
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.25)',
+          },
+          escrowIconBox: {
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            backgroundColor: 'rgba(212, 175, 55, 0.15)',
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          escrowContent: {
+            flex: 1,
+          },
+          escrowTitle: {
+            fontSize: 14,
+            fontWeight: 'bold',
+            color: _tc.primary,
+            marginBottom: 4,
+          },
+          escrowDesc: {
+            fontSize: 12,
+            color: _tc.textSecondary,
+            lineHeight: 18,
+          },
+          sectionTitle: {
+            fontSize: 13,
+            fontWeight: '800',
+            color: _tc.textSecondary,
+            textTransform: 'uppercase',
+            letterSpacing: 0.8,
+            marginBottom: 14,
+          },
+          methodOption: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            padding: 14,
+            borderRadius: 14,
+            backgroundColor: _tc.subtleTint,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            marginBottom: 10,
+            gap: 12,
+          },
+          methodOptionSelected: {
+            backgroundColor: 'rgba(212, 175, 55, 0.08)',
+            borderColor: _tc.primary,
+          },
+          methodIconBox: {
+            width: 38,
+            height: 38,
+            borderRadius: 19,
+            backgroundColor: _tc.subtleTint,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          methodInfo: {
+            flex: 1,
+          },
+          methodTitle: {
+            fontSize: 14,
+            fontWeight: '600',
+            color: _tc.textPrimary,
+          },
+          methodSubtitle: {
+            fontSize: 12,
+            color: _tc.textSecondary,
+            marginTop: 2,
+          },
+          insufficientText: {
+            color: _tc.error,
+            fontWeight: 'bold',
+          },
+          radioCircle: {
+            width: 20,
+            height: 20,
+            borderRadius: 10,
+            borderWidth: 2,
+            borderColor: _tc.border,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          radioCircleActive: {
+            borderColor: _tc.primary,
+          },
+          radioDot: {
+            width: 10,
+            height: 10,
+            borderRadius: 5,
+            backgroundColor: _tc.primary,
+          },
+          feeRow: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            marginBottom: 12,
+          },
+          labelWithBadge: {
+            flexDirection: 'row',
+            alignItems: 'center',
+          },
+          feeLabel: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+            flex: 1,
+          },
+          feeValue: {
+            fontSize: 14,
+            color: _tc.textPrimary,
+            fontWeight: '600',
+            flexShrink: 0,
+          },
+          divider: {
+            height: 1,
+            backgroundColor: _tc.border,
+            marginVertical: 12,
+          },
+          totalRow: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            paddingTop: 4,
+          },
+          totalLabel: {
+            fontSize: 15,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          totalSubtext: {
+            fontSize: 11,
+            color: _tc.textSecondary,
+            marginTop: 2,
+          },
+          totalValue: {
+            fontSize: 20,
+            fontWeight: '900',
+            color: _tc.primary,
+            flexShrink: 0,
+          },
+          errorBox: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+            padding: 12,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: _tc.error,
+            gap: 8,
+          },
+          errorText: {
+            flex: 1,
+            fontSize: 13,
+            color: _tc.error,
+          },
+          testButton: {
+            borderColor: _tc.primary, borderWidth: 1, borderRadius: 22,
+            paddingHorizontal: 14, minHeight: 44, justifyContent: 'center', flexShrink: 1,
+          },
+          testLabel: { color: _tc.primary, fontWeight: '700', fontSize: 13, textAlign: 'center' },
+          testHint: { color: _tc.textSecondary, fontSize: 12, flex: 1, textAlign: 'right' },
+          demoBar: {
+            backgroundColor: _tc.surface,
+            paddingHorizontal: 16,
+            paddingTop: 10,
+            paddingBottom: 4,
+            borderTopWidth: 1,
+            borderTopColor: 'rgba(212, 175, 55, 0.25)',
+          },
+          demoPayButton: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            height: 44,
+            borderRadius: 22,
+            borderWidth: 1,
+            borderColor: _tc.primary,
+            backgroundColor: 'rgba(212, 175, 55, 0.12)',
+          },
+          demoPayButtonText: {
+            fontSize: 13,
+            fontWeight: '700',
+            color: _tc.primary,
+          },
+          bottomBar: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: _tc.surface,
+            paddingHorizontal: 16,
+            paddingTop: 14,
+            paddingBottom: 16,
+            borderTopWidth: 1,
+            borderTopColor: _tc.hairline,
+            gap: 16,
+          },
+          bottomTotalWrap: {
+            justifyContent: 'center',
+          },
+          bottomTotalLabel: {
+            fontSize: 11,
+            color: _tc.textSecondary,
+            textTransform: 'uppercase',
+          },
+          bottomTotalAmount: {
+            fontSize: 20,
+            fontWeight: '900',
+            color: _tc.primary,
+          },
+          payButton: {
+            flex: 1,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: _tc.primary,
+            height: 50,
+            borderRadius: 25,
+            gap: 8,
+            shadowColor: _tc.primary,
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.3,
+            shadowRadius: 8,
+            elevation: 5,
+          },
+          payButtonDisabled: {
+            opacity: 0.6,
+          },
+          payButtonText: {
+            fontSize: 15,
+            fontWeight: 'bold',
+            color: _tc.background,
+          },
+        });

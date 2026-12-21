@@ -12,8 +12,11 @@ import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAdminValues } from '../../config/adminValues';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const DisputeRefundScreen = () => { 
+export const DisputeRefundScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('bookings.dispute');
   const admin = useAdminValues();
   React.useEffect(() => {
@@ -68,12 +71,12 @@ export const DisputeRefundScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={handleBack} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Raise a Dispute')}</Text>
         <View style={{ width: 40 }} />
@@ -85,11 +88,11 @@ export const DisputeRefundScreen = () => {
         <View style={styles.summaryCard}>
           <Text style={styles.summaryTitle} numberOfLines={1} ellipsizeMode="middle">{t('summaryTitle', 'Disputing Booking: {{id}}', { id: bookingId })}</Text>
           <View style={styles.summaryRow}>
-            <Icon name="account" size={16} color={theme.colors.textSecondary} />
+            <Icon name="account" size={16} color={_tc.textSecondary} />
             <Text style={styles.summaryText}>{t('labelCompanion', 'Companion:')} {booking?.companionName || t('fallback.companionName', 'Companion')}</Text>
           </View>
           <View style={styles.summaryRow}>
-            <Icon name="calendar-check" size={16} color={theme.colors.textSecondary} />
+            <Icon name="calendar-check" size={16} color={_tc.textSecondary} />
           <Text style={styles.summaryText}>
             {t('labelSessionDate', 'Session Date:')}{' '}
             {booking?.date && Number.isFinite(new Date(booking.date).getTime())
@@ -101,7 +104,7 @@ export const DisputeRefundScreen = () => {
 
         {/* Info Banner */}
         <View style={styles.infoCard}>
-          <Icon name="shield-alert-outline" size={24} color={theme.colors.warning} />
+          <Icon name="shield-alert-outline" size={24} color={_tc.warning} />
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={styles.infoTitle}>{t('infoTitle', 'Dispute review')}</Text>
             <Text style={styles.infoDesc}>{t('infoDesc', 'Your report is saved with the booking. This app build does not freeze or hold payments. The Customer Backend states the review target is 24–48 hours.')}</Text>
@@ -141,7 +144,7 @@ export const DisputeRefundScreen = () => {
         <TextInput
           style={styles.textArea}
           placeholder={t('placeholder.PleaseDescribeW', 'Please describe what happened in detail (min 10 chars)...')}
-          placeholderTextColor={theme.colors.textSecondary}
+          placeholderTextColor={_tc.textSecondary}
           multiline={true}
           numberOfLines={6}
           textAlignVertical="top"
@@ -169,169 +172,169 @@ export const DisputeRefundScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    height: 56,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  scrollContent: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  submitError: { color: theme.colors.error, fontSize: 13, textAlign: 'center', marginBottom: 10 },
-  summaryCard: {
-    backgroundColor: theme.colors.surface,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    marginBottom: 16,
-  },
-  summaryTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    marginBottom: 8,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-  },
-  summaryText: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-  },
-  infoCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.2)',
-    padding: 16,
-    borderRadius: 16,
-    marginBottom: 24,
-  },
-  infoTitle: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: theme.colors.warning,
-    marginBottom: 4,
-  },
-  infoDesc: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-    lineHeight: 18,
-  },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: theme.colors.textSecondary,
-    letterSpacing: 1,
-    marginBottom: 12,
-  },
-  reasonsContainer: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    overflow: 'hidden',
-    marginBottom: 24,
-  },
-  reasonRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  reasonRowActive: {
-    backgroundColor: 'rgba(217, 119, 6, 0.05)',
-  },
-  reasonText: {
-    fontSize: 14,
-    color: theme.colors.textPrimary,
-    flex: 1,
-  },
-  reasonTextActive: {
-    fontWeight: '600',
-    color: theme.colors.primary,
-  },
-  radioCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: theme.colors.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 12,
-  },
-  radioCircleActive: {
-    borderColor: theme.colors.primary,
-  },
-  radioInner: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: theme.colors.primary,
-  },
-  textArea: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 16,
-    color: theme.colors.textPrimary,
-    fontSize: 14,
-    height: 120,
-    marginBottom: 24,
-  },
-  bottomBar: {
-    backgroundColor: theme.colors.surface,
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 24,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-  },
-  submitBtn: {
-    backgroundColor: theme.colors.primary,
-    height: 52,
-    borderRadius: 26,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  submitBtnDisabled: {
-    opacity: 0.5,
-  },
-  submitBtnText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: theme.colors.background,
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: {
+            flex: 1,
+            backgroundColor: _tc.background,
+          },
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            height: 56,
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          iconBtn: {
+            width: 40,
+            height: 40,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          headerTitle: {
+            fontSize: 18,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          scrollContent: {
+            padding: 20,
+            paddingBottom: 40,
+          },
+          submitError: { color: _tc.error, fontSize: 13, textAlign: 'center', marginBottom: 10 },
+          summaryCard: {
+            backgroundColor: _tc.surface,
+            padding: 16,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            marginBottom: 16,
+          },
+          summaryTitle: {
+            fontSize: 16,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginBottom: 8,
+          },
+          summaryRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            marginTop: 4,
+          },
+          summaryText: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+          },
+          infoCard: {
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            backgroundColor: 'rgba(245, 158, 11, 0.1)',
+            borderWidth: 1,
+            borderColor: 'rgba(245, 158, 11, 0.2)',
+            padding: 16,
+            borderRadius: 16,
+            marginBottom: 24,
+          },
+          infoTitle: {
+            fontSize: 14,
+            fontWeight: 'bold',
+            color: _tc.warning,
+            marginBottom: 4,
+          },
+          infoDesc: {
+            fontSize: 13,
+            color: _tc.textSecondary,
+            lineHeight: 18,
+          },
+          sectionTitle: {
+            fontSize: 12,
+            fontWeight: 'bold',
+            color: _tc.textSecondary,
+            letterSpacing: 1,
+            marginBottom: 12,
+          },
+          reasonsContainer: {
+            backgroundColor: _tc.surface,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            overflow: 'hidden',
+            marginBottom: 24,
+          },
+          reasonRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: 16,
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          reasonRowActive: {
+            backgroundColor: 'rgba(217, 119, 6, 0.05)',
+          },
+          reasonText: {
+            fontSize: 14,
+            color: _tc.textPrimary,
+            flex: 1,
+          },
+          reasonTextActive: {
+            fontWeight: '600',
+            color: _tc.primary,
+          },
+          radioCircle: {
+            width: 20,
+            height: 20,
+            borderRadius: 10,
+            borderWidth: 2,
+            borderColor: _tc.border,
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginLeft: 12,
+          },
+          radioCircleActive: {
+            borderColor: _tc.primary,
+          },
+          radioInner: {
+            width: 10,
+            height: 10,
+            borderRadius: 5,
+            backgroundColor: _tc.primary,
+          },
+          textArea: {
+            backgroundColor: _tc.surface,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            padding: 16,
+            color: _tc.textPrimary,
+            fontSize: 14,
+            height: 120,
+            marginBottom: 24,
+          },
+          bottomBar: {
+            backgroundColor: _tc.surface,
+            paddingHorizontal: 20,
+            paddingTop: 16,
+            paddingBottom: 24,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            borderTopWidth: 1,
+            borderTopColor: _tc.border,
+          },
+          submitBtn: {
+            backgroundColor: _tc.primary,
+            height: 52,
+            borderRadius: 26,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          submitBtnDisabled: {
+            opacity: 0.5,
+          },
+          submitBtnText: {
+            fontSize: 16,
+            fontWeight: 'bold',
+            color: _tc.background,
+          },
+        });

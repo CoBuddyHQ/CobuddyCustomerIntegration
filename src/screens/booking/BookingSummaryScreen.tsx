@@ -21,8 +21,11 @@ import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { extractErrorDetails } from '../../utils/errorHandler';
 import { FlowTracker } from '../../services/flowTracker';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const BookingSummaryScreen = () => { 
+export const BookingSummaryScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('booking.summary');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -267,7 +270,7 @@ export const BookingSummaryScreen = () => {
       {/* Top Header & Progress */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Step 4 of 4')}</Text>
         <View style={{ width: 24 }} />
@@ -283,7 +286,7 @@ export const BookingSummaryScreen = () => {
         <View style={styles.summaryCard}>
           <View style={styles.summaryRow}>
             <View style={styles.iconWrap}>
-              <Icon name={activity?.icon || 'coffee'} size={24} color={theme.colors.primary} />
+              <Icon name={activity?.icon || 'coffee'} size={24} color={_tc.primary} />
             </View>
             <View style={styles.summaryContent}>
               <Text style={styles.summaryLabel}>{t('summaryLabelActivity', 'Activity')}</Text>
@@ -302,7 +305,7 @@ export const BookingSummaryScreen = () => {
 
           <View style={styles.summaryRow}>
             <View style={styles.iconWrap}>
-              <Icon name="map-marker-outline" size={24} color={theme.colors.primary} />
+              <Icon name="map-marker-outline" size={24} color={_tc.primary} />
             </View>
             <View style={styles.summaryContent}>
               <Text style={styles.summaryLabel}>{t('summaryLabelVenue', 'Venue')}</Text>
@@ -315,7 +318,7 @@ export const BookingSummaryScreen = () => {
 
           <View style={styles.summaryRow}>
             <View style={styles.iconWrap}>
-              <Icon name="calendar-clock-outline" size={24} color={theme.colors.primary} />
+              <Icon name="calendar-clock-outline" size={24} color={_tc.primary} />
             </View>
             <View style={styles.summaryContent}>
               <Text style={styles.summaryLabel}>{t('summaryLabelDate', 'Date & Time')}</Text>
@@ -335,7 +338,7 @@ export const BookingSummaryScreen = () => {
         <TextInput
           style={styles.instructionInput}
           placeholder={t('placeholder.HowWillTheCompa', 'How will the companion recognize you? Any special requests?')}
-          placeholderTextColor={theme.colors.textSecondary}
+          placeholderTextColor={_tc.textSecondary}
           multiline
           numberOfLines={3}
           value={specialInstructions}
@@ -345,7 +348,7 @@ export const BookingSummaryScreen = () => {
         <Text style={[styles.sectionTitle, { marginTop: 24 }]}>{t('paymentSummary', 'Payment Summary')}</Text>
         <View style={styles.pricingBox}>
           {isLoadingQuote ? (
-            <ActivityIndicator color={theme.colors.primary} />
+            <ActivityIndicator color={_tc.primary} />
           ) : priceQuote ? (
             <>
               <View style={styles.priceRow}>
@@ -391,7 +394,7 @@ export const BookingSummaryScreen = () => {
           <Icon 
             name={agreedToSafety ? "checkbox-marked" : "checkbox-blank-outline"} 
             size={24} 
-            color={agreedToSafety ? theme.colors.primary : theme.colors.textSecondary} 
+            color={agreedToSafety ? _tc.primary : _tc.textSecondary} 
           />
           <Text style={styles.safetyAgreementText}>
             {t('safetyAgreement', 'I agree to meet in a public place and strictly follow the CoBuddy safety guidelines.')}
@@ -408,7 +411,7 @@ export const BookingSummaryScreen = () => {
             style={styles.kycNoticeCard}
           >
             <View style={styles.kycIconWrap}>
-              <Icon name={kycNotice.icon} size={20} color={theme.colors.primary} />
+              <Icon name={kycNotice.icon} size={20} color={_tc.primary} />
             </View>
             <View style={styles.kycCopy}>
               <Text style={styles.kycTitle}>{kycNotice.title}</Text>
@@ -424,7 +427,7 @@ export const BookingSummaryScreen = () => {
             accessibilityLiveRegion="polite"
             style={styles.errorNoticeCard}
           >
-            <Icon name="alert-circle-outline" size={20} color={theme.colors.error} style={{ marginTop: 1 }} />
+            <Icon name="alert-circle-outline" size={20} color={_tc.error} style={{ marginTop: 1 }} />
             <View style={{ flex: 1 }}>
               <Text style={styles.errorNoticeText}>{submitError}</Text>
               {conflictType === 'slot_unavailable' && (
@@ -440,7 +443,7 @@ export const BookingSummaryScreen = () => {
             style={styles.errorNoticeCard}
             accessibilityRole="button"
           >
-            <Icon name="refresh" size={20} color={theme.colors.primary} />
+            <Icon name="refresh" size={20} color={_tc.primary} />
             <View style={{ flex: 1 }}>
               <Text style={styles.errorNoticeText}>
                 {quoteErrorMessage || 'Could not load server price quote.'}
@@ -458,7 +461,7 @@ export const BookingSummaryScreen = () => {
             accessibilityRole="button"
             accessibilityLabel={kycNotice.cta}
           >
-            <Icon name={kycNotice.icon} size={20} color={theme.colors.background} />
+            <Icon name={kycNotice.icon} size={20} color={_tc.background} />
             <Text
               style={styles.nextBtnText}
               numberOfLines={1}
@@ -467,7 +470,7 @@ export const BookingSummaryScreen = () => {
             >
               {kycNotice.cta}
             </Text>
-            <Icon name="arrow-right" size={20} color={theme.colors.background} />
+            <Icon name="arrow-right" size={20} color={_tc.background} />
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
@@ -486,7 +489,7 @@ export const BookingSummaryScreen = () => {
             >
               {isSubmitting ? 'Sending...' : t('nextBtnText', 'Send Request')}
             </Text>
-            <Icon name="send-outline" size={20} color={theme.colors.background} />
+            <Icon name="send-outline" size={20} color={_tc.background} />
           </TouchableOpacity>
         )}
       </View>
@@ -494,307 +497,307 @@ export const BookingSummaryScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backBtn: {
-    padding: 8,
-  },
-  headerTitle: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  progressContainer: {
-    height: 3,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    width: '100%',
-  },
-  progressBar: {
-    height: '100%',
-    backgroundColor: theme.colors.success, // Green for final step
-  },
-  content: {
-    padding: 24,
-    paddingBottom: 120,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 15,
-    color: theme.colors.textSecondary,
-    marginBottom: 32,
-  },
-  summaryCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 20,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.1)',
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  iconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(212, 175, 55, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 16,
-  },
-  summaryContent: {
-    flex: 1,
-  },
-  summaryLabel: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: 4,
-  },
-  summaryValue: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  summarySubValue: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-    marginTop: 2,
-  },
-  priceValue: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: theme.colors.primary,
-    marginLeft: 10,
-    flexShrink: 0,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    marginVertical: 20,
-  },
-  sectionTitle: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: theme.colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: 12,
-    marginTop: 24,
-  },
-  instructionInput: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
-    padding: 16,
-    color: theme.colors.textPrimary,
-    fontSize: 15,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-    textAlignVertical: 'top',
-    minHeight: 100,
-  },
-  pricingBox: {
-    backgroundColor: 'rgba(212, 175, 55, 0.05)',
-    padding: 20,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.1)',
-  },
-  priceRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 12,
-  },
-  priceLabel: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-    flex: 1,
-  },
-  priceAmount: {
-    fontSize: 14,
-    color: theme.colors.textPrimary,
-    fontWeight: '500',
-    flexShrink: 0,
-  },
-  totalLabel: {
-    fontSize: 16,
-    color: theme.colors.textPrimary,
-    fontWeight: 'bold',
-    flex: 1,
-  },
-  totalValue: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: theme.colors.primary,
-    flexShrink: 0,
-  },
-  totalDisclaimer: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-    marginTop: 16,
-    marginBottom: 16,
-  },
-  safetyAgreementRow: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(255, 59, 48, 0.05)',
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 59, 48, 0.2)',
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  safetyAgreementText: {
-    flex: 1,
-    marginLeft: 12,
-    fontSize: 13,
-    color: theme.colors.textPrimary,
-    lineHeight: 18,
-  },
-  devBox: {
-    marginTop: 40,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.error,
-    borderRadius: 12,
-    borderStyle: 'dashed',
-  },
-  devTitle: {
-    color: theme.colors.error,
-    fontWeight: 'bold',
-    marginBottom: 12,
-  },
-  devRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  devText: {
-    color: theme.colors.textPrimary,
-    fontSize: 15,
-  },
-  devDesc: {
-    color: theme.colors.textSecondary,
-    fontSize: 12,
-    marginTop: 8,
-  },
-  bottomBar: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 20,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.06)',
-    backgroundColor: theme.colors.surface,
-  },
-  kycNoticeCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    marginBottom: 14,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.35)',
-    backgroundColor: 'rgba(212, 175, 55, 0.08)',
-  },
-  kycIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(212, 175, 55, 0.16)',
-  },
-  kycCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  kycTitle: {
-    color: theme.colors.primary,
-    fontSize: 14,
-    fontWeight: '700',
-    marginBottom: 3,
-  },
-  kycBody: {
-    color: theme.colors.textSecondary,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  kycRef: {
-    color: theme.colors.textSecondary,
-    fontSize: 11,
-    opacity: 0.7,
-    marginTop: 6,
-  },
-  errorNoticeCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    marginBottom: 14,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.35)',
-    backgroundColor: 'rgba(239, 68, 68, 0.09)',
-  },
-  errorNoticeText: {
-    color: theme.colors.error,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  inlineActionBtn: {
-    marginTop: 8,
-    alignSelf: 'flex-start',
-  },
-  inlineActionText: {
-    color: theme.colors.primary,
-    fontWeight: '700',
-    fontSize: 13,
-  },
-  nextBtn: {
-    backgroundColor: theme.colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 54,
-    paddingHorizontal: 16,
-    borderRadius: 27,
-    gap: 10,
-  },
-  nextBtnDisabled: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  nextBtnText: {
-    color: theme.colors.background,
-    fontSize: 16,
-    fontWeight: 'bold',
-    letterSpacing: 0.3,
-    flexShrink: 1,
-    textAlign: 'center',
-  },
-  nextBtnTextDisabled: {
-    color: 'rgba(255,255,255,0.4)',
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: {
+            flex: 1,
+            backgroundColor: _tc.background,
+          },
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+          },
+          backBtn: {
+            padding: 8,
+          },
+          headerTitle: {
+            color: _tc.textSecondary,
+            fontSize: 14,
+            fontWeight: '600',
+            letterSpacing: 1,
+            textTransform: 'uppercase',
+          },
+          progressContainer: {
+            height: 3,
+            backgroundColor: _tc.subtleTint,
+            width: '100%',
+          },
+          progressBar: {
+            height: '100%',
+            backgroundColor: _tc.success, // Green for final step
+          },
+          content: {
+            padding: 24,
+            paddingBottom: 120,
+          },
+          title: {
+            fontSize: 28,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginBottom: 8,
+          },
+          subtitle: {
+            fontSize: 15,
+            color: _tc.textSecondary,
+            marginBottom: 32,
+          },
+          summaryCard: {
+            backgroundColor: _tc.surface,
+            borderRadius: 20,
+            padding: 20,
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.1)',
+          },
+          summaryRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+          },
+          iconWrap: {
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            backgroundColor: 'rgba(212, 175, 55, 0.1)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginRight: 16,
+          },
+          summaryContent: {
+            flex: 1,
+          },
+          summaryLabel: {
+            fontSize: 12,
+            color: _tc.textSecondary,
+            textTransform: 'uppercase',
+            letterSpacing: 1,
+            marginBottom: 4,
+          },
+          summaryValue: {
+            fontSize: 16,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          summarySubValue: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+            marginTop: 2,
+          },
+          priceValue: {
+            fontSize: 16,
+            fontWeight: 'bold',
+            color: _tc.primary,
+            marginLeft: 10,
+            flexShrink: 0,
+          },
+          divider: {
+            height: 1,
+            backgroundColor: _tc.subtleTint,
+            marginVertical: 20,
+          },
+          sectionTitle: {
+            fontSize: 14,
+            fontWeight: 'bold',
+            color: _tc.textSecondary,
+            textTransform: 'uppercase',
+            letterSpacing: 1,
+            marginBottom: 12,
+            marginTop: 24,
+          },
+          instructionInput: {
+            backgroundColor: _tc.surface,
+            borderRadius: 16,
+            padding: 16,
+            color: _tc.textPrimary,
+            fontSize: 15,
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+            textAlignVertical: 'top',
+            minHeight: 100,
+          },
+          pricingBox: {
+            backgroundColor: 'rgba(212, 175, 55, 0.05)',
+            padding: 20,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.1)',
+          },
+          priceRow: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            marginBottom: 12,
+          },
+          priceLabel: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+            flex: 1,
+          },
+          priceAmount: {
+            fontSize: 14,
+            color: _tc.textPrimary,
+            fontWeight: '500',
+            flexShrink: 0,
+          },
+          totalLabel: {
+            fontSize: 16,
+            color: _tc.textPrimary,
+            fontWeight: 'bold',
+            flex: 1,
+          },
+          totalValue: {
+            fontSize: 22,
+            fontWeight: '900',
+            color: _tc.primary,
+            flexShrink: 0,
+          },
+          totalDisclaimer: {
+            fontSize: 12,
+            color: _tc.textSecondary,
+            textAlign: 'center',
+            marginTop: 16,
+            marginBottom: 16,
+          },
+          safetyAgreementRow: {
+            flexDirection: 'row',
+            backgroundColor: 'rgba(255, 59, 48, 0.05)',
+            padding: 16,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: 'rgba(255, 59, 48, 0.2)',
+            alignItems: 'center',
+            marginTop: 12,
+          },
+          safetyAgreementText: {
+            flex: 1,
+            marginLeft: 12,
+            fontSize: 13,
+            color: _tc.textPrimary,
+            lineHeight: 18,
+          },
+          devBox: {
+            marginTop: 40,
+            padding: 16,
+            borderWidth: 1,
+            borderColor: _tc.error,
+            borderRadius: 12,
+            borderStyle: 'dashed',
+          },
+          devTitle: {
+            color: _tc.error,
+            fontWeight: 'bold',
+            marginBottom: 12,
+          },
+          devRow: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          },
+          devText: {
+            color: _tc.textPrimary,
+            fontSize: 15,
+          },
+          devDesc: {
+            color: _tc.textSecondary,
+            fontSize: 12,
+            marginTop: 8,
+          },
+          bottomBar: {
+            paddingHorizontal: 20,
+            paddingTop: 16,
+            paddingBottom: 20,
+            borderTopWidth: 1,
+            borderTopColor: _tc.hairline,
+            backgroundColor: _tc.surface,
+          },
+          kycNoticeCard: {
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: 12,
+            marginBottom: 14,
+            padding: 14,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.35)',
+            backgroundColor: 'rgba(212, 175, 55, 0.08)',
+          },
+          kycIconWrap: {
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: 'rgba(212, 175, 55, 0.16)',
+          },
+          kycCopy: {
+            flex: 1,
+            minWidth: 0,
+          },
+          kycTitle: {
+            color: _tc.primary,
+            fontSize: 14,
+            fontWeight: '700',
+            marginBottom: 3,
+          },
+          kycBody: {
+            color: _tc.textSecondary,
+            fontSize: 13,
+            lineHeight: 18,
+          },
+          kycRef: {
+            color: _tc.textSecondary,
+            fontSize: 11,
+            opacity: 0.7,
+            marginTop: 6,
+          },
+          errorNoticeCard: {
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: 10,
+            marginBottom: 14,
+            padding: 14,
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: 'rgba(239, 68, 68, 0.35)',
+            backgroundColor: 'rgba(239, 68, 68, 0.09)',
+          },
+          errorNoticeText: {
+            color: _tc.error,
+            fontSize: 13,
+            lineHeight: 18,
+          },
+          inlineActionBtn: {
+            marginTop: 8,
+            alignSelf: 'flex-start',
+          },
+          inlineActionText: {
+            color: _tc.primary,
+            fontWeight: '700',
+            fontSize: 13,
+          },
+          nextBtn: {
+            backgroundColor: _tc.primary,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minHeight: 54,
+            paddingHorizontal: 16,
+            borderRadius: 27,
+            gap: 10,
+          },
+          nextBtnDisabled: {
+            backgroundColor: _tc.subtleTint,
+          },
+          nextBtnText: {
+            color: _tc.background,
+            fontSize: 16,
+            fontWeight: 'bold',
+            letterSpacing: 0.3,
+            flexShrink: 1,
+            textAlign: 'center',
+          },
+          nextBtnTextDisabled: {
+            color: 'rgba(255,255,255,0.4)',
+          },
+        });

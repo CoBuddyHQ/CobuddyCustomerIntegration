@@ -18,8 +18,11 @@ import { profileApi } from '../../services/api';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { showApiError } from '../../utils/errorHandler';
 import { FlowTracker } from '../../services/flowTracker';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export const InterestSelectionScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'InterestSelectionScreen'>>();
@@ -112,7 +115,7 @@ export const InterestSelectionScreen = () => {
             return (
               <TouchableOpacity key={item.id} style={[styles.tile, active && styles.tileActive]} onPress={() => toggle(item.id)} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={item.label}>
                 <View style={[styles.tileIconWrap, active && styles.tileIconWrapActive]}>
-                  <Icon name={item.icon} size={22} color={active ? theme.colors.primary : theme.colors.textSecondary} />
+                  <Icon name={item.icon} size={22} color={active ? _tc.primary : _tc.textSecondary} />
                 </View>
                 <Text style={[styles.tileLabel, active && styles.tileLabelActive]}>{item.label}</Text>
               </TouchableOpacity>
@@ -122,7 +125,7 @@ export const InterestSelectionScreen = () => {
 
         <View style={styles.footer}>
           <View style={styles.footerInfo}>
-            <Icon name="information-outline" size={16} color={theme.colors.primary} />
+            <Icon name="information-outline" size={16} color={_tc.primary} />
             <Text style={styles.footerInfoText}>{t('interests.footer_info', { min: MIN_SELECT, count: count })}</Text>
           </View>
           <Text style={styles.footerMax}>{t('interests.footer_max', { max: MAX_SELECT })}</Text>
@@ -141,21 +144,21 @@ export const InterestSelectionScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
-  scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20 },
-  headline: { fontSize: 28, color: theme.colors.textPrimary, lineHeight: 36, letterSpacing: -0.3, textAlign: 'center', marginBottom: 10, fontWeight: 'bold' },
-  subheadline: { fontSize: 16, color: theme.colors.textSecondary, lineHeight: 25, textAlign: 'center', marginBottom: 24 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginBottom: 20 },
-  tile: { width: '47%', backgroundColor: theme.colors.surface, borderRadius: 24, borderWidth: 1, borderColor: theme.colors.border, padding: 20, alignItems: 'center', gap: 10 },
-  tileActive: { borderColor: 'rgba(212,175,55,0.8)', backgroundColor: 'rgba(212,175,55,0.08)' },
-  tileIconWrap: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  tileIconWrapActive: {},
-  tileLabel: { fontSize: 11, letterSpacing: 1.5, color: theme.colors.textSecondary, fontWeight: '600', textAlign: 'center', textTransform: 'uppercase' },
-  tileLabelActive: { color: theme.colors.primary },
-  footer: { alignItems: 'center', gap: 6, marginBottom: 14 },
-  footerInfo: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  footerInfoText: { fontSize: 14, color: theme.colors.textSecondary },
-  footerMax: { fontSize: 10, letterSpacing: 2, color: theme.colors.textSecondary, opacity: 0.4, textTransform: 'uppercase' },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          container: { flex: 1, backgroundColor: _tc.background },
+          scroll: { flex: 1 },
+          scrollContent: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20 },
+          headline: { fontSize: 28, color: _tc.textPrimary, lineHeight: 36, letterSpacing: -0.3, textAlign: 'center', marginBottom: 10, fontWeight: 'bold' },
+          subheadline: { fontSize: 16, color: _tc.textSecondary, lineHeight: 25, textAlign: 'center', marginBottom: 24 },
+          grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginBottom: 20 },
+          tile: { width: '47%', backgroundColor: _tc.surface, borderRadius: 24, borderWidth: 1, borderColor: _tc.border, padding: 20, alignItems: 'center', gap: 10 },
+          tileActive: { borderColor: 'rgba(212,175,55,0.8)', backgroundColor: 'rgba(212,175,55,0.08)' },
+          tileIconWrap: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+          tileIconWrapActive: {},
+          tileLabel: { fontSize: 11, letterSpacing: 1.5, color: _tc.textSecondary, fontWeight: '600', textAlign: 'center', textTransform: 'uppercase' },
+          tileLabelActive: { color: _tc.primary },
+          footer: { alignItems: 'center', gap: 6, marginBottom: 14 },
+          footerInfo: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+          footerInfoText: { fontSize: 14, color: _tc.textSecondary },
+          footerMax: { fontSize: 10, letterSpacing: 2, color: _tc.textSecondary, opacity: 0.4, textTransform: 'uppercase' },
+        });

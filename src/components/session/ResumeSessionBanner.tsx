@@ -6,6 +6,7 @@ import { theme } from '../../theme';
 import { sessionApi, type Session } from '../../services/api';
 import { resolveSessionClock } from '../../utils/sessionClock';
 import { formatPublicBookingId } from '../../utils/bookingPresentation';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const LIVE_SESSION_STATUSES = new Set(['checked_in', 'active', 'extending', 'in_progress', 'started']);
 
@@ -20,6 +21,8 @@ function formatClockLabel(secs: number): string {
 }
 
 export const ResumeSessionBanner: React.FC = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const navigation = useNavigation<any>();
   const [liveSession, setLiveSession] = useState<Session | null>(null);
   const [tickNow, setTickNow] = useState(() => Date.now());
@@ -146,70 +149,70 @@ export const ResumeSessionBanner: React.FC = () => {
       </View>
       <View style={styles.ctaPill}>
         <Text style={styles.ctaText}>{awaitingCode ? 'Show code' : 'Resume'}</Text>
-        <Icon name="arrow-right" size={14} color={theme.colors.background} />
+        <Icon name="arrow-right" size={14} color={_tc.background} />
       </View>
     </TouchableOpacity>
   );
 };
 
-const styles = StyleSheet.create({
-  banner: {
-    marginHorizontal: 16,
-    marginTop: 12,
-    marginBottom: 4,
-    padding: 14,
-    borderRadius: 16,
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.45)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  leftRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    gap: 10,
-  },
-  pulseWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(16, 185, 129, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pulseDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: theme.colors.success,
-  },
-  title: {
-    color: theme.colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  sub: {
-    color: theme.colors.textSecondary,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  ctaPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 0,
-    gap: 4,
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 12,
-  },
-  ctaText: {
-    color: theme.colors.background,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          banner: {
+            marginHorizontal: 16,
+            marginTop: 12,
+            marginBottom: 4,
+            padding: 14,
+            borderRadius: 16,
+            backgroundColor: 'rgba(16, 185, 129, 0.12)',
+            borderWidth: 1,
+            borderColor: 'rgba(16, 185, 129, 0.45)',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          },
+          leftRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            flex: 1,
+            gap: 10,
+          },
+          pulseWrap: {
+            width: 28,
+            height: 28,
+            borderRadius: 14,
+            backgroundColor: 'rgba(16, 185, 129, 0.2)',
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          pulseDot: {
+            width: 10,
+            height: 10,
+            borderRadius: 5,
+            backgroundColor: _tc.success,
+          },
+          title: {
+            color: _tc.textPrimary,
+            fontSize: 14,
+            fontWeight: '700',
+          },
+          sub: {
+            color: _tc.textSecondary,
+            fontSize: 12,
+            marginTop: 2,
+          },
+          ctaPill: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexShrink: 0,
+            gap: 4,
+            backgroundColor: _tc.primary,
+            paddingHorizontal: 10,
+            paddingVertical: 7,
+            borderRadius: 12,
+          },
+          ctaText: {
+            color: _tc.background,
+            fontSize: 12,
+            fontWeight: '700',
+          },
+        });

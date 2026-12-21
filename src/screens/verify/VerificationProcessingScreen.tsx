@@ -12,8 +12,11 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { kycApi } from '../../services/api';
 import { useAuthStore } from '../../store/slices/authStore';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const VerificationProcessingScreen = () => { 
+export const VerificationProcessingScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('verify.processing');
 
   const STEPS = [
@@ -72,22 +75,22 @@ export const VerificationProcessingScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <View style={styles.headerIconWrap}>
-          <Icon name="lock" size={18} color={theme.colors.primary} />
+          <Icon name="lock" size={18} color={_tc.primary} />
         </View>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Secure Verification')}</Text>
         <View style={styles.headerIconWrap}>
-          <Icon name="shield-check" size={18} color={theme.colors.primary} />
+          <Icon name="shield-check" size={18} color={_tc.primary} />
         </View>
       </View>
 
       <ScrollView style={styles.bodyScroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <Animated.View style={[styles.heroRing, {transform: [{scale: pulseAnim}]}]}>
           <View style={styles.heroInnerRing}>
-            <Icon name="shield-search" size={52} color={theme.colors.primary} />
+            <Icon name="shield-search" size={52} color={_tc.primary} />
           </View>
         </Animated.View>
 
@@ -122,8 +125,8 @@ export const VerificationProcessingScreen = () => {
                     name={step.icon}
                     size={18}
                     color={
-                      isDone ? theme.colors.success
-                        : isProcessing ? theme.colors.primary : theme.colors.textSecondary
+                      isDone ? _tc.success
+                        : isProcessing ? _tc.primary : _tc.textSecondary
                     }
                   />
                 </View>
@@ -136,11 +139,11 @@ export const VerificationProcessingScreen = () => {
                   isProcessing && styles.statusBadgeActive,
                 ]}>
                   {isDone ? (
-                    <Icon name="check-circle" size={12} color={theme.colors.success} />
+                    <Icon name="check-circle" size={12} color={_tc.success} />
                   ) : isProcessing ? (
-                    <Icon name="sync" size={12} color={theme.colors.primary} />
+                    <Icon name="sync" size={12} color={_tc.primary} />
                   ) : (
-                    <Icon name="radiobox-blank" size={12} color={theme.colors.textSecondary} />
+                    <Icon name="radiobox-blank" size={12} color={_tc.textSecondary} />
                   )}
                   <Text style={[
                     styles.statusText,
@@ -156,7 +159,7 @@ export const VerificationProcessingScreen = () => {
         </View>
 
         <View style={styles.trustBanner}>
-          <Icon name="lock" size={16} color={theme.colors.primary} />
+          <Icon name="lock" size={16} color={_tc.primary} />
           <View style={styles.trustMeta}>
             <Text style={styles.trustTitle}>{t('protectedInfo', 'Your Information Is Protected')}</Text>
             <Text style={styles.trustSub}>
@@ -170,98 +173,98 @@ export const VerificationProcessingScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: {flex: 1, backgroundColor: theme.colors.background},
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: {flex: 1, backgroundColor: _tc.background},
 
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  headerIconWrap: {width: 36, alignItems: 'center'},
-  headerTitle: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+          },
+          headerIconWrap: {width: 36, alignItems: 'center'},
+          headerTitle: {
+            color: _tc.textSecondary,
+            fontSize: 14,
+            fontWeight: '600',
+            letterSpacing: 1,
+            textTransform: 'uppercase',
+          },
 
-  bodyScroll: { flex: 1 },
-  body: {
-    alignItems: 'center',
-    paddingHorizontal: 24, paddingTop: 40, paddingBottom: 40, gap: 28,
-  },
+          bodyScroll: { flex: 1 },
+          body: {
+            alignItems: 'center',
+            paddingHorizontal: 24, paddingTop: 40, paddingBottom: 40, gap: 28,
+          },
 
-  heroRing: {
-    width: 120, height: 120, borderRadius: 60,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 2, borderColor: theme.colors.border,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  heroInnerRing: {
-    width: 90, height: 90, borderRadius: 45,
-    backgroundColor: theme.colors.background,
-    borderWidth: 1, borderColor: theme.colors.primary,
-    alignItems: 'center', justifyContent: 'center',
-  },
+          heroRing: {
+            width: 120, height: 120, borderRadius: 60,
+            backgroundColor: _tc.surface,
+            borderWidth: 2, borderColor: _tc.border,
+            alignItems: 'center', justifyContent: 'center',
+          },
+          heroInnerRing: {
+            width: 90, height: 90, borderRadius: 45,
+            backgroundColor: _tc.background,
+            borderWidth: 1, borderColor: _tc.primary,
+            alignItems: 'center', justifyContent: 'center',
+          },
 
-  heroTitle: {
-    fontWeight: 'bold', fontSize: 26,
-    color: theme.colors.textPrimary, textAlign: 'center', lineHeight: 34,
-  },
-  heroSub: {fontSize: 13, color: theme.colors.primary, letterSpacing: 0.5},
+          heroTitle: {
+            fontWeight: 'bold', fontSize: 26,
+            color: _tc.textPrimary, textAlign: 'center', lineHeight: 34,
+          },
+          heroSub: {fontSize: 13, color: _tc.primary, letterSpacing: 0.5},
 
-  progressBarTrack: {
-    width: '100%', height: 3, borderRadius: 2,
-    backgroundColor: theme.colors.border, overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%', borderRadius: 2,
-    backgroundColor: theme.colors.primary,
-  },
+          progressBarTrack: {
+            width: '100%', height: 3, borderRadius: 2,
+            backgroundColor: _tc.border, overflow: 'hidden',
+          },
+          progressBarFill: {
+            height: '100%', borderRadius: 2,
+            backgroundColor: _tc.primary,
+          },
 
-  stepStack: {
-    width: '100%',
-    backgroundColor: theme.colors.surface, borderRadius: 20,
-    borderWidth: 1, borderColor: theme.colors.border, padding: 16,
-  },
-  stepRow: {flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10},
-  stepRowBorder: {borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border},
-  stepIconWrap: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: theme.colors.background,
-    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-  },
-  stepIconWrapDone: {backgroundColor: theme.colors.background, borderColor: theme.colors.success, borderWidth: 1},
-  stepIconWrapActive: {
-    backgroundColor: theme.colors.background,
-    borderWidth: 1, borderColor: theme.colors.primary,
-  },
-  stepLabel: {flex: 1, fontWeight: '500', fontSize: 13, color: theme.colors.textPrimary},
-  statusBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    borderRadius: 100, paddingHorizontal: 8, paddingVertical: 3,
-    backgroundColor: theme.colors.background,
-    borderWidth: 1, borderColor: theme.colors.border,
-  },
-  statusBadgeDone: {borderColor: theme.colors.success},
-  statusBadgeActive: {borderColor: theme.colors.primary},
-  statusText: {fontWeight: '600', fontSize: 9, color: theme.colors.textSecondary, letterSpacing: 1},
-  statusTextDone: {color: theme.colors.success},
-  statusTextActive: {color: theme.colors.primary},
+          stepStack: {
+            width: '100%',
+            backgroundColor: _tc.surface, borderRadius: 20,
+            borderWidth: 1, borderColor: _tc.border, padding: 16,
+          },
+          stepRow: {flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10},
+          stepRowBorder: {borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: _tc.border},
+          stepIconWrap: {
+            width: 36, height: 36, borderRadius: 18,
+            backgroundColor: _tc.background,
+            alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+          },
+          stepIconWrapDone: {backgroundColor: _tc.background, borderColor: _tc.success, borderWidth: 1},
+          stepIconWrapActive: {
+            backgroundColor: _tc.background,
+            borderWidth: 1, borderColor: _tc.primary,
+          },
+          stepLabel: {flex: 1, fontWeight: '500', fontSize: 13, color: _tc.textPrimary},
+          statusBadge: {
+            flexDirection: 'row', alignItems: 'center', gap: 4,
+            borderRadius: 100, paddingHorizontal: 8, paddingVertical: 3,
+            backgroundColor: _tc.background,
+            borderWidth: 1, borderColor: _tc.border,
+          },
+          statusBadgeDone: {borderColor: _tc.success},
+          statusBadgeActive: {borderColor: _tc.primary},
+          statusText: {fontWeight: '600', fontSize: 9, color: _tc.textSecondary, letterSpacing: 1},
+          statusTextDone: {color: _tc.success},
+          statusTextActive: {color: _tc.primary},
 
-  trustBanner: {
-    width: '100%',
-    flexDirection: 'row', alignItems: 'flex-start', gap: 12,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border,
-    borderLeftWidth: 3, borderLeftColor: theme.colors.primary,
-    padding: 16,
-  },
-  trustMeta: {flex: 1, gap: 6},
-  trustTitle: {fontWeight: '600', fontSize: 13, color: theme.colors.textPrimary},
-  trustSub: {fontSize: 11, color: theme.colors.textSecondary, lineHeight: 16},
-});
+          trustBanner: {
+            width: '100%',
+            flexDirection: 'row', alignItems: 'flex-start', gap: 12,
+            backgroundColor: _tc.surface,
+            borderRadius: 16, borderWidth: 1, borderColor: _tc.border,
+            borderLeftWidth: 3, borderLeftColor: _tc.primary,
+            padding: 16,
+          },
+          trustMeta: {flex: 1, gap: 6},
+          trustTitle: {fontWeight: '600', fontSize: 13, color: _tc.textPrimary},
+          trustSub: {fontSize: 11, color: _tc.textSecondary, lineHeight: 16},
+        });

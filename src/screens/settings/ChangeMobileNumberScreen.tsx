@@ -7,8 +7,11 @@ import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { requestMobileChangeOtps, verifyMobileChangeOtps } from '../../services/api/account.api';
 import { showApiError } from '../../utils/errorHandler';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export const ChangeMobileNumberScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('settings.changeMobile');
   const { smartGoBack } = useSmartNavigation();
   const [oldPhone, setOldPhone] = useState('');
@@ -57,11 +60,11 @@ export const ChangeMobileNumberScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} accessibilityRole="button" accessibilityLabel="Back">
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Change Mobile Number')}</Text>
         <View style={styles.backBtn} />
@@ -76,11 +79,11 @@ export const ChangeMobileNumberScreen = () => {
           <View style={styles.inputGroup}>
             <Text style={styles.label}>{t('oldNumberLabel', 'Current Mobile Number')}</Text>
             <View style={styles.inputContainer}>
-              <Icon name="phone" size={20} color={theme.colors.textSecondary} style={styles.inputIcon} />
+              <Icon name="phone" size={20} color={_tc.textSecondary} style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
                 placeholder="+91 9876543210"
-                placeholderTextColor={theme.colors.textSecondary}
+                placeholderTextColor={_tc.textSecondary}
                 keyboardType="phone-pad"
                 value={oldPhone}
                 editable={!otpRequested}
@@ -92,11 +95,11 @@ export const ChangeMobileNumberScreen = () => {
           <View style={styles.inputGroup}>
             <Text style={styles.label}>{t('newNumberLabel', 'New Mobile Number')}</Text>
             <View style={styles.inputContainer}>
-              <Icon name="phone-plus" size={20} color={theme.colors.textSecondary} style={styles.inputIcon} />
+              <Icon name="phone-plus" size={20} color={_tc.textSecondary} style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
                 placeholder="+91 8765432109"
-                placeholderTextColor={theme.colors.textSecondary}
+                placeholderTextColor={_tc.textSecondary}
                 keyboardType="phone-pad"
                 value={newPhone}
                 editable={!otpRequested}
@@ -113,7 +116,7 @@ export const ChangeMobileNumberScreen = () => {
                   <TextInput
                     style={styles.input}
                     placeholder="Enter current-number code"
-                    placeholderTextColor={theme.colors.textSecondary}
+                    placeholderTextColor={_tc.textSecondary}
                     keyboardType="number-pad"
                     value={oldOtp}
                     onChangeText={setOldOtp}
@@ -126,7 +129,7 @@ export const ChangeMobileNumberScreen = () => {
                   <TextInput
                     style={styles.input}
                     placeholder="Enter new-number code"
-                    placeholderTextColor={theme.colors.textSecondary}
+                    placeholderTextColor={_tc.textSecondary}
                     keyboardType="number-pad"
                     value={newOtp}
                     onChangeText={setNewOtp}
@@ -150,19 +153,19 @@ export const ChangeMobileNumberScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  content: { padding: 20 },
-  description: { fontSize: 14, color: theme.colors.textSecondary, marginBottom: 32, lineHeight: 22 },
-  inputGroup: { marginBottom: 24 },
-  label: { fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 8, letterSpacing: 0.5 },
-  inputContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 16 },
-  inputIcon: { marginRight: 12 },
-  input: { flex: 1, height: 52, color: theme.colors.textPrimary, fontSize: 16 },
-  footer: { padding: 20, paddingBottom: 32, backgroundColor: theme.colors.background, borderTopWidth: 1, borderTopColor: theme.colors.border },
-  submitBtn: { backgroundColor: theme.colors.primary, height: 52, borderRadius: 26, justifyContent: 'center', alignItems: 'center' },
-  submitBtnText: { color: theme.colors.background, fontSize: 16, fontWeight: 'bold' }
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          content: { padding: 20 },
+          description: { fontSize: 14, color: _tc.textSecondary, marginBottom: 32, lineHeight: 22 },
+          inputGroup: { marginBottom: 24 },
+          label: { fontSize: 13, fontWeight: '600', color: _tc.textPrimary, marginBottom: 8, letterSpacing: 0.5 },
+          inputContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: _tc.surface, borderRadius: 12, borderWidth: 1, borderColor: _tc.border, paddingHorizontal: 16 },
+          inputIcon: { marginRight: 12 },
+          input: { flex: 1, height: 52, color: _tc.textPrimary, fontSize: 16 },
+          footer: { padding: 20, paddingBottom: 32, backgroundColor: _tc.background, borderTopWidth: 1, borderTopColor: _tc.border },
+          submitBtn: { backgroundColor: _tc.primary, height: 52, borderRadius: 26, justifyContent: 'center', alignItems: 'center' },
+          submitBtnText: { color: _tc.background, fontSize: 16, fontWeight: 'bold' }
+        });

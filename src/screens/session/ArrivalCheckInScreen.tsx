@@ -11,8 +11,11 @@ import { sessionApi as liveSessions, bookingApi as liveBookings } from '../../se
 import { isSessionForBooking } from '../../utils/sessionTerminalStatus';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const ArrivalCheckInScreen = () => { 
+export const ArrivalCheckInScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const preview = useSessionPreview();
   const sessionApi = preview ? preview.sessionApi : liveSessions;
   const bookingApi = preview ? preview.bookingApi : liveBookings;
@@ -179,12 +182,12 @@ export const ArrivalCheckInScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       
       {/* Header */}
       <View style={styles.header}>
         {preview ? <View style={{ width: 40 }} /> : <TouchableOpacity onPress={() => smartGoBack()} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>}
         <Text style={styles.headerTitle}>{t('headerTitle', 'Meetup Day')}</Text>
         <View style={{ width: 40 }} />
@@ -193,16 +196,16 @@ export const ArrivalCheckInScreen = () => {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         
         <View style={styles.venueInfo}>
-          <Icon name="map-marker" size={16} color={theme.colors.textSecondary} />
-          <Text style={styles.venueText}>{t('venuePrefix', 'Meeting at ')}<Text style={{ color: theme.colors.primary, fontWeight: 'bold' }}>{venueName || t('venue.unavailable', 'Venue details unavailable')}</Text></Text>
+          <Icon name="map-marker" size={16} color={_tc.textSecondary} />
+          <Text style={styles.venueText}>{t('venuePrefix', 'Meeting at ')}<Text style={{ color: _tc.primary, fontWeight: 'bold' }}>{venueName || t('venue.unavailable', 'Venue details unavailable')}</Text></Text>
         </View>
 
         {!hasArrived ? (
           /* STATE 1: Pre-Arrival */
           <View style={styles.preArrivalCard}>
             <View style={styles.mapPlaceholder}>
-              <Icon name="map-marker-radius" size={48} color={theme.colors.primary} />
-              <Text style={{color: theme.colors.textSecondary, marginTop: 12}}>{t('gpsUnavailable', 'Live location is not shared by this build')}</Text>
+              <Icon name="map-marker-radius" size={48} color={_tc.primary} />
+              <Text style={{color: _tc.textSecondary, marginTop: 12}}>{t('gpsUnavailable', 'Live location is not shared by this build')}</Text>
             </View>
             <Text style={styles.otpTitle}>{t('otpTitle1', 'Are you at the venue?')}</Text>
             <Text style={styles.otpDesc}>{preview ? 'Try arrival and pass verification on this phone. No real check-in will be sent.' : t('otpDesc1', 'Confirm your arrival to record check-in and display the session pass code. This app build does not share your live location.')}</Text>
@@ -213,7 +216,7 @@ export const ArrivalCheckInScreen = () => {
               disabled={isLocating} accessibilityRole="button" accessibilityLabel={t('a11yCheckIn', 'Check in at the venue')}
             >
               {isLocating ? (
-                <ActivityIndicator color={theme.colors.background} />
+                <ActivityIndicator color={_tc.background} />
               ) : (
                 <Text style={styles.primaryBtnText}>{t('checkInBtn', 'I\'m at the Venue (Check-In)')}</Text>
               )}
@@ -223,10 +226,10 @@ export const ArrivalCheckInScreen = () => {
           /* STATE 2: OTP Revealed */
           <View style={styles.otpCard}>
             <View style={styles.iconCircle}>
-              <Icon name="shield-check" size={32} color={theme.colors.primary} />
+              <Icon name="shield-check" size={32} color={_tc.primary} />
             </View>
             <Text style={styles.otpTitle}>{t('otpTitle2', 'Session pass code')}</Text>
-            <Text style={styles.otpDesc}>{preview ? 'Enter this test code below to simulate companion verification.' : <>{t('otpSharePrefix', 'Share this server-issued code in person with ')}<Text style={{ color: theme.colors.textPrimary, fontWeight: 'bold' }}>{companionName || 'your companion'}</Text>{t('otpShareSuffix', ' to verify the session start in the Companion app.')}</>}</Text>
+            <Text style={styles.otpDesc}>{preview ? 'Enter this test code below to simulate companion verification.' : <>{t('otpSharePrefix', 'Share this server-issued code in person with ')}<Text style={{ color: _tc.textPrimary, fontWeight: 'bold' }}>{companionName || 'your companion'}</Text>{t('otpShareSuffix', ' to verify the session start in the Companion app.')}</>}</Text>
             
             <View style={styles.codeBox}>
               {passCode.split('').map((digit, index) => (
@@ -241,12 +244,12 @@ export const ArrivalCheckInScreen = () => {
                 <TextInput
                   accessibilityLabel="Test pass code"
                   placeholder="4-digit test code"
-                  placeholderTextColor={theme.colors.textSecondary}
+                  placeholderTextColor={_tc.textSecondary}
                   keyboardType="number-pad"
                   maxLength={4}
                   value={testCode}
                   onChangeText={value => { setTestCode(value); setInvalidCode(false); }}
-                  style={{ textAlign: 'center', color: theme.colors.textPrimary, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border }}
+                  style={{ textAlign: 'center', color: _tc.textPrimary, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: _tc.border }}
                 />
                 {invalidCode && <Text accessibilityRole="alert" style={styles.warningText}>Check the four digits above.</Text>}
                 <TouchableOpacity
@@ -270,7 +273,7 @@ export const ArrivalCheckInScreen = () => {
               <View style={{ alignItems: 'center', gap: 12, marginTop: 16 }}>
                 <Text style={styles.warningText}>The companion must verify this code before the Customer Backend records an active session.</Text>
                 <TouchableOpacity onPress={refreshSessionStatus} disabled={isRefreshingSession} accessibilityRole="button">
-                  {isRefreshingSession ? <ActivityIndicator color={theme.colors.primary} /> : <Text style={{ color: theme.colors.primary, fontWeight: '700' }}>Refresh session status</Text>}
+                  {isRefreshingSession ? <ActivityIndicator color={_tc.primary} /> : <Text style={{ color: _tc.primary, fontWeight: '700' }}>Refresh session status</Text>}
                 </TouchableOpacity>
               </View>
             ) : null}
@@ -285,7 +288,7 @@ export const ArrivalCheckInScreen = () => {
             <TouchableOpacity style={styles.commBtn} onPress={() => {
               Alert.alert(t('secureCallTitle', 'Secure Call'), t('secureCallMsg', 'This feature requires a telephony backend integration (e.g., Twilio/Exotel) to mask numbers, which is not yet implemented.'));
             }} accessibilityRole="button" accessibilityLabel={t('a11yCallSecurely', 'Call Securely')}>
-              <Icon name="phone" size={20} color={theme.colors.primary} />
+              <Icon name="phone" size={20} color={_tc.primary} />
               <Text style={styles.commBtnText}>{t('commCall', 'Call Securely')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.commBtn} onPress={() => {
@@ -295,7 +298,7 @@ export const ArrivalCheckInScreen = () => {
                 params: { screen: 'CompanionChatScreen', initial: false, params: { companionName: companionName, companionId: companionId, bookingId: bookingId } }
               });
             }} accessibilityRole="button" accessibilityLabel={t('a11yMessage', 'Message')}>
-              <Icon name="chat" size={20} color={theme.colors.primary} />
+              <Icon name="chat" size={20} color={_tc.primary} />
               <Text style={styles.commBtnText}>{t('commMessage', 'Message')}</Text>
             </TouchableOpacity>
           </View>
@@ -306,7 +309,7 @@ export const ArrivalCheckInScreen = () => {
           style={styles.reportBtn} 
           onPress={() => navigation.navigate('SafetySupportStack', { screen: 'IncidentReportScreen', params: { companionName: companionName, companionId: companionId, bookingId: bookingId } })} accessibilityRole="button" accessibilityLabel={t('a11yCompanionDidntShowUp', "Companion didn't show up")}
         >
-          <Icon name="alert-circle-outline" size={16} color={theme.colors.error} />
+          <Icon name="alert-circle-outline" size={16} color={_tc.error} />
           <Text style={styles.reportText}>{t('reportText', "Companion didn't show up or looks different? Report Issue")}</Text>
         </TouchableOpacity></>)}
 
@@ -326,41 +329,41 @@ export const ArrivalCheckInScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16 },
-  iconBtn: { padding: 8, backgroundColor: theme.colors.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border },
-  headerTitle: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary },
-  
-  content: { padding: 20, paddingBottom: 40, flexGrow: 1, justifyContent: 'center' },
-  
-  venueInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: 20, backgroundColor: 'rgba(255,255,255,0.05)', padding: 12, borderRadius: 12 },
-  venueText: { color: theme.colors.textSecondary, fontSize: 14 },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16 },
+          iconBtn: { padding: 8, backgroundColor: _tc.surface, borderRadius: 12, borderWidth: 1, borderColor: _tc.border },
+          headerTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary },
+          
+          content: { padding: 20, paddingBottom: 40, flexGrow: 1, justifyContent: 'center' },
+          
+          venueInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: 20, backgroundColor: _tc.subtleTint, padding: 12, borderRadius: 12 },
+          venueText: { color: _tc.textSecondary, fontSize: 14 },
 
-  preArrivalCard: { backgroundColor: theme.colors.surface, borderRadius: 24, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border, marginBottom: 24 },
-  mapPlaceholder: { width: '100%', height: 160, backgroundColor: 'rgba(255,255,255,0.02)', borderRadius: 16, justifyContent: 'center', alignItems: 'center', marginBottom: 24, borderWidth: 1, borderColor: theme.colors.border, borderStyle: 'dashed' },
+          preArrivalCard: { backgroundColor: _tc.surface, borderRadius: 24, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: _tc.border, marginBottom: 24 },
+          mapPlaceholder: { width: '100%', height: 160, backgroundColor: _tc.subtleTint, borderRadius: 16, justifyContent: 'center', alignItems: 'center', marginBottom: 24, borderWidth: 1, borderColor: _tc.border, borderStyle: 'dashed' },
 
-  otpCard: { backgroundColor: theme.colors.surface, borderRadius: 24, padding: 32, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(212, 175, 55, 0.2)', shadowColor: theme.colors.primary, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.1, shadowRadius: 20, elevation: 10, marginBottom: 24 },
-  iconCircle: { width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 20 },
-  otpTitle: { fontSize: 20, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 8 },
-  otpDesc: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 22, marginBottom: 32 },
-  
-  codeBox: { flexDirection: 'row', gap: 12, marginBottom: 32 },
-  digitBox: { width: 56, height: 64, backgroundColor: theme.colors.background, borderRadius: 12, borderWidth: 2, borderColor: theme.colors.primary, justifyContent: 'center', alignItems: 'center' },
-  digitText: { fontSize: 32, fontWeight: '900', color: theme.colors.primary },
-  
-  warningText: { fontSize: 12, color: theme.colors.error, textAlign: 'center', lineHeight: 18, opacity: 0.9 },
+          otpCard: { backgroundColor: _tc.surface, borderRadius: 24, padding: 32, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(212, 175, 55, 0.2)', shadowColor: _tc.primary, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.1, shadowRadius: 20, elevation: 10, marginBottom: 24 },
+          iconCircle: { width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 20 },
+          otpTitle: { fontSize: 20, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 8 },
+          otpDesc: { fontSize: 14, color: _tc.textSecondary, textAlign: 'center', lineHeight: 22, marginBottom: 32 },
+          
+          codeBox: { flexDirection: 'row', gap: 12, marginBottom: 32 },
+          digitBox: { width: 56, height: 64, backgroundColor: _tc.background, borderRadius: 12, borderWidth: 2, borderColor: _tc.primary, justifyContent: 'center', alignItems: 'center' },
+          digitText: { fontSize: 32, fontWeight: '900', color: _tc.primary },
+          
+          warningText: { fontSize: 12, color: _tc.error, textAlign: 'center', lineHeight: 18, opacity: 0.9 },
 
-  commCard: { backgroundColor: theme.colors.surface, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 24 },
-  commTitle: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 16, textAlign: 'center' },
-  commRow: { flexDirection: 'row', gap: 12 },
-  commBtn: { flex: 1, flexDirection: 'row', height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.05)', justifyContent: 'center', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: theme.colors.border },
-  commBtnText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
+          commCard: { backgroundColor: _tc.surface, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: _tc.border, marginBottom: 24 },
+          commTitle: { fontSize: 14, fontWeight: '600', color: _tc.textPrimary, marginBottom: 16, textAlign: 'center' },
+          commRow: { flexDirection: 'row', gap: 12 },
+          commBtn: { flex: 1, flexDirection: 'row', height: 48, borderRadius: 24, backgroundColor: _tc.subtleTint, justifyContent: 'center', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: _tc.border },
+          commBtnText: { fontSize: 14, fontWeight: '600', color: _tc.primary },
 
-  reportBtn: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: 12 },
-  reportText: { fontSize: 13, color: theme.colors.error, fontWeight: '500', textDecorationLine: 'underline' },
+          reportBtn: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: 12 },
+          reportText: { fontSize: 13, color: _tc.error, fontWeight: '500', textDecorationLine: 'underline' },
 
-  bottomBar: { padding: 20, paddingBottom: 32, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.border },
-  primaryBtn: { width: '100%', backgroundColor: theme.colors.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  primaryBtnText: { color: theme.colors.background, fontSize: 15, fontWeight: 'bold' },
-});
+          bottomBar: { padding: 20, paddingBottom: 32, backgroundColor: _tc.surface, borderTopWidth: 1, borderTopColor: _tc.border },
+          primaryBtn: { width: '100%', backgroundColor: _tc.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+          primaryBtnText: { color: _tc.background, fontSize: 15, fontWeight: 'bold' },
+        });

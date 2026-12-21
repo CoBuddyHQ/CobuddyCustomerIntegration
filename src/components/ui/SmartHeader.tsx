@@ -4,6 +4,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { theme } from '../../theme';
 import { useTranslation } from 'react-i18next';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 interface SmartHeaderProps {
   title?: string;
@@ -18,6 +19,8 @@ export const SmartHeader: React.FC<SmartHeaderProps> = ({
   rightAction,
   transparent = false
 }) => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { smartGoBack } = useSmartNavigation();
 
   const { t } = useTranslation();
@@ -31,7 +34,7 @@ export const SmartHeader: React.FC<SmartHeaderProps> = ({
         accessibilityRole="button"
         accessibilityLabel={t('a11yGoBack', 'Go back')}
       >
-        <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+        <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
       </TouchableOpacity>
       
       {title && (
@@ -47,50 +50,50 @@ export const SmartHeader: React.FC<SmartHeaderProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    height: 56,
-    backgroundColor: theme.colors.background,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  transparent: {
-    backgroundColor: 'transparent',
-    borderBottomWidth: 0,
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-    zIndex: 2,
-  },
-  titleContainer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  rightContainer: {
-    width: 40,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    zIndex: 2,
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            height: 56,
+            backgroundColor: _tc.background,
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          transparent: {
+            backgroundColor: 'transparent',
+            borderBottomWidth: 0,
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            zIndex: 10,
+          },
+          backBtn: {
+            width: 40,
+            height: 40,
+            justifyContent: 'center',
+            alignItems: 'flex-start',
+            zIndex: 2,
+          },
+          titleContainer: {
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1,
+          },
+          title: {
+            fontSize: 18,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          rightContainer: {
+            width: 40,
+            alignItems: 'flex-end',
+            justifyContent: 'center',
+            zIndex: 2,
+          },
+        });

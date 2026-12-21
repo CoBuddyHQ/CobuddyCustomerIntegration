@@ -1,6 +1,6 @@
-import { PermissionsAndroid, Platform } from 'react-native';
+import { DeviceEventEmitter, PermissionsAndroid, Platform } from 'react-native';
 import { chatApi, sessionApi } from '../api';
-import { callAudio } from './callAudio';
+import { callAudio, ensureBluetoothConnectPermission } from './callAudio';
 
 export type CustomerCallStatus =
   | 'idle'
@@ -87,6 +87,45 @@ class CustomerCallManager {
   private handledCallIds = new Set<string>();
   private cachedIceServers: any[] | null = null;
   private iceCachedAt = 0;
+  private isStartingOutgoing = false;
+  private outgoingGeneration = 0;
+  private hangUpSub: { remove?: () => void } | null = null;
+
+  constructor() {
+    if (Platform.OS === 'android' && DeviceEventEmitter?.addListener) {
+      this.hangUpSub = DeviceEventEmitter.addListener('CoBuddyCallHangUp', () => {
+        if (this.state.callId) {
+          void this.endCall('Call ended');
+        }
+      });
+    }
+  }
+
+  resetForLogout() {
+    this.outgoingGeneration++;
+    this.isStartingOutgoing = false;
+    this.cleanupRtc();
+    this.seenSignals.clear();
+    this.handledCallIds.clear();
+    this.cachedIceServers = null;
+    this.iceCachedAt = 0;
+    this.emitState({
+      callId: null,
+      conversationId: '',
+      bookingId: undefined,
+      companionId: undefined,
+      peerName: 'Companion',
+      direction: 'outgoing',
+      status: 'idle',
+      isPeerRinging: false,
+      iceState: undefined,
+      startedAtMs: null,
+      isMuted: false,
+      isSpeaker: false,
+      hasAudioStream: false,
+      endReason: undefined,
+    });
+  }
 
   registerNavigationHandler(handler: (screen: 'IncomingCallScreen' | 'VoiceCallScreen', params: any) => void) {
     this.navHandler = handler;
@@ -127,6 +166,7 @@ class CustomerCallManager {
       this.connectTimeout = null;
     }
     callAudio.startCallAudio(this.state.isSpeaker);
+    callAudio.startForegroundCall(`In call with ${this.state.peerName || 'Companion'}`, 'Tap to return to call');
     this.emitState({
       status: 'connected',
       hasAudioStream: hasAudio || this.state.hasAudioStream,
@@ -137,6 +177,7 @@ class CustomerCallManager {
 
   private cleanupRtc() {
     this.clearTimeoutRef();
+    callAudio.stopForegroundCall();
     callAudio.stopCallAudio();
     try {
       this.localStream?.getTracks?.()?.forEach?.((t: any) => t.stop?.());
@@ -187,12 +228,15 @@ class CustomerCallManager {
     }
 
     const hasPerm = await ensureAudioPermission();
+    if (this.state.callId !== callId) return null;
     if (!hasPerm) {
       this.emitState({ endReason: 'Microphone permission denied' });
       return null;
     }
+    void ensureBluetoothConnectPermission();
 
     const iceServers = await this.resolveIceServers();
+    if (this.state.callId !== callId) return null;
     const pc = new webrtc.RTCPeerConnection({ iceServers });
     this.peerConnection = pc;
 
@@ -250,6 +294,12 @@ class CustomerCallManager {
 
     try {
       const stream = await webrtc.mediaDevices.getUserMedia({ audio: true, video: false });
+      if (this.state.callId !== callId) {
+        try { stream.getTracks().forEach((track: any) => track.stop?.()); } catch {}
+        try { pc.close?.(); } catch {}
+        if (this.peerConnection === pc) this.peerConnection = null;
+        return null;
+      }
       this.localStream = stream;
       stream.getTracks().forEach((track: any) => {
         track.enabled = !this.state.isMuted;
@@ -306,64 +356,87 @@ class CustomerCallManager {
     let { conversationId, bookingId, companionId, companionName } = params;
     const peerName = companionName && companionName !== 'Unavailable' ? companionName : 'Companion';
 
-    if (this.state.callId && ['ringing_out', 'connecting', 'connected'].includes(this.state.status)) {
+    if (
+      this.isStartingOutgoing ||
+      (this.state.callId && ['ringing_out', 'connecting', 'connected'].includes(this.state.status))
+    ) {
       return;
     }
-
-    if (!conversationId && (!bookingId || !companionId)) {
-      try {
-        const cur = await sessionApi.getCurrentSession();
-        if (cur) {
-          bookingId = bookingId || cur.bookingId;
-          companionId = companionId || cur.companionId;
-        }
-      } catch {}
-    }
-
-    if (!conversationId && companionId) {
-      try {
-        const conv = await chatApi.getOrCreateCompanionConversation(companionId, bookingId);
-        conversationId = conv?.id || conversationId;
-        bookingId = bookingId || conv?.bookingId;
-      } catch {}
-    }
-
-    const targetId = conversationId || bookingId || companionId || '';
-    if (!targetId) {
-      this.emitState({ status: 'ended', endReason: 'No active booking or chat found' });
-      return;
-    }
-
-    this.cleanupRtc();
-    const callId = `call_cust_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    this.emitState({
-      callId,
-      conversationId: conversationId || '',
-      bookingId,
-      companionId,
-      peerName,
-      direction: 'outgoing',
-      status: 'ringing_out',
-      isPeerRinging: false,
-      iceState: undefined,
-      startedAtMs: null,
-      isMuted: false,
-      isSpeaker: false,
-      hasAudioStream: false,
-      endReason: undefined,
-    });
-
-    await chatApi.sendCallSignal(targetId, {
-      callId,
-      event: 'call_initiate',
-      bookingId,
-    }).catch(() => {});
-
-    this.ringTimeout = setTimeout(() => {
-      if (this.state.callId === callId && this.state.status === 'ringing_out') {
-        void this.endCall('No answer');
+    this.isStartingOutgoing = true;
+    const gen = ++this.outgoingGeneration;
+    try {
+      if (!conversationId && (!bookingId || !companionId)) {
+        try {
+          const cur = await sessionApi.getCurrentSession();
+          if (cur) {
+            bookingId = bookingId || cur.bookingId;
+            companionId = companionId || cur.companionId;
+          }
+        } catch {}
       }
-    }, 45000);
+      if (gen !== this.outgoingGeneration) return;
+
+      if (!conversationId && companionId) {
+        try {
+          const conv = await chatApi.getOrCreateCompanionConversation(companionId, bookingId);
+          conversationId = conv?.id || conversationId;
+          bookingId = bookingId || conv?.bookingId;
+        } catch {}
+      }
+      if (gen !== this.outgoingGeneration) return;
+
+      const targetId = conversationId || companionId || '';
+      if (!targetId) {
+        this.emitState({ status: 'ended', endReason: 'No active booking or chat found' });
+        return;
+      }
+
+      this.cleanupRtc();
+      const callId = `call_cust_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      this.emitState({
+        callId,
+        conversationId: conversationId || '',
+        bookingId,
+        companionId,
+        peerName,
+        direction: 'outgoing',
+        status: 'ringing_out',
+        isPeerRinging: false,
+        iceState: undefined,
+        startedAtMs: null,
+        isMuted: false,
+        isSpeaker: false,
+        hasAudioStream: false,
+        endReason: undefined,
+      });
+
+      callAudio.startForegroundCall(`Calling ${peerName}...`, 'Tap to return to call');
+      try {
+        const res = await chatApi.sendCallSignal(targetId, {
+          callId,
+          event: 'call_initiate',
+          bookingId,
+        });
+        if (this.state.callId !== callId) return;
+        if (res && (res as any).relayed === false) {
+          await this.endCall('Unable to reach companion');
+          return;
+        }
+      } catch {
+        if (this.state.callId === callId) {
+          await this.endCall('Unable to reach companion');
+        }
+        return;
+      }
+
+      this.ringTimeout = setTimeout(() => {
+        if (this.state.callId === callId && this.state.status === 'ringing_out') {
+          void this.endCall('No answer');
+        }
+      }, 45000);
+    } finally {
+      this.isStartingOutgoing = false;
+    }
   }
 
   async acceptIncomingCall() {
@@ -378,26 +451,49 @@ class CustomerCallManager {
     const webrtc = loadWebRtc();
     if (webrtc) {
       const hasPerm = await ensureAudioPermission();
+      if (this.state.callId !== callId) return;
       if (!hasPerm) {
         await this.endCall('Microphone permission required');
         return;
       }
+      void ensureBluetoothConnectPermission();
     }
 
-    await chatApi.sendCallSignal(targetId, {
-      callId,
-      event: 'call_accept',
-      bookingId: this.state.bookingId,
-    }).catch(() => {});
+    try {
+      const res = await chatApi.sendCallSignal(targetId, {
+        callId,
+        event: 'call_accept',
+        bookingId: this.state.bookingId,
+      });
+      if (this.state.callId !== callId) return;
+      if (res && (res as any).relayed === false) {
+        await this.endCall('Unable to connect call');
+        return;
+      }
+    } catch {
+      if (this.state.callId === callId) {
+        await this.endCall('Unable to connect call');
+      }
+      return;
+    }
 
     const pc = await this.setupPeerConnection(targetId, callId);
+    if (this.state.callId !== callId) {
+      this.cleanupRtc();
+      return;
+    }
     if (pc) {
       callAudio.startCallAudio(this.state.isSpeaker);
+      callAudio.startForegroundCall(`Connecting to ${this.state.peerName || 'Companion'}...`, 'Tap to return to call');
       if (this.pendingOffer) {
         const offer = this.pendingOffer;
         this.pendingOffer = null;
-        await this.applyOfferAndAnswer(offer, targetId, callId).catch(() => {});
+        await this.applyOfferAndAnswer(offer, targetId, callId).catch(() => {
+          if (this.state.callId === callId) void this.endCall('Audio negotiation failed');
+        });
       }
+    } else {
+      await this.endCall(this.state.endReason || 'Microphone unavailable');
     }
   }
 
@@ -477,7 +573,13 @@ class CustomerCallManager {
     if (!signal?.callId || !signal?.event) return;
     if (signal.fromRole === 'customer') return;
 
-    const dedupKey = `${signal.callId}:${signal.event}:${signal.event === 'webrtc_ice' ? JSON.stringify(signal.data) : ''}`;
+    const dedupSuffix =
+      signal.event === 'webrtc_ice'
+        ? JSON.stringify(signal.data)
+        : signal.event === 'webrtc_offer' || signal.event === 'webrtc_answer'
+          ? `${String(signal.data?.sdp || '').length}:${String(signal.data?.sdp || '').slice(-32)}`
+          : '';
+    const dedupKey = `${signal.callId}:${signal.event}:${dedupSuffix}`;
     if (this.seenSignals.has(dedupKey)) return;
     this.seenSignals.add(dedupKey);
     if (this.seenSignals.size > 200) {

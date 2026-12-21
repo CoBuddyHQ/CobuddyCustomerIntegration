@@ -20,8 +20,11 @@ import { discoveryApi, CompanionAvailabilityDay, CompanionAvailabilitySlot } fro
 import { extractErrorDetails } from '../../utils/errorHandler';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export const BookingTimeSelectScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('booking.timeSelect');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -254,7 +257,7 @@ export const BookingTimeSelectScreen = () => {
     if (selectedDay.status === 'vacation') {
       return (
         <View style={styles.noticeBanner}>
-          <Icon name="beach" size={18} color={theme.colors.primary} />
+          <Icon name="beach" size={18} color={_tc.primary} />
           <Text style={styles.noticeText}>
             {selectedDay.reason || 'Companion is on vacation for this date.'}
           </Text>
@@ -264,7 +267,7 @@ export const BookingTimeSelectScreen = () => {
     if (selectedDay.status === 'blocked_date' || selectedDay.status === 'day_off' || selectedDay.status === 'offline') {
       return (
         <View style={styles.noticeBanner}>
-          <Icon name="calendar-remove-outline" size={18} color={theme.colors.error} />
+          <Icon name="calendar-remove-outline" size={18} color={_tc.error} />
           <Text style={styles.noticeText}>
             {selectedDay.reason || 'No slots available on this date.'}
           </Text>
@@ -274,7 +277,7 @@ export const BookingTimeSelectScreen = () => {
     if (!schedulePublished && selectedDay.status === 'unscheduled_default') {
       return (
         <View style={styles.noticeBanner}>
-          <Icon name="information-outline" size={18} color={theme.colors.primary} />
+          <Icon name="information-outline" size={18} color={_tc.primary} />
           <Text style={styles.noticeText}>
             Recurring hours are not published yet; open slots remain subject to companion confirmation.
           </Text>
@@ -293,7 +296,7 @@ export const BookingTimeSelectScreen = () => {
           accessibilityRole="button"
           accessibilityLabel={t('a11yGoBack', 'Go back')}
         >
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Step 3 of 4')}</Text>
         <View style={{ width: 24 }} />
@@ -330,12 +333,12 @@ export const BookingTimeSelectScreen = () => {
 
         {loadingSlots ? (
           <View style={styles.loadingBox}>
-            <ActivityIndicator size="large" color={theme.colors.primary} />
+            <ActivityIndicator size="large" color={_tc.primary} />
             <Text style={styles.statusMuted}>Checking companion availability…</Text>
           </View>
         ) : slotsError ? (
           <View style={styles.errorBox}>
-            <Icon name="alert-circle-outline" size={28} color={theme.colors.error} />
+            <Icon name="alert-circle-outline" size={28} color={_tc.error} />
             <Text style={styles.errorText}>{slotsError}</Text>
             <TouchableOpacity
               style={styles.retryBtn}
@@ -391,7 +394,7 @@ export const BookingTimeSelectScreen = () => {
             </Text>
             {previewNotice ? (
               <View style={styles.noticeBanner}>
-                <Icon name="information-outline" size={18} color={theme.colors.primary} />
+                <Icon name="information-outline" size={18} color={_tc.primary} />
                 <Text style={styles.noticeText}>{previewNotice}</Text>
               </View>
             ) : null}
@@ -463,7 +466,7 @@ export const BookingTimeSelectScreen = () => {
           <Icon
             name="arrow-right"
             size={20}
-            color={selectedTime && !loadingSlots ? theme.colors.background : 'rgba(255,255,255,0.4)'}
+            color={selectedTime && !loadingSlots ? _tc.background : 'rgba(255,255,255,0.4)'}
           />
         </TouchableOpacity>
       </View>
@@ -471,232 +474,232 @@ export const BookingTimeSelectScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backBtn: {
-    padding: 8,
-  },
-  headerTitle: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  progressContainer: {
-    height: 3,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    width: '100%',
-  },
-  progressBar: {
-    height: '100%',
-    backgroundColor: theme.colors.primary,
-  },
-  content: {
-    padding: 24,
-    paddingBottom: 40,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 15,
-    color: theme.colors.textSecondary,
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: theme.colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: 14,
-  },
-  loadingBox: {
-    paddingVertical: 36,
-    alignItems: 'center',
-    gap: 12,
-  },
-  statusMuted: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  errorBox: {
-    marginTop: 24,
-    padding: 20,
-    borderRadius: 16,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
-    alignItems: 'center',
-    gap: 10,
-  },
-  errorText: {
-    color: theme.colors.textPrimary,
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  retryBtn: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 20,
-  },
-  retryText: {
-    color: theme.colors.background,
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  noticeBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: 'rgba(212, 175, 55, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.25)',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 14,
-  },
-  noticeText: {
-    color: theme.colors.textPrimary,
-    fontSize: 13,
-    lineHeight: 19,
-    flex: 1,
-  },
-  dateList: {
-    gap: 12,
-  },
-  dateCard: {
-    width: 68,
-    height: 80,
-    borderRadius: 16,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dateCardUnavailable: {
-    opacity: 0.5,
-  },
-  dateCardSelected: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-    opacity: 1,
-  },
-  dayName: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-    marginBottom: 4,
-  },
-  dayNumber: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  textSelected: {
-    color: theme.colors.background,
-  },
-  timeGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  timeSlot: {
-    width: '31%',
-    paddingVertical: 12,
-    paddingHorizontal: 6,
-    borderRadius: 12,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    alignItems: 'center',
-  },
-  timeSlotDisabled: {
-    opacity: 0.45,
-    backgroundColor: 'rgba(255,255,255,0.02)',
-  },
-  timeSlotSelected: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  timeText: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  timeTextDisabled: {
-    color: theme.colors.textSecondary,
-    textDecorationLine: 'line-through',
-  },
-  slotReasonText: {
-    fontSize: 10,
-    color: theme.colors.textSecondary,
-    marginTop: 2,
-  },
-  durationRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  durationBtn: {
-    flex: 1,
-    paddingVertical: 13,
-    borderRadius: 12,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    alignItems: 'center',
-  },
-  durationBtnSelected: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  durationText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  bottomBar: {
-    padding: 20,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.06)',
-    backgroundColor: theme.colors.surface,
-  },
-  nextBtn: {
-    backgroundColor: theme.colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 54,
-    borderRadius: 27,
-    gap: 8,
-  },
-  nextBtnDisabled: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  nextBtnText: {
-    color: theme.colors.background,
-    fontSize: 17,
-    fontWeight: 'bold',
-    letterSpacing: 0.4,
-  },
-  nextBtnTextDisabled: {
-    color: 'rgba(255,255,255,0.4)',
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: {
+            flex: 1,
+            backgroundColor: _tc.background,
+          },
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+          },
+          backBtn: {
+            padding: 8,
+          },
+          headerTitle: {
+            color: _tc.textSecondary,
+            fontSize: 14,
+            fontWeight: '600',
+            letterSpacing: 1,
+            textTransform: 'uppercase',
+          },
+          progressContainer: {
+            height: 3,
+            backgroundColor: _tc.subtleTint,
+            width: '100%',
+          },
+          progressBar: {
+            height: '100%',
+            backgroundColor: _tc.primary,
+          },
+          content: {
+            padding: 24,
+            paddingBottom: 40,
+          },
+          title: {
+            fontSize: 28,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginBottom: 8,
+          },
+          subtitle: {
+            fontSize: 15,
+            color: _tc.textSecondary,
+            marginBottom: 24,
+          },
+          sectionTitle: {
+            fontSize: 13,
+            fontWeight: 'bold',
+            color: _tc.textSecondary,
+            textTransform: 'uppercase',
+            letterSpacing: 1,
+            marginBottom: 14,
+          },
+          loadingBox: {
+            paddingVertical: 36,
+            alignItems: 'center',
+            gap: 12,
+          },
+          statusMuted: {
+            color: _tc.textSecondary,
+            fontSize: 14,
+            lineHeight: 20,
+          },
+          errorBox: {
+            marginTop: 24,
+            padding: 20,
+            borderRadius: 16,
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: 'rgba(239, 68, 68, 0.3)',
+            alignItems: 'center',
+            gap: 10,
+          },
+          errorText: {
+            color: _tc.textPrimary,
+            fontSize: 14,
+            textAlign: 'center',
+            lineHeight: 20,
+          },
+          retryBtn: {
+            backgroundColor: _tc.primary,
+            paddingHorizontal: 20,
+            paddingVertical: 10,
+            borderRadius: 20,
+          },
+          retryText: {
+            color: _tc.background,
+            fontWeight: '700',
+            fontSize: 14,
+          },
+          noticeBanner: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            backgroundColor: 'rgba(212, 175, 55, 0.1)',
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.25)',
+            borderRadius: 12,
+            padding: 12,
+            marginBottom: 14,
+          },
+          noticeText: {
+            color: _tc.textPrimary,
+            fontSize: 13,
+            lineHeight: 19,
+            flex: 1,
+          },
+          dateList: {
+            gap: 12,
+          },
+          dateCard: {
+            width: 68,
+            height: 80,
+            borderRadius: 16,
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          dateCardUnavailable: {
+            opacity: 0.5,
+          },
+          dateCardSelected: {
+            backgroundColor: _tc.primary,
+            borderColor: _tc.primary,
+            opacity: 1,
+          },
+          dayName: {
+            fontSize: 12,
+            color: _tc.textSecondary,
+            marginBottom: 4,
+          },
+          dayNumber: {
+            fontSize: 20,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          textSelected: {
+            color: _tc.background,
+          },
+          timeGrid: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: 10,
+          },
+          timeSlot: {
+            width: '31%',
+            paddingVertical: 12,
+            paddingHorizontal: 6,
+            borderRadius: 12,
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+            alignItems: 'center',
+          },
+          timeSlotDisabled: {
+            opacity: 0.45,
+            backgroundColor: _tc.subtleTint,
+          },
+          timeSlotSelected: {
+            backgroundColor: _tc.primary,
+            borderColor: _tc.primary,
+          },
+          timeText: {
+            fontSize: 13,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          timeTextDisabled: {
+            color: _tc.textSecondary,
+            textDecorationLine: 'line-through',
+          },
+          slotReasonText: {
+            fontSize: 10,
+            color: _tc.textSecondary,
+            marginTop: 2,
+          },
+          durationRow: {
+            flexDirection: 'row',
+            gap: 10,
+          },
+          durationBtn: {
+            flex: 1,
+            paddingVertical: 13,
+            borderRadius: 12,
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+            alignItems: 'center',
+          },
+          durationBtnSelected: {
+            backgroundColor: _tc.primary,
+            borderColor: _tc.primary,
+          },
+          durationText: {
+            fontSize: 14,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          bottomBar: {
+            padding: 20,
+            borderTopWidth: 1,
+            borderTopColor: _tc.hairline,
+            backgroundColor: _tc.surface,
+          },
+          nextBtn: {
+            backgroundColor: _tc.primary,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            height: 54,
+            borderRadius: 27,
+            gap: 8,
+          },
+          nextBtnDisabled: {
+            backgroundColor: _tc.subtleTint,
+          },
+          nextBtnText: {
+            color: _tc.background,
+            fontSize: 17,
+            fontWeight: 'bold',
+            letterSpacing: 0.4,
+          },
+          nextBtnTextDisabled: {
+            color: 'rgba(255,255,255,0.4)',
+          },
+        });

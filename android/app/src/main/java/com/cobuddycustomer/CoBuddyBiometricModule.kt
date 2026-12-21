@@ -5,6 +5,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -55,11 +56,19 @@ class CoBuddyBiometricModule(
   @ReactMethod
   fun authenticate(title: String, subtitle: String, promise: Promise) {
     val activity = reactContext.currentActivity
-    if (activity !is FragmentActivity) {
+    if (activity !is FragmentActivity || activity.isFinishing || activity.isDestroyed) {
       val result = Arguments.createMap()
       result.putBoolean("success", false)
       result.putString("code", "NO_ACTIVITY")
       result.putString("error", "Biometric prompt requires an active app screen.")
+      promise.resolve(result)
+      return
+    }
+    if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+      val result = Arguments.createMap()
+      result.putBoolean("success", false)
+      result.putString("code", "ACTIVITY_NOT_READY")
+      result.putString("error", "App screen is still opening. Tap Unlock to try again.")
       promise.resolve(result)
       return
     }
@@ -144,7 +153,8 @@ class CoBuddyBiometricModule(
   }
 
   @ReactMethod
-  fun setSecureScreen(enabled: Boolean, promise: Promise) {
+  fun setSecureScreen(_enabled: Boolean, promise: Promise) {
+    // Screenshot blocking (FLAG_SECURE) is intentionally disabled in KoBuddy so users can capture screenshots freely.
     val activity = reactContext.currentActivity
     if (activity == null) {
       promise.resolve(false)
@@ -152,11 +162,7 @@ class CoBuddyBiometricModule(
     }
     UiThreadUtil.runOnUiThread {
       try {
-        if (enabled) {
-          activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
-          activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
+        activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         promise.resolve(true)
       } catch (_: Throwable) {
         promise.resolve(false)

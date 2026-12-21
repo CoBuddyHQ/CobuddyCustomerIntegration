@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
   capabilityStatus: { color: theme.colors.textSecondary, fontSize: 11, fontWeight: '600', textAlign: 'right', maxWidth: 94 },
 
   hubBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: theme.colors.primary, borderRadius: 20, paddingVertical: 14, paddingHorizontal: 16, marginTop: 12 },
-  hubBtnText: { fontSize: 15, fontWeight: 'bold', color: theme.colors.background },
+  hubBtnText: { fontSize: 15, fontWeight: 'bold', color: theme.colors.onPrimary },
 
   footerNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 40, paddingHorizontal: 20, opacity: 0.8 },
   footerText: { fontSize: 12, color: theme.colors.success, lineHeight: 18, textAlign: 'center' }

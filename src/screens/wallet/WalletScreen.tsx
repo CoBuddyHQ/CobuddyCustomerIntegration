@@ -15,10 +15,11 @@ import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ActivityIndicator } from 'react-native';
 import { isTransactionSettled } from '../../utils/walletPresentation';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-
-
-export const WalletScreen = () => { 
+export const WalletScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('wallet.wallet');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -99,7 +100,7 @@ export const WalletScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       
       <View style={styles.header}>
@@ -108,7 +109,7 @@ export const WalletScreen = () => {
           onPress={() => smartGoBack()}
           activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}
         >
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'My Wallet')}</Text>
         <View style={styles.backBtn} /> 
@@ -118,7 +119,7 @@ export const WalletScreen = () => {
 
         {isLoading ? (
           <View style={styles.walletStatus}>
-            <ActivityIndicator color={theme.colors.primary} />
+            <ActivityIndicator color={_tc.primary} />
             <Text style={styles.walletStatusText}>Loading your wallet…</Text>
           </View>
         ) : loadFailed ? (
@@ -138,13 +139,13 @@ export const WalletScreen = () => {
 
           <View style={styles.statsContainer}>
             <View style={styles.statBadgeNeutral}>
-              <Icon name="shield-check-outline" size={14} color={theme.colors.primary} />
+              <Icon name="shield-check-outline" size={14} color={_tc.primary} />
               <Text style={styles.statBadgeNeutralText}>
                 Escrow Held: ₹{Number(wallet?.escrowHeld ?? 0).toLocaleString('en-IN')}
               </Text>
             </View>
             <View style={styles.statBadgeNeutral}>
-              <Icon name="cash-refund" size={14} color={theme.colors.success} />
+              <Icon name="cash-refund" size={14} color={_tc.success} />
               <Text style={styles.statBadgeNeutralText}>
                 Pending Refunds: ₹{Number(wallet?.pendingRefund ?? wallet?.pendingRefunds ?? 0).toLocaleString('en-IN')}
               </Text>
@@ -157,9 +158,9 @@ export const WalletScreen = () => {
               activeOpacity={0.8}
               onPress={() => navigation.navigate('KYCStack')} accessibilityRole="button" accessibilityLabel={t('a11yWalletRestrictedTo10000L', 'Wallet restricted to ₹10,000 l...')}
             >
-              <Icon name="alert-circle-outline" size={16} color={theme.colors.error} />
+              <Icon name="alert-circle-outline" size={16} color={_tc.error} />
               <Text style={styles.kycWarningText}>{t('kycWarning', 'Wallet restricted to ₹10,000 limit. Complete KYC to upgrade.')}</Text>
-              <Icon name="chevron-right" size={16} color={theme.colors.error} />
+              <Icon name="chevron-right" size={16} color={_tc.error} />
             </TouchableOpacity>
           )}
         </View>
@@ -168,14 +169,14 @@ export const WalletScreen = () => {
         <View style={styles.actionsRow}>
           <TouchableOpacity style={styles.actionBtn} activeOpacity={0.8} onPress={() => navigation.navigate('AddMoneyScreen')} accessibilityRole="button" accessibilityLabel={t('a11yAddMoney', 'Add Money')}>
             <View style={styles.actionIconBox}>
-              <Icon name="plus" size={24} color={theme.colors.primary} />
+              <Icon name="plus" size={24} color={_tc.primary} />
             </View>
             <Text style={styles.actionLabel}>{t('addMoney', 'Add Money')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.actionBtn} activeOpacity={0.8} onPress={() => Alert.alert(t('alertTitleAutoReload', 'Auto-Reload'), t('alertMsgThisfeaturewillbeava', 'This feature will be available in V2.'))} accessibilityRole="button" accessibilityLabel={t('a11yAutoReload', 'Auto-Reload')}>
             <View style={styles.actionIconBoxV2}>
-              <Icon name="autorenew" size={24} color={theme.colors.textSecondary} />
+              <Icon name="autorenew" size={24} color={_tc.textSecondary} />
             </View>
             <Text style={styles.actionLabel}>{t('autoReload', 'Auto-Reload')}</Text>
             <View style={styles.v2Badge}><Text style={styles.v2BadgeText}>{t('v2', 'V2')}</Text></View>
@@ -183,7 +184,7 @@ export const WalletScreen = () => {
 
             <TouchableOpacity style={styles.actionBtn} activeOpacity={0.8} onPress={() => navigation.navigate('WithdrawMoneyScreen')} accessibilityRole="button" accessibilityLabel={t('a11yWithdraw', 'Withdraw')}>
               <View style={styles.actionIconBoxSecondary}>
-                <Icon name="bank-transfer" size={24} color={theme.colors.textPrimary} />
+                <Icon name="bank-transfer" size={24} color={_tc.textPrimary} />
               </View>
               <Text style={styles.actionLabel}>{t('withdraw', 'Withdraw')}</Text>
             </TouchableOpacity>
@@ -192,13 +193,13 @@ export const WalletScreen = () => {
         
         <TouchableOpacity style={styles.paymentCard} activeOpacity={0.8} onPress={() => navigation.navigate('PaymentMethodsScreen')} accessibilityRole="button" accessibilityLabel={t('a11yViewPaymentMethods', 'View payment methods')}>
           <View style={styles.paymentIconWrap}>
-            <Icon name="credit-card-outline" size={22} color={theme.colors.primary} />
+            <Icon name="credit-card-outline" size={22} color={_tc.primary} />
           </View>
           <View style={styles.paymentMeta}>
             <Text style={styles.paymentTitle}>{t('paymentMethodsTitle', 'Payment Methods')}</Text>
             <Text style={styles.paymentSub}>{t('paymentMethodsSub', 'Manage saved Cards & UPI')}</Text>
           </View>
-          <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
+          <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
         </TouchableOpacity>
 
         
@@ -207,7 +208,7 @@ export const WalletScreen = () => {
             <View style={{ flex: 1, paddingRight: 12 }}>
               <Text style={styles.sectionTitle}>{t('recentTransactions', 'Recent Transactions')}</Text>
               <TouchableOpacity style={styles.downloadRow} onPress={handleShareStatement} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yDownloadStatement', 'Download Statement')}>
-                <Icon name="download" size={14} color={theme.colors.primary} />
+                <Icon name="download" size={14} color={_tc.primary} />
                 <Text style={styles.downloadText}>{t('downloadStatement', 'Download Statement')}</Text>
               </TouchableOpacity>
             </View>
@@ -222,7 +223,7 @@ export const WalletScreen = () => {
                 <Icon 
                   name={tx.isRefund ? "arrow-u-left-top" : tx.positive ? "arrow-bottom-left" : "arrow-top-right"} 
                   size={18} 
-                  color={tx.isRefund ? theme.colors.warning : tx.positive ? theme.colors.success : theme.colors.error} 
+                  color={tx.isRefund ? _tc.warning : tx.positive ? _tc.success : _tc.error} 
                 />
               </View>
               <View style={styles.txItemMeta}>
@@ -240,7 +241,7 @@ export const WalletScreen = () => {
 
         
         <View style={styles.trustFooter}>
-          <Icon name="shield-lock-outline" size={16} color={theme.colors.primary} />
+          <Icon name="shield-lock-outline" size={16} color={_tc.primary} />
           <Text style={styles.trustFooterText}>Secured by CoBuddy Wallet Ledger</Text>
         </View>
         <Text style={styles.trustSubtext}>Instant top-ups, cancellation refunds, and withdrawals are tracked live on your account.</Text>
@@ -250,87 +251,87 @@ export const WalletScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  walletStatus: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  walletStatusText: { color: theme.colors.textSecondary },
-  walletErrorText: { color: theme.colors.error, textAlign: 'center', padding: 12 },
-  
-  // Header
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          walletStatus: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+          walletStatusText: { color: _tc.textSecondary },
+          walletErrorText: { color: _tc.error, textAlign: 'center', padding: 12 },
+          
+          // Header
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
 
-  scrollContent: { padding: 16, paddingBottom: 40, gap: 20 },
+          scrollContent: { padding: 16, paddingBottom: 40, gap: 20 },
 
-  // Hero Card
-  heroCard: { 
-    backgroundColor: theme.colors.surface, 
-    borderRadius: 24, 
-    padding: 24, 
-    alignItems: 'center', 
-    borderWidth: 1, 
-    borderColor: 'rgba(212, 175, 55, 0.2)',
-    overflow: 'hidden'
-  },
-  heroGlow: { position: 'absolute', top: -50, left: '20%', width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(212,175,55,0.1)' },
-  heroSubtitle: { fontSize: 13, color: theme.colors.textSecondary, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 },
-  balanceRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  currencySymbol: { fontSize: 24, color: theme.colors.primary, fontWeight: 'bold', marginTop: 4, marginRight: 4 },
-  balanceText: { fontSize: 48, fontWeight: 'bold', color: theme.colors.textPrimary },
-  
-  statsContainer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 16 },
-  statBadgeWarning: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(245, 158, 11, 0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.2)' },
-  statBadgeWarningText: { fontSize: 12, color: theme.colors.warning, fontWeight: '600' },
-  statBadgeNeutral: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255, 255, 255, 0.05)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.1)' },
-  statBadgeNeutralText: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '600' },
+          // Hero Card
+          heroCard: { 
+            backgroundColor: _tc.surface, 
+            borderRadius: 24, 
+            padding: 24, 
+            alignItems: 'center', 
+            borderWidth: 1, 
+            borderColor: 'rgba(212, 175, 55, 0.2)',
+            overflow: 'hidden'
+          },
+          heroGlow: { position: 'absolute', top: -50, left: '20%', width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(212,175,55,0.1)' },
+          heroSubtitle: { fontSize: 13, color: _tc.textSecondary, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 },
+          balanceRow: { flexDirection: 'row', alignItems: 'flex-start' },
+          currencySymbol: { fontSize: 24, color: _tc.primary, fontWeight: 'bold', marginTop: 4, marginRight: 4 },
+          balanceText: { fontSize: 48, fontWeight: 'bold', color: _tc.textPrimary },
+          
+          statsContainer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 16 },
+          statBadgeWarning: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(245, 158, 11, 0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.2)' },
+          statBadgeWarningText: { fontSize: 12, color: _tc.warning, fontWeight: '600' },
+          statBadgeNeutral: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: _tc.subtleTint, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: _tc.hairline },
+          statBadgeNeutralText: { fontSize: 12, color: _tc.textSecondary, fontWeight: '600' },
 
-  kycWarningBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(239, 68, 68, 0.1)', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.3)', marginTop: 16, width: '100%', gap: 8 },
-  kycWarningText: { flex: 1, fontSize: 12, color: theme.colors.error, fontWeight: '500' },
+          kycWarningBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(239, 68, 68, 0.1)', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.3)', marginTop: 16, width: '100%', gap: 8 },
+          kycWarningText: { flex: 1, fontSize: 12, color: _tc.error, fontWeight: '500' },
 
-  // Actions Row
-  actionsRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  actionBtn: { flex: 1, alignItems: 'center', backgroundColor: theme.colors.surface, paddingVertical: 16, borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border, position: 'relative' },
-  actionIconBox: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
-  actionIconBoxV2: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255, 255, 255, 0.05)', justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
-  actionIconBoxSecondary: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255, 255, 255, 0.05)', justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
-  actionLabel: { fontSize: 12, fontWeight: '600', color: theme.colors.textPrimary },
-  v2Badge: { position: 'absolute', top: 10, right: 10, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8 },
-  v2BadgeText: { fontSize: 9, fontWeight: 'bold', color: theme.colors.textSecondary },
+          // Actions Row
+          actionsRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+          actionBtn: { flex: 1, alignItems: 'center', backgroundColor: _tc.surface, paddingVertical: 16, borderRadius: 20, borderWidth: 1, borderColor: _tc.border, position: 'relative' },
+          actionIconBox: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
+          actionIconBoxV2: { width: 48, height: 48, borderRadius: 24, backgroundColor: _tc.subtleTint, justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
+          actionIconBoxSecondary: { width: 48, height: 48, borderRadius: 24, backgroundColor: _tc.subtleTint, justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
+          actionLabel: { fontSize: 12, fontWeight: '600', color: _tc.textPrimary },
+          v2Badge: { position: 'absolute', top: 10, right: 10, backgroundColor: _tc.surface, borderWidth: 1, borderColor: _tc.border, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8 },
+          v2BadgeText: { fontSize: 9, fontWeight: 'bold', color: _tc.textSecondary },
 
-  // Payment Bridge
-  paymentCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: theme.colors.surface, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: theme.colors.border },
-  paymentIconWrap: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center' },
-  paymentMeta: { flex: 1 },
-  paymentTitle: { fontSize: 15, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 2 },
-  paymentSub: { fontSize: 12, color: theme.colors.textSecondary },
+          // Payment Bridge
+          paymentCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: _tc.surface, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: _tc.border },
+          paymentIconWrap: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center' },
+          paymentMeta: { flex: 1 },
+          paymentTitle: { fontSize: 15, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 2 },
+          paymentSub: { fontSize: 12, color: _tc.textSecondary },
 
-  // Transactions
-  txCard: { backgroundColor: theme.colors.surface, borderRadius: 24, padding: 20, borderWidth: 1, borderColor: theme.colors.border },
-  txHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
-  sectionTitle: { fontSize: 15, fontWeight: 'bold', color: theme.colors.textPrimary },
-  downloadRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  downloadText: { fontSize: 12, color: theme.colors.primary, fontWeight: '500' },
-  viewAllText: { fontSize: 13, color: theme.colors.primary, fontWeight: '600', marginTop: 2 },
-  
-  txItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 14 },
-  txBorder: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  txIconWrap: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center' },
-  txIconWrapPos: { backgroundColor: 'rgba(16, 185, 129, 0.1)' }, // Success Green bg
-  txIconWrapNeg: { backgroundColor: 'rgba(239, 68, 68, 0.1)' }, // Error Red bg
-  txIconWrapRefund: { backgroundColor: 'rgba(245, 158, 11, 0.1)' }, // Warning Orange bg
-  
-  txItemMeta: { flex: 1 },
-  txItemTitle: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 2 },
-  txItemDate: { fontSize: 11, color: theme.colors.textSecondary },
-  
-  txItemAmount: { fontSize: 14, fontWeight: 'bold' },
-  txAmountPos: { color: theme.colors.success },
-  txAmountNeg: { color: theme.colors.textPrimary },
-  txAmountRefund: { color: theme.colors.warning },
+          // Transactions
+          txCard: { backgroundColor: _tc.surface, borderRadius: 24, padding: 20, borderWidth: 1, borderColor: _tc.border },
+          txHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
+          sectionTitle: { fontSize: 15, fontWeight: 'bold', color: _tc.textPrimary },
+          downloadRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+          downloadText: { fontSize: 12, color: _tc.primary, fontWeight: '500' },
+          viewAllText: { fontSize: 13, color: _tc.primary, fontWeight: '600', marginTop: 2 },
+          
+          txItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 14 },
+          txBorder: { borderBottomWidth: 1, borderBottomColor: _tc.border },
+          txIconWrap: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center' },
+          txIconWrapPos: { backgroundColor: 'rgba(16, 185, 129, 0.1)' }, // Success Green bg
+          txIconWrapNeg: { backgroundColor: 'rgba(239, 68, 68, 0.1)' }, // Error Red bg
+          txIconWrapRefund: { backgroundColor: 'rgba(245, 158, 11, 0.1)' }, // Warning Orange bg
+          
+          txItemMeta: { flex: 1 },
+          txItemTitle: { fontSize: 14, fontWeight: '600', color: _tc.textPrimary, marginBottom: 2 },
+          txItemDate: { fontSize: 11, color: _tc.textSecondary },
+          
+          txItemAmount: { fontSize: 14, fontWeight: 'bold' },
+          txAmountPos: { color: _tc.success },
+          txAmountNeg: { color: _tc.textPrimary },
+          txAmountRefund: { color: _tc.warning },
 
-  // Footer
-  trustFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 10 },
-  trustFooterText: { fontSize: 12, fontWeight: '600', color: theme.colors.textSecondary },
-  trustSubtext: { fontSize: 11, color: theme.colors.textSecondary, textAlign: 'center', marginTop: 4, paddingHorizontal: 20, opacity: 0.7, lineHeight: 16 }
-});
+          // Footer
+          trustFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 10 },
+          trustFooterText: { fontSize: 12, fontWeight: '600', color: _tc.textSecondary },
+          trustSubtext: { fontSize: 11, color: _tc.textSecondary, textAlign: 'center', marginTop: 4, paddingHorizontal: 20, opacity: 0.7, lineHeight: 16 }
+        });

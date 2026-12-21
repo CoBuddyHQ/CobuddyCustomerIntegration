@@ -36,6 +36,7 @@ import { useAuthStore } from '../../store/slices/authStore';
 import { useUserPreferencesStore } from '../../store/slices/userPreferencesStore';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 interface StagedPhotoPreview {
   uri: string;
@@ -45,6 +46,8 @@ interface StagedPhotoPreview {
 }
 
 export const EditProfileScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('profile.edit');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -409,7 +412,7 @@ export const EditProfileScreen = () => {
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <ActivityIndicator
           size="large"
-          color={theme.colors.primary}
+          color={_tc.primary}
           style={{ flex: 1, alignSelf: 'center' }}
         />
       </SafeAreaView>
@@ -418,7 +421,7 @@ export const EditProfileScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity
@@ -428,7 +431,7 @@ export const EditProfileScreen = () => {
           accessibilityRole="button"
           accessibilityLabel={t('a11yGoBack', 'Go back')}
         >
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('title', 'Edit Profile')}</Text>
         <TouchableOpacity
@@ -460,13 +463,13 @@ export const EditProfileScreen = () => {
         >
           {profileLoadError ? (
             <View accessibilityRole="alert" style={styles.errorBanner}>
-              <Text style={{ color: theme.colors.error, fontSize: 13 }}>{profileLoadError}</Text>
+              <Text style={{ color: _tc.error, fontSize: 13 }}>{profileLoadError}</Text>
               <TouchableOpacity
                 onPress={() => void loadProfileFromServer(true)}
                 style={{ marginTop: 8 }}
                 accessibilityRole="button"
               >
-                <Text style={{ color: theme.colors.primary, fontWeight: '600' }}>
+                <Text style={{ color: _tc.primary, fontWeight: '600' }}>
                   Tap to reload profile
                 </Text>
               </TouchableOpacity>
@@ -475,10 +478,10 @@ export const EditProfileScreen = () => {
 
           {pendingSync && !profileLoadError ? (
             <View accessibilityRole="alert" style={styles.pendingBanner}>
-              <Text style={{ color: theme.colors.warning, fontWeight: '700', fontSize: 13 }}>
+              <Text style={{ color: _tc.warning, fontWeight: '700', fontSize: 13 }}>
                 Pending Server Sync
               </Text>
-              <Text style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: 4 }}>
+              <Text style={{ color: _tc.textSecondary, fontSize: 12, marginTop: 4 }}>
                 Offline edits saved ({new Date(pendingSync.updatedAt).toLocaleTimeString()}). Tap Save
                 to confirm with the server.
               </Text>
@@ -500,11 +503,11 @@ export const EditProfileScreen = () => {
                     {
                       justifyContent: 'center',
                       alignItems: 'center',
-                      backgroundColor: theme.colors.surface,
+                      backgroundColor: _tc.surface,
                     },
                   ]}
                 >
-                  <Icon name="account" size={48} color={theme.colors.textSecondary} />
+                  <Icon name="account" size={48} color={_tc.textSecondary} />
                 </View>
               )}
               <TouchableOpacity
@@ -515,9 +518,9 @@ export const EditProfileScreen = () => {
                 accessibilityLabel={t('a11yCamera', 'Change profile photo')}
               >
                 {isUploadingPhoto ? (
-                  <ActivityIndicator size="small" color={theme.colors.surface} />
+                  <ActivityIndicator size="small" color={_tc.surface} />
                 ) : (
-                  <Icon name="camera" size={16} color={theme.colors.surface} />
+                  <Icon name="camera" size={16} color={_tc.surface} />
                 )}
               </TouchableOpacity>
             </View>
@@ -564,7 +567,7 @@ export const EditProfileScreen = () => {
                     disabled={isUploadingPhoto || isSaving}
                     accessibilityRole="button"
                   >
-                    <Text style={[styles.photoActionText, { color: theme.colors.error }]}>
+                    <Text style={[styles.photoActionText, { color: _tc.error }]}>
                       Cancel
                     </Text>
                   </TouchableOpacity>
@@ -590,7 +593,7 @@ export const EditProfileScreen = () => {
                 value={form.name}
                 onChangeText={(v) => updateForm('name', v)}
                 placeholder={t('placeholder.FirstName', 'First Name')}
-                placeholderTextColor={theme.colors.textSecondary}
+                placeholderTextColor={_tc.textSecondary}
               />
             </View>
 
@@ -601,7 +604,7 @@ export const EditProfileScreen = () => {
                 value={form.bio}
                 onChangeText={(v) => updateForm('bio', v)}
                 placeholder={t('placeholder.SaySomethingAbo', 'Say something about yourself...')}
-                placeholderTextColor={theme.colors.textSecondary}
+                placeholderTextColor={_tc.textSecondary}
                 multiline
                 maxLength={300}
                 textAlignVertical="top"
@@ -625,13 +628,13 @@ export const EditProfileScreen = () => {
                 <Icon
                   name="map-marker-outline"
                   size={20}
-                  color={theme.colors.textSecondary}
+                  color={_tc.textSecondary}
                   style={styles.inputIcon}
                 />
                 <Text style={[styles.iconInput, { paddingVertical: 0, paddingRight: 0 }]}>
                   {form.city || t('selectLocation', 'Select Location')}
                 </Text>
-                <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
+                <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
               </TouchableOpacity>
             </View>
           </View>
@@ -647,7 +650,7 @@ export const EditProfileScreen = () => {
                 accessibilityRole="button"
                 accessibilityLabel={t('a11yEdit', 'Edit')}
               >
-                <Icon name="pencil" size={16} color={theme.colors.primary} />
+                <Icon name="pencil" size={16} color={_tc.primary} />
               </TouchableOpacity>
             </View>
 
@@ -669,7 +672,7 @@ export const EditProfileScreen = () => {
                   ? form.languages.join(', ')
                   : t('selectLanguages', 'Select Languages')}
               </Text>
-              <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
+              <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -689,7 +692,7 @@ export const EditProfileScreen = () => {
                 accessibilityRole="button"
                 accessibilityLabel={t('a11yEdit', 'Edit')}
               >
-                <Icon name="pencil" size={16} color={theme.colors.primary} />
+                <Icon name="pencil" size={16} color={_tc.primary} />
               </TouchableOpacity>
             </View>
 
@@ -697,7 +700,7 @@ export const EditProfileScreen = () => {
               {form.interests.map((item) => (
                 <View key={item.id} style={[styles.tile, styles.tileActive]}>
                   <View style={styles.tileIconWrap}>
-                    <Icon name={item.icon} size={20} color={theme.colors.primary} />
+                    <Icon name={item.icon} size={20} color={_tc.primary} />
                   </View>
                   <Text style={[styles.tileLabel, styles.tileLabelActive]}>{item.label}</Text>
                 </View>
@@ -712,7 +715,7 @@ export const EditProfileScreen = () => {
               </Text>
               {user?.kycStatus === 'verified' && (
                 <View style={styles.kycBadge}>
-                  <Icon name="shield-check" size={12} color={theme.colors.success} />
+                  <Icon name="shield-check" size={12} color={_tc.success} />
                   <Text style={styles.kycBadgeText}>{t('kycVerified', 'KYC Verified')}</Text>
                 </View>
               )}
@@ -722,7 +725,7 @@ export const EditProfileScreen = () => {
               <View style={styles.lockedRow}>
                 <Text style={styles.lockedLabel}>{t('gender', 'Gender')}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Icon name="lock" size={14} color={theme.colors.textSecondary} />
+                  <Icon name="lock" size={14} color={_tc.textSecondary} />
                   <Text style={styles.lockedValue}>{user?.gender || t('notSet', '—')}</Text>
                 </View>
               </View>
@@ -730,7 +733,7 @@ export const EditProfileScreen = () => {
               <View style={styles.lockedRow}>
                 <Text style={styles.lockedLabel}>{t('age', 'Age')}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Icon name="lock" size={14} color={theme.colors.textSecondary} />
+                  <Icon name="lock" size={14} color={_tc.textSecondary} />
                   <Text style={styles.lockedValue}>
                     {user?.age ? `${user.age} ${t('units.yrs', 'yrs')}` : t('notSet', '—')}
                   </Text>
@@ -761,7 +764,7 @@ export const EditProfileScreen = () => {
             accessibilityRole="button"
           >
             <View style={styles.sheetIconBox}>
-              <Icon name="camera-outline" size={22} color={theme.colors.primary} />
+              <Icon name="camera-outline" size={22} color={_tc.primary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.sheetActionTitle}>Take Photo</Text>
@@ -775,7 +778,7 @@ export const EditProfileScreen = () => {
             accessibilityRole="button"
           >
             <View style={styles.sheetIconBox}>
-              <Icon name="image-outline" size={22} color={theme.colors.primary} />
+              <Icon name="image-outline" size={22} color={_tc.primary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.sheetActionTitle}>Choose from Photos</Text>
@@ -788,235 +791,235 @@ export const EditProfileScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    height: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  saveHeaderBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: 'rgba(212,175,55,0.1)',
-    borderRadius: 12,
-  },
-  saveHeaderBtnText: { fontSize: 14, fontWeight: 'bold', color: theme.colors.primary },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            height: 60,
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          saveHeaderBtn: {
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            backgroundColor: 'rgba(212,175,55,0.1)',
+            borderRadius: 12,
+          },
+          saveHeaderBtnText: { fontSize: 14, fontWeight: 'bold', color: _tc.primary },
 
-  scrollContent: { padding: 16, paddingBottom: 40 },
+          scrollContent: { padding: 16, paddingBottom: 40 },
 
-  errorBanner: {
-    backgroundColor: 'rgba(239,68,68,0.12)',
-    borderWidth: 1,
-    borderColor: theme.colors.error,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 16,
-  },
-  pendingBanner: {
-    backgroundColor: 'rgba(245,158,11,0.12)',
-    borderWidth: 1,
-    borderColor: theme.colors.warning,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 16,
-  },
+          errorBanner: {
+            backgroundColor: 'rgba(239,68,68,0.12)',
+            borderWidth: 1,
+            borderColor: _tc.error,
+            borderRadius: 12,
+            padding: 12,
+            marginBottom: 16,
+          },
+          pendingBanner: {
+            backgroundColor: 'rgba(245,158,11,0.12)',
+            borderWidth: 1,
+            borderColor: _tc.warning,
+            borderRadius: 12,
+            padding: 12,
+            marginBottom: 16,
+          },
 
-  avatarSection: { alignItems: 'center', marginBottom: 32, marginTop: 10 },
-  avatarWrap: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 2,
-    borderColor: theme.colors.primary,
-    marginBottom: 12,
-    position: 'relative',
-  },
-  avatar: { width: '100%', height: '100%', borderRadius: 50 },
-  editAvatarBtn: {
-    position: 'absolute',
-    bottom: -4,
-    right: -4,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: theme.colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: theme.colors.background,
-  },
-  avatarSub: { fontSize: 12, color: theme.colors.primary, fontWeight: '600' },
-  stagedPhotoControls: { alignItems: 'center', width: '100%', gap: 8 },
-  previewBadgeText: { fontSize: 12, color: theme.colors.primary, fontWeight: '600' },
-  progressTrack: {
-    width: 180,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    overflow: 'hidden',
-  },
-  progressFill: { height: '100%', backgroundColor: theme.colors.primary },
-  photoErrorText: {
-    fontSize: 12,
-    color: theme.colors.error,
-    textAlign: 'center',
-    paddingHorizontal: 16,
-  },
-  photoActionRow: { flexDirection: 'row', gap: 10, marginTop: 2 },
-  photoActionBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 10,
-    backgroundColor: 'rgba(212,175,55,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(212,175,55,0.35)',
-  },
-  photoCancelBtn: {
-    backgroundColor: 'rgba(239,68,68,0.1)',
-    borderColor: 'rgba(239,68,68,0.35)',
-  },
-  photoActionText: { fontSize: 12, fontWeight: '700', color: theme.colors.primary },
+          avatarSection: { alignItems: 'center', marginBottom: 32, marginTop: 10 },
+          avatarWrap: {
+            width: 100,
+            height: 100,
+            borderRadius: 50,
+            backgroundColor: _tc.surface,
+            borderWidth: 2,
+            borderColor: _tc.primary,
+            marginBottom: 12,
+            position: 'relative',
+          },
+          avatar: { width: '100%', height: '100%', borderRadius: 50 },
+          editAvatarBtn: {
+            position: 'absolute',
+            bottom: -4,
+            right: -4,
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            backgroundColor: _tc.primary,
+            justifyContent: 'center',
+            alignItems: 'center',
+            borderWidth: 2,
+            borderColor: _tc.background,
+          },
+          avatarSub: { fontSize: 12, color: _tc.primary, fontWeight: '600' },
+          stagedPhotoControls: { alignItems: 'center', width: '100%', gap: 8 },
+          previewBadgeText: { fontSize: 12, color: _tc.primary, fontWeight: '600' },
+          progressTrack: {
+            width: 180,
+            height: 5,
+            borderRadius: 3,
+            backgroundColor: _tc.subtleTint,
+            overflow: 'hidden',
+          },
+          progressFill: { height: '100%', backgroundColor: _tc.primary },
+          photoErrorText: {
+            fontSize: 12,
+            color: _tc.error,
+            textAlign: 'center',
+            paddingHorizontal: 16,
+          },
+          photoActionRow: { flexDirection: 'row', gap: 10, marginTop: 2 },
+          photoActionBtn: {
+            paddingHorizontal: 14,
+            paddingVertical: 7,
+            borderRadius: 10,
+            backgroundColor: 'rgba(212,175,55,0.12)',
+            borderWidth: 1,
+            borderColor: 'rgba(212,175,55,0.35)',
+          },
+          photoCancelBtn: {
+            backgroundColor: 'rgba(239,68,68,0.1)',
+            borderColor: 'rgba(239,68,68,0.35)',
+          },
+          photoActionText: { fontSize: 12, fontWeight: '700', color: _tc.primary },
 
-  formSection: { marginBottom: 32 },
-  sectionTitle: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    color: theme.colors.textSecondary,
-    letterSpacing: 1,
-    marginBottom: 16,
-  },
-  rowHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  editIconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(212,175,55,0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: -6,
-  },
+          formSection: { marginBottom: 32 },
+          sectionTitle: {
+            fontSize: 11,
+            fontWeight: 'bold',
+            color: _tc.textSecondary,
+            letterSpacing: 1,
+            marginBottom: 16,
+          },
+          rowHeader: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 12,
+          },
+          editIconBtn: {
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            backgroundColor: 'rgba(212,175,55,0.1)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginTop: -6,
+          },
 
-  inputBlock: { marginBottom: 16 },
-  inputLabel: { fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 8 },
-  input: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 15,
-    color: theme.colors.textPrimary,
-  },
+          inputBlock: { marginBottom: 16 },
+          inputLabel: { fontSize: 13, fontWeight: '600', color: _tc.textPrimary, marginBottom: 8 },
+          input: {
+            backgroundColor: _tc.surface,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            paddingHorizontal: 16,
+            paddingVertical: 14,
+            fontSize: 15,
+            color: _tc.textPrimary,
+          },
 
-  iconInputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    overflow: 'hidden',
-  },
-  inputIcon: { paddingHorizontal: 12 },
-  iconInput: { flex: 1, paddingVertical: 14, paddingRight: 16, fontSize: 15, color: theme.colors.textPrimary },
+          iconInputWrap: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: _tc.surface,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            overflow: 'hidden',
+          },
+          inputIcon: { paddingHorizontal: 12 },
+          iconInput: { flex: 1, paddingVertical: 14, paddingRight: 16, fontSize: 15, color: _tc.textPrimary },
 
-  textArea: { height: 100 },
-  helperText: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 6, marginLeft: 4 },
+          textArea: { height: 100 },
+          helperText: { fontSize: 11, color: _tc.textSecondary, marginTop: 6, marginLeft: 4 },
 
-  clickableRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: theme.colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-  },
-  clickableRowText: { flex: 1, marginRight: 8, fontSize: 15, color: theme.colors.textPrimary, fontWeight: '500' },
+          clickableRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: _tc.surface,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            paddingHorizontal: 16,
+            paddingVertical: 16,
+          },
+          clickableRowText: { flex: 1, marginRight: 8, fontSize: 15, color: _tc.textPrimary, fontWeight: '500' },
 
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: {
-    width: '48%',
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  tileActive: { borderColor: 'rgba(212,175,55,0.8)', backgroundColor: 'rgba(212,175,55,0.08)' },
-  tileIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tileLabel: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '600', flex: 1 },
-  tileLabelActive: { color: theme.colors.primary },
+          grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+          tile: {
+            width: '48%',
+            backgroundColor: _tc.surface,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            padding: 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+          },
+          tileActive: { borderColor: 'rgba(212,175,55,0.8)', backgroundColor: 'rgba(212,175,55,0.08)' },
+          tileIconWrap: {
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            backgroundColor: _tc.subtleTint,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          tileLabel: { fontSize: 12, color: _tc.textSecondary, fontWeight: '600', flex: 1 },
+          tileLabelActive: { color: _tc.primary },
 
-  kycBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(16, 185, 129, 0.1)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 100,
-  },
-  kycBadgeText: { fontSize: 10, fontWeight: 'bold', color: theme.colors.success },
-  lockedBlock: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    overflow: 'hidden',
-    marginTop: 16,
-  },
-  lockedRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16 },
-  lockedDivider: { height: 1, backgroundColor: theme.colors.border },
-  lockedLabel: { fontSize: 15, color: theme.colors.textPrimary, fontWeight: '500' },
-  lockedValue: { fontSize: 15, color: theme.colors.textSecondary, fontWeight: '600' },
-  helperTextLocked: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 12, marginLeft: 4, lineHeight: 16 },
+          kycBadge: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+            paddingHorizontal: 8,
+            paddingVertical: 4,
+            borderRadius: 100,
+          },
+          kycBadgeText: { fontSize: 10, fontWeight: 'bold', color: _tc.success },
+          lockedBlock: {
+            backgroundColor: _tc.surface,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            overflow: 'hidden',
+            marginTop: 16,
+          },
+          lockedRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16 },
+          lockedDivider: { height: 1, backgroundColor: _tc.border },
+          lockedLabel: { fontSize: 15, color: _tc.textPrimary, fontWeight: '500' },
+          lockedValue: { fontSize: 15, color: _tc.textSecondary, fontWeight: '600' },
+          helperTextLocked: { fontSize: 11, color: _tc.textSecondary, marginTop: 12, marginLeft: 4, lineHeight: 16 },
 
-  sheetContent: { padding: 16, paddingBottom: 24, gap: 12 },
-  sheetAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  sheetIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: 'rgba(212,175,55,0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  sheetActionTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
-  sheetActionSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
-});
+          sheetContent: { padding: 16, paddingBottom: 24, gap: 12 },
+          sheetAction: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            padding: 16,
+            backgroundColor: _tc.surface,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
+          sheetIconBox: {
+            width: 42,
+            height: 42,
+            borderRadius: 21,
+            backgroundColor: 'rgba(212,175,55,0.12)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginRight: 14,
+          },
+          sheetActionTitle: { fontSize: 15, fontWeight: '700', color: _tc.textPrimary },
+          sheetActionSub: { fontSize: 12, color: _tc.textSecondary, marginTop: 2 },
+        });

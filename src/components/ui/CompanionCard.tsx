@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export interface CompanionCardProps {
   id: string;
@@ -79,6 +80,8 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
   city,
   onPress,
 }: CompanionCardProps) => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('common');
   const [failedUrls, setFailedUrls] = React.useState<Record<string, boolean>>({});
   const [loadedUrls, setLoadedUrls] = React.useState<Record<string, boolean>>({});
@@ -152,7 +155,7 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
             <Text style={styles.name} numberOfLines={1}>{displayTitleName}</Text>
             {computedTrust !== null && (
               <View style={styles.trustBadge}>
-                <Icon name="shield-check" size={12} color={theme.colors.textPrimary} />
+                <Icon name="shield-check" size={12} color={_tc.textPrimary} />
                 <Text style={styles.trustScore}>{computedTrust}</Text>
               </View>
             )}
@@ -162,7 +165,7 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
           <Text style={styles.title} numberOfLines={1}>{resolvedTitle}</Text>
 
           <View style={styles.statsRow}>
-            <Icon name="star" size={14} color={theme.colors.primary} />
+            <Icon name="star" size={14} color={_tc.primary} />
             <Text style={styles.statsText}>
               {computedRating > 0 ? computedRating.toFixed(1).replace(/\.0$/, '') : 'New'}{' '}
               <Text style={styles.statsMuted}>
@@ -173,7 +176,7 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
           
           {distance ? (
             <View style={[styles.statsRow, { marginTop: 4 }]}>
-              <Icon name="map-marker-outline" size={14} color={theme.colors.textSecondary} />
+              <Icon name="map-marker-outline" size={14} color={_tc.textSecondary} />
               <Text style={styles.statsMuted}>{distance}</Text>
             </View>
           ) : null}
@@ -204,7 +207,7 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
           accessibilityLabel={`${t('companionCard.viewProfile', 'View Profile')} for ${displayTitleName}`}
         >
           <Text style={styles.actionBtnText}>{t('companionCard.viewProfile', 'View Profile')}</Text>
-          <Icon name="arrow-right" size={16} color={theme.colors.background} />
+          <Icon name="arrow-right" size={16} color={_tc.background} />
         </TouchableOpacity>
       </View>
 
@@ -212,159 +215,159 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
   );
 });
 
-const styles = StyleSheet.create({
-  cardContainer: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-  },
-  topSection: {
-    flexDirection: 'row',
-    marginBottom: 16,
-  },
-  avatarContainer: {
-    marginRight: 16,
-  },
-  avatarImageOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: '100%',
-    height: '100%',
-    borderRadius: 30,
-  },
-  avatarImageVisible: {
-    opacity: 1,
-    backgroundColor: theme.colors.background,
-  },
-  avatarImageHidden: {
-    opacity: 0,
-  },
-  avatarPlaceholder: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 2,
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.background,
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden',
-  },
-  avatarInitials: {
-    fontSize: 24,
-    color: theme.colors.primary,
-    fontWeight: 'bold',
-  },
-  infoCol: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  name: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    flex: 1,
-    marginRight: 8,
-  },
-  trustBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(212, 175, 55, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    gap: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.3)',
-  },
-  trustScore: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: theme.colors.primary,
-  },
-  onlineDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: theme.colors.success,
-    marginLeft: 8,
-  },
-  title: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-    marginBottom: 6,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  statsText: {
-    fontSize: 13,
-    color: theme.colors.textPrimary,
-    fontWeight: 'bold',
-  },
-  statsMuted: {
-    color: theme.colors.textSecondary,
-    fontWeight: 'normal',
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 20,
-  },
-  chip: {
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  chipText: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-  },
-  bottomRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 12,
-  },
-  rateLabel: {
-    flex: 1,
-    flexShrink: 1,
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-  },
-  rateValue: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  actionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 0,
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-    gap: 6,
-  },
-  actionBtnText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: theme.colors.background,
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          cardContainer: {
+            backgroundColor: _tc.surface,
+            borderRadius: 16,
+            padding: 16,
+            marginBottom: 16,
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+          },
+          topSection: {
+            flexDirection: 'row',
+            marginBottom: 16,
+          },
+          avatarContainer: {
+            marginRight: 16,
+          },
+          avatarImageOverlay: {
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: '100%',
+            borderRadius: 30,
+          },
+          avatarImageVisible: {
+            opacity: 1,
+            backgroundColor: _tc.background,
+          },
+          avatarImageHidden: {
+            opacity: 0,
+          },
+          avatarPlaceholder: {
+            width: 64,
+            height: 64,
+            borderRadius: 32,
+            borderWidth: 2,
+            borderColor: _tc.primary,
+            backgroundColor: _tc.background,
+            justifyContent: 'center',
+            alignItems: 'center',
+            overflow: 'hidden',
+          },
+          avatarInitials: {
+            fontSize: 24,
+            color: _tc.primary,
+            fontWeight: 'bold',
+          },
+          infoCol: {
+            flex: 1,
+            justifyContent: 'center',
+          },
+          nameRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            marginBottom: 4,
+          },
+          name: {
+            fontSize: 18,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            flex: 1,
+            marginRight: 8,
+          },
+          trustBadge: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: 'rgba(212, 175, 55, 0.15)',
+            paddingHorizontal: 8,
+            paddingVertical: 4,
+            borderRadius: 12,
+            gap: 4,
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.3)',
+          },
+          trustScore: {
+            fontSize: 12,
+            fontWeight: 'bold',
+            color: _tc.primary,
+          },
+          onlineDot: {
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: _tc.success,
+            marginLeft: 8,
+          },
+          title: {
+            fontSize: 13,
+            color: _tc.textSecondary,
+            marginBottom: 6,
+          },
+          statsRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+          },
+          statsText: {
+            fontSize: 13,
+            color: _tc.textPrimary,
+            fontWeight: 'bold',
+          },
+          statsMuted: {
+            color: _tc.textSecondary,
+            fontWeight: 'normal',
+          },
+          chipsRow: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: 8,
+            marginBottom: 20,
+          },
+          chip: {
+            backgroundColor: _tc.subtleTint,
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+          },
+          chipText: {
+            fontSize: 12,
+            color: _tc.textSecondary,
+          },
+          bottomRow: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+          },
+          rateLabel: {
+            flex: 1,
+            flexShrink: 1,
+            fontSize: 13,
+            color: _tc.textSecondary,
+          },
+          rateValue: {
+            fontSize: 18,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          actionBtn: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexShrink: 0,
+            backgroundColor: _tc.primary,
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            borderRadius: 12,
+            gap: 6,
+          },
+          actionBtnText: {
+            fontSize: 14,
+            fontWeight: 'bold',
+            color: _tc.background,
+          },
+        });

@@ -8,12 +8,20 @@ import { useThemeColors } from '../../theme/colors';
 export const AppLockGate: React.FC = () => {
   const isAuthenticated = useAuthStore((s) => Boolean(s.isAuthenticated));
   const logout = useAuthStore((s) => s.logout);
-  const { enabled, isLocked, lastError, unlockWithBiometric, noteBackgrounded, noteForegrounded, forceUnlockOnLogout } =
+  const { hydrated, enabled, isLocked, lastError, unlockWithBiometric, noteBackgrounded, noteForegrounded, forceUnlockOnLogout } =
     useAppLockStore();
   const { colors } = useThemeColors();
   const [busy, setBusy] = useState(false);
   const appStateRef = useRef(AppState.currentState);
   const promptedRef = useRef(false);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retriedRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {
@@ -30,31 +38,46 @@ export const AppLockGate: React.FC = () => {
 
   useEffect(() => {
     if (!isAuthenticated) {
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
       forceUnlockOnLogout();
       promptedRef.current = false;
+      retriedRef.current = false;
     }
   }, [isAuthenticated, forceUnlockOnLogout]);
 
   useEffect(() => {
-    if (isAuthenticated && enabled && isLocked && !promptedRef.current) {
+    if (hydrated && isAuthenticated && enabled && isLocked && AppState.currentState === 'active' && !promptedRef.current) {
       promptedRef.current = true;
       void handleUnlock();
     } else if (!isLocked) {
       promptedRef.current = false;
+      retriedRef.current = false;
     }
-  }, [isAuthenticated, enabled, isLocked]);
+  }, [hydrated, isAuthenticated, enabled, isLocked]);
 
   const handleUnlock = async () => {
     if (busy) return;
     setBusy(true);
     try {
-      await unlockWithBiometric();
+      const res = await unlockWithBiometric();
+      if (
+        !res.success &&
+        !retriedRef.current &&
+        (res.code === 'ACTIVITY_NOT_READY' || res.code === 'NO_ACTIVITY' || res.code === 'PROMPT_FAILED')
+      ) {
+        retriedRef.current = true;
+        retryTimerRef.current = setTimeout(() => {
+          if (AppState.currentState === 'active' && useAppLockStore.getState().isLocked) {
+            void unlockWithBiometric();
+          }
+        }, 450);
+      }
     } finally {
       setBusy(false);
     }
   };
 
-  if (!isAuthenticated || !enabled || !isLocked) {
+  if (!hydrated || !isAuthenticated || !enabled || !isLocked) {
     return null;
   }
 

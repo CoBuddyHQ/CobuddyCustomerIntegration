@@ -9,8 +9,11 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { sessionApi } from '../../services/api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const TipGratuityScreen = () => { 
+export const TipGratuityScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('session.tip');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<any>();
@@ -82,11 +85,11 @@ export const TipGratuityScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       
       <View style={styles.header}>
         <TouchableOpacity onPress={() => smartGoBack()} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Add a Tip')}</Text>
         <TouchableOpacity onPress={() => navigation.navigate('CompanionReviewScreen', { ...(route.params || {}), companionId, companionName })} accessibilityRole="button" accessibilityLabel={t('a11ySkip', 'Skip')}>
@@ -98,7 +101,7 @@ export const TipGratuityScreen = () => {
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           
           <View style={styles.iconCircle}>
-            <Icon name="gift-outline" size={48} color={theme.colors.primary} />
+            <Icon name="gift-outline" size={48} color={_tc.primary} />
           </View>
           
           <Text style={styles.title}>{t('title', 'Show your appreciation')}</Text>
@@ -144,7 +147,7 @@ export const TipGratuityScreen = () => {
           </View>
 
           <View style={styles.trustBanner}>
-            <Icon name="shield-check" size={20} color={theme.colors.success} />
+            <Icon name="shield-check" size={20} color={_tc.success} />
             <Text style={styles.trustText}>{t('trustText', '100% of your tip goes directly to the companion. CoBuddy takes zero commission.')}</Text>
           </View>
 
@@ -166,33 +169,33 @@ export const TipGratuityScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16 },
-  iconBtn: { padding: 8, backgroundColor: theme.colors.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border },
-  headerTitle: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary },
-  skipBtn: { fontSize: 15, fontWeight: 'bold', color: theme.colors.textSecondary, paddingHorizontal: 8 },
-  
-  content: { flexGrow: 1, padding: 24, alignItems: 'center', paddingTop: 40, paddingBottom: 40 },
-  
-  iconCircle: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 24 },
-  
-  title: { fontSize: 24, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 12 },
-  subtitle: { fontSize: 15, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 22, marginBottom: 40, paddingHorizontal: 20 },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16 },
+          iconBtn: { padding: 8, backgroundColor: _tc.surface, borderRadius: 12, borderWidth: 1, borderColor: _tc.border },
+          headerTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary },
+          skipBtn: { fontSize: 15, fontWeight: 'bold', color: _tc.textSecondary, paddingHorizontal: 8 },
+          
+          content: { flexGrow: 1, padding: 24, alignItems: 'center', paddingTop: 40, paddingBottom: 40 },
+          
+          iconCircle: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 24 },
+          
+          title: { fontSize: 24, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 12 },
+          subtitle: { fontSize: 15, color: _tc.textSecondary, textAlign: 'center', lineHeight: 22, marginBottom: 40, paddingHorizontal: 20 },
 
-  tipGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, marginBottom: 40 },
-  tipCard: { width: '45%', height: 80, backgroundColor: theme.colors.surface, borderRadius: 20, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: theme.colors.border },
-  tipCardSelected: { borderColor: theme.colors.primary, backgroundColor: 'rgba(212, 175, 55, 0.1)' },
-  tipAmount: { fontSize: 24, fontWeight: 'bold', color: theme.colors.textPrimary },
-  tipAmountSelected: { color: theme.colors.primary },
-  
-  customInputWrapper: { flexDirection: 'row', alignItems: 'center' },
-  customInput: { fontSize: 24, fontWeight: 'bold', color: theme.colors.primary, minWidth: 40, padding: 0, margin: 0 },
+          tipGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, marginBottom: 40 },
+          tipCard: { width: '45%', height: 80, backgroundColor: _tc.surface, borderRadius: 20, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: _tc.border },
+          tipCardSelected: { borderColor: _tc.primary, backgroundColor: 'rgba(212, 175, 55, 0.1)' },
+          tipAmount: { fontSize: 24, fontWeight: 'bold', color: _tc.textPrimary },
+          tipAmountSelected: { color: _tc.primary },
+          
+          customInputWrapper: { flexDirection: 'row', alignItems: 'center' },
+          customInput: { fontSize: 24, fontWeight: 'bold', color: _tc.primary, minWidth: 40, padding: 0, margin: 0 },
 
-  trustBanner: { flexDirection: 'row', backgroundColor: 'rgba(16, 185, 129, 0.1)', padding: 16, borderRadius: 12, alignItems: 'center', gap: 12 },
-  trustText: { flex: 1, color: theme.colors.success, fontSize: 13, lineHeight: 20, fontWeight: '500' },
+          trustBanner: { flexDirection: 'row', backgroundColor: 'rgba(16, 185, 129, 0.1)', padding: 16, borderRadius: 12, alignItems: 'center', gap: 12 },
+          trustText: { flex: 1, color: _tc.success, fontSize: 13, lineHeight: 20, fontWeight: '500' },
 
-  bottomBar: { padding: 20, paddingBottom: 32, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.border },
-  primaryBtn: { width: '100%', backgroundColor: theme.colors.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  primaryBtnText: { color: theme.colors.background, fontSize: 15, fontWeight: 'bold' },
-});
+          bottomBar: { padding: 20, paddingBottom: 32, backgroundColor: _tc.surface, borderTopWidth: 1, borderTopColor: _tc.border },
+          primaryBtn: { width: '100%', backgroundColor: _tc.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+          primaryBtnText: { color: _tc.background, fontSize: 15, fontWeight: 'bold' },
+        });

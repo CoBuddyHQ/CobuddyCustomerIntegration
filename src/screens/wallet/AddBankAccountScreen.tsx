@@ -9,8 +9,11 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { walletApi } from '../../services/api';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export const AddBankAccountScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('wallet.addBankAccount');
   const { smartGoBack } = useSmartNavigation();
   const [accName, setAccName] = useState('');
@@ -43,7 +46,7 @@ export const AddBankAccountScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
@@ -51,7 +54,7 @@ export const AddBankAccountScreen = () => {
           accessibilityRole="button"
           accessibilityLabel={t('a11yGoBack', 'Go back')}
         >
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Add Bank Account')}</Text>
         <View style={styles.backButton} />
@@ -60,7 +63,7 @@ export const AddBankAccountScreen = () => {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.infoBanner}>
-            <Icon name="bank-check" size={20} color={theme.colors.primary} />
+            <Icon name="bank-check" size={20} color={_tc.primary} />
             <Text style={styles.infoText}>
               Withdrawals are transferred directly to your linked bank account. Only masked account digits are displayed.
             </Text>
@@ -72,7 +75,7 @@ export const AddBankAccountScreen = () => {
             value={accName}
             onChangeText={setAccName}
             placeholder="Full name as on bank passbook"
-            placeholderTextColor={theme.colors.textSecondary}
+            placeholderTextColor={_tc.textSecondary}
             autoCapitalize="words"
           />
 
@@ -82,7 +85,7 @@ export const AddBankAccountScreen = () => {
             value={accNumber}
             onChangeText={(txt) => setAccNumber(txt.replace(/\D/g, '').slice(0, 18))}
             placeholder="Enter 9–18 digit account number"
-            placeholderTextColor={theme.colors.textSecondary}
+            placeholderTextColor={_tc.textSecondary}
             keyboardType="number-pad"
             maxLength={18}
           />
@@ -93,7 +96,7 @@ export const AddBankAccountScreen = () => {
             value={ifsc}
             onChangeText={(txt) => setIfsc(txt.toUpperCase().slice(0, 11))}
             placeholder="HDFC0001234"
-            placeholderTextColor={theme.colors.textSecondary}
+            placeholderTextColor={_tc.textSecondary}
             autoCapitalize="characters"
             maxLength={11}
           />
@@ -108,7 +111,7 @@ export const AddBankAccountScreen = () => {
           accessibilityRole="button"
         >
           {isSaving ? (
-            <ActivityIndicator color={theme.colors.background} />
+            <ActivityIndicator color={_tc.background} />
           ) : (
             <Text style={styles.saveBtnText}>Verify & Save Bank Account</Text>
           )}
@@ -118,50 +121,50 @@ export const AddBankAccountScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: {
-    minHeight: 60,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  backButton: { width: 40, paddingVertical: 8 },
-  headerTitle: { color: theme.colors.textPrimary, fontSize: 18, fontWeight: '700' },
-  content: { padding: 20, gap: 12 },
-  infoBanner: {
-    flexDirection: 'row',
-    gap: 10,
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: 'rgba(212, 175, 55, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.2)',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  infoText: { flex: 1, color: theme.colors.textSecondary, fontSize: 13, lineHeight: 18 },
-  label: { color: theme.colors.textSecondary, fontSize: 11, fontWeight: '700', marginTop: 8, letterSpacing: 0.8 },
-  input: {
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    color: theme.colors.textPrimary,
-    fontSize: 16,
-  },
-  footer: { padding: 16, borderTopWidth: 1, borderTopColor: theme.colors.border },
-  saveBtn: {
-    backgroundColor: theme.colors.primary,
-    paddingVertical: 16,
-    borderRadius: 14,
-    alignItems: 'center',
-  },
-  saveBtnDisabled: { opacity: 0.5 },
-  saveBtnText: { color: theme.colors.background, fontSize: 16, fontWeight: '700' },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: {
+            minHeight: 60,
+            paddingHorizontal: 16,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          backButton: { width: 40, paddingVertical: 8 },
+          headerTitle: { color: _tc.textPrimary, fontSize: 18, fontWeight: '700' },
+          content: { padding: 20, gap: 12 },
+          infoBanner: {
+            flexDirection: 'row',
+            gap: 10,
+            padding: 14,
+            borderRadius: 14,
+            backgroundColor: 'rgba(212, 175, 55, 0.08)',
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.2)',
+            alignItems: 'center',
+            marginBottom: 4,
+          },
+          infoText: { flex: 1, color: _tc.textSecondary, fontSize: 13, lineHeight: 18 },
+          label: { color: _tc.textSecondary, fontSize: 11, fontWeight: '700', marginTop: 8, letterSpacing: 0.8 },
+          input: {
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            borderRadius: 12,
+            paddingHorizontal: 14,
+            paddingVertical: 14,
+            color: _tc.textPrimary,
+            fontSize: 16,
+          },
+          footer: { padding: 16, borderTopWidth: 1, borderTopColor: _tc.border },
+          saveBtn: {
+            backgroundColor: _tc.primary,
+            paddingVertical: 16,
+            borderRadius: 14,
+            alignItems: 'center',
+          },
+          saveBtnDisabled: { opacity: 0.5 },
+          saveBtnText: { color: _tc.background, fontSize: 16, fontWeight: '700' },
+        });

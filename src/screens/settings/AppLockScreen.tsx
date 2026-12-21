@@ -10,7 +10,7 @@ import { extractErrorMessage } from '../../utils/errorHandler';
 import { useAppLockStore, type AppLockTimeout } from '../../store/slices/appLockStore';
 import { checkBiometricAvailability, type BiometricAvailability } from '../../services/security/biometricService';
 
-const CustomSwitch = ({ value, onValueChange, label, activeColor, trackColor }: { value: boolean; onValueChange: (val: boolean) => void; label?: string; activeColor: string; trackColor: string }) => {
+const CustomSwitch = ({ value, onValueChange, label, activeColor, trackColor, disabled }: { value: boolean; onValueChange: (val: boolean) => void; label?: string; activeColor: string; trackColor: string; disabled?: boolean }) => {
   const translateX = useRef(new Animated.Value(value ? 20 : 0)).current;
   useEffect(() => {
     Animated.timing(translateX, {
@@ -23,10 +23,11 @@ const CustomSwitch = ({ value, onValueChange, label, activeColor, trackColor }: 
   return (
     <TouchableOpacity
       activeOpacity={0.8}
-      onPress={() => onValueChange(!value)}
-      style={[styles.switchContainer, { backgroundColor: value ? activeColor : trackColor }]}
+      disabled={disabled}
+      onPress={() => !disabled && onValueChange(!value)}
+      style={[styles.switchContainer, { backgroundColor: value ? activeColor : trackColor, opacity: disabled ? 0.6 : 1 }]}
       accessibilityRole="switch"
-      accessibilityState={{ checked: value }}
+      accessibilityState={{ checked: value, disabled: Boolean(disabled) }}
       accessibilityLabel={label || 'Toggle switch'}
     >
       <Animated.View style={[styles.switchThumb, { transform: [{ translateX }] }]} />
@@ -41,16 +42,15 @@ export const AppLockScreen = () => {
   const {
     enabled: appLockEnabled,
     timeout: timeoutSelected,
-    hideScreen: hideScreenEnabled,
     enableWithBiometric,
     disableLock,
     setTimeoutOption,
-    setHideScreen,
     syncEnabledFromServer,
   } = useAppLockStore();
 
   const [availability, setAvailability] = useState<BiometricAvailability | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
 
   const TIMEOUT_OPTIONS: { id: AppLockTimeout; label: string }[] = [
     { id: 'immediate', label: t('timeout.immediately', 'Immediately') },
@@ -78,7 +78,8 @@ export const AppLockScreen = () => {
   }, [syncEnabledFromServer]);
 
   const handleToggleAppLock = async (nextVal: boolean) => {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       if (nextVal) {
@@ -87,7 +88,10 @@ export const AppLockScreen = () => {
           if (res.notEnrolled) {
             Alert.alert('Set Up Phone Lock First', res.error || 'Add a fingerprint or screen lock first.', [
               { text: 'Cancel', style: 'cancel' },
-              { text: 'Open Settings', onPress: () => void Linking.openSettings().catch(() => {}) },
+              { text: 'Open Settings', onPress: () => {
+                useAppLockStore.getState().suppressAutoLock(60_000);
+                void Linking.openSettings().catch(() => {});
+              } },
             ]);
           } else if (res.error && res.error !== 'Cancelled.') {
             Alert.alert('Biometric Unavailable', res.error);
@@ -97,10 +101,18 @@ export const AppLockScreen = () => {
       } else {
         await disableLock();
       }
-      await accountApi.updateAccountSettings({ appLockEnabled: nextVal }).catch(() => {});
+      try {
+        await accountApi.updateAccountSettings({ appLockEnabled: nextVal });
+      } catch (syncErr) {
+        Alert.alert(
+          'Saved on This Device',
+          extractErrorMessage(syncErr) || 'Could not sync App Lock preference with your account right now.',
+        );
+      }
     } catch (err) {
       Alert.alert(t('errorTitle', 'Update failed'), extractErrorMessage(err));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -158,6 +170,7 @@ export const AppLockScreen = () => {
             </View>
             <CustomSwitch
               value={appLockEnabled}
+              disabled={busy}
               onValueChange={(v) => void handleToggleAppLock(v)}
               label={t('a11yAppLockToggle', 'Toggle app lock')}
               activeColor={colors.primary}
@@ -197,18 +210,12 @@ export const AppLockScreen = () => {
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.settingRow}>
             <View style={styles.settingTextContent}>
-              <Text style={[styles.settingTitle, { color: colors.textPrimary }]}>{t('hideScreen', 'Hide Screen in App Switcher')}</Text>
+              <Text style={[styles.settingTitle, { color: colors.textPrimary }]}>Screenshots Enabled</Text>
               <Text style={[styles.settingDesc, { color: colors.textSecondary }]}>
-                {t('hideScreenDesc', 'Blocks screenshots and recent-apps preview using Android FLAG_SECURE.')}
+                Screenshot blocking (FLAG_SECURE) is disabled so you can take screenshots freely.
               </Text>
             </View>
-            <CustomSwitch
-              value={hideScreenEnabled}
-              onValueChange={(v) => void setHideScreen(v)}
-              label={t('a11yHideScreenToggle', 'Toggle hide screen in app switcher')}
-              activeColor={colors.primary}
-              trackColor={trackOff}
-            />
+            <Icon name="camera-outline" size={22} color={colors.success} />
           </View>
         </View>
 

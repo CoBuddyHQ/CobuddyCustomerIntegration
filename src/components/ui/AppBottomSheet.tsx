@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../../theme';
 import { useTranslation } from 'react-i18next';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 interface AppBottomSheetProps {
   visible: boolean;
@@ -31,6 +32,8 @@ export const AppBottomSheet = ({
   snapHeight,
   style,
 }: AppBottomSheetProps) => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(600)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
@@ -100,36 +103,36 @@ export const AppBottomSheet = ({
   );
 };
 
-const styles = StyleSheet.create({
-  backdrop: { backgroundColor: 'rgba(0,0,0,0.65)' },
-  sheet: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 20,
-  },
-  dragArea: { alignItems: 'center', paddingTop: 12, paddingBottom: 8 },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: theme.colors.border },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border,
-    marginBottom: 16,
-  },
-  title: { fontSize: theme.typography.sizes.h3, fontWeight: 'bold', color: theme.colors.textPrimary },
-  closeBtn: { fontSize: 16, color: theme.colors.textSecondary, fontWeight: 'bold', padding: 4 },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          backdrop: { backgroundColor: 'rgba(0,0,0,0.65)' },
+          sheet: {
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            backgroundColor: _tc.surface,
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: _tc.hairline,
+            paddingHorizontal: 20,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: -4 },
+            shadowOpacity: 0.3,
+            shadowRadius: 20,
+            elevation: 20,
+          },
+          dragArea: { alignItems: 'center', paddingTop: 12, paddingBottom: 8 },
+          handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: _tc.border },
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingVertical: 12,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: _tc.border,
+            marginBottom: 16,
+          },
+          title: { fontSize: theme.typography.sizes.h3, fontWeight: 'bold', color: _tc.textPrimary },
+          closeBtn: { fontSize: 16, color: _tc.textSecondary, fontWeight: 'bold', padding: 4 },
+        });

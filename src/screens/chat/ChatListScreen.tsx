@@ -17,20 +17,21 @@ import { theme } from '../../theme';
 import { chatApi, bookingApi, Conversation } from '../../services/api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-// Define the exact colors to match the luxury theme
-const Colors = {
-  background: theme.colors.background,
-  surface: theme.colors.surface,
-  primary: theme.colors.primary,
-  textPrimary: theme.colors.textPrimary,
-  textSecondary: theme.colors.textSecondary,
-  success: theme.colors.success,
-  border: theme.colors.border,
-  goldDim: 'rgba(212,175,55,0.1)',
-};
-
-export const ChatListScreen = () => { 
+export const ChatListScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
+    const Colors = {
+      background: _tc.background,
+      surface: _tc.surface,
+      primary: _tc.primary,
+      textPrimary: _tc.textPrimary,
+      textSecondary: _tc.textSecondary,
+      success: _tc.success,
+      border: _tc.border,
+      goldDim: _tc.primarySubtle,
+    };
   const { t } = useTranslation('chat.list');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
@@ -95,13 +96,13 @@ export const ChatListScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="light-content" backgroundColor={Colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       {/* ── Polished Theme Header ── */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Messages')}</Text>
         <TouchableOpacity style={styles.headerIconBtn} activeOpacity={0.7} onPress={() => setShowNewMessageModal(true)} accessibilityRole="button" accessibilityLabel={t('a11yEdit', 'Edit')}>
-          <Icon name="square-edit-outline" size={24} color={Colors.textPrimary} />
+          <Icon name="square-edit-outline" size={24} color={_tc.textPrimary} />
           {/* Ye dot tab dikhega jab koi naya notification/message compose action pending ho, ya isko hata bhi sakte hain */}
           {/* <View style={styles.headerNotifDot} /> */}
         </TouchableOpacity>
@@ -111,7 +112,7 @@ export const ChatListScreen = () => {
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />}>
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={_tc.primary} colors={[_tc.primary]} />}>
 
         {/* ── Live Support Card (Pinned Concierge) ── */}
         <View style={styles.liveCardShadow}>
@@ -120,7 +121,7 @@ export const ChatListScreen = () => {
             
             <View style={styles.liveCardTop}>
               <View style={styles.liveIconWrap}>
-                <Icon name="shield-star" size={26} color={Colors.primary} />
+                <Icon name="shield-star" size={26} color={_tc.primary} />
               </View>
               <View style={styles.liveBadge}>
                 <View style={styles.liveDot} />
@@ -135,7 +136,7 @@ export const ChatListScreen = () => {
               style={styles.startBtn}
               onPress={() => navigation.navigate('ConciergeChatScreen')}
               activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('a11yStartConversation', 'Start Conversation')}>
-              <Icon name="message-text" size={18} color={Colors.background} />
+              <Icon name="message-text" size={18} color={_tc.background} />
               <Text style={styles.startBtnText}>{t('startBtnText', 'Start Conversation')}</Text>
             </TouchableOpacity>
           </View>
@@ -150,9 +151,9 @@ export const ChatListScreen = () => {
 
         {displayChats.length === 0 ? (
           <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingHorizontal: 24 }}>
-            <Icon name="chat-outline" size={44} color={Colors.textSecondary} style={{ marginBottom: 10, opacity: 0.65 }} />
-            <Text style={{ color: Colors.textPrimary, fontSize: 16, fontWeight: '600', marginBottom: 4 }}>No messages yet</Text>
-            <Text style={{ color: Colors.textSecondary, fontSize: 13, textAlign: 'center', lineHeight: 19 }}>
+            <Icon name="chat-outline" size={44} color={_tc.textSecondary} style={{ marginBottom: 10, opacity: 0.65 }} />
+            <Text style={{ color: _tc.textPrimary, fontSize: 16, fontWeight: '600', marginBottom: 4 }}>No messages yet</Text>
+            <Text style={{ color: _tc.textSecondary, fontSize: 13, textAlign: 'center', lineHeight: 19 }}>
               Your conversations with confirmed companions will appear here.
             </Text>
           </View>
@@ -171,26 +172,26 @@ export const ChatListScreen = () => {
 
               <View style={styles.convoMeta}>
                 <View style={styles.convoMetaRow}>
-                  <Text style={[styles.convoName, chat.unread > 0 && {color: Colors.primary}]}>{chat.name}</Text>
-                  <Text style={[styles.convoTime, chat.unread > 0 && {color: Colors.primary, fontWeight: 'bold'}]}>{chat.time}</Text>
+                  <Text style={[styles.convoName, chat.unread > 0 && {color: _tc.primary}]}>{chat.name}</Text>
+                  <Text style={[styles.convoTime, chat.unread > 0 && {color: _tc.primary, fontWeight: 'bold'}]}>{chat.time}</Text>
                 </View>
                 <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
                   <View style={{flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8}}>
                     {/* Read Receipt Icon */}
                     {chat.readReceipt === 'read' && (
-                      <Icon name="check-all" size={14} color={Colors.primary} style={{marginRight: 4}} />
+                      <Icon name="check-all" size={14} color={_tc.primary} style={{marginRight: 4}} />
                     )}
                     {chat.readReceipt === 'delivered' && (
-                      <Icon name="check-all" size={14} color={Colors.textSecondary} style={{marginRight: 4}} />
+                      <Icon name="check-all" size={14} color={_tc.textSecondary} style={{marginRight: 4}} />
                     )}
                     {chat.readReceipt === 'sent' && (
-                      <Icon name="check" size={14} color={Colors.textSecondary} style={{marginRight: 4}} />
+                      <Icon name="check" size={14} color={_tc.textSecondary} style={{marginRight: 4}} />
                     )}
                     
                     {chat.isTyping ? (
-                      <Text style={[styles.convoPreview, {color: Colors.primary, fontStyle: 'italic'}]}>{t('typing', 'typing...')}</Text>
+                      <Text style={[styles.convoPreview, {color: _tc.primary, fontStyle: 'italic'}]}>{t('typing', 'typing...')}</Text>
                     ) : (
-                      <Text style={[styles.convoPreview, chat.unread > 0 && {color: Colors.textPrimary, opacity: 1, fontWeight: '500'}]} numberOfLines={1}>
+                      <Text style={[styles.convoPreview, chat.unread > 0 && {color: _tc.textPrimary, opacity: 1, fontWeight: '500'}]} numberOfLines={1}>
                         {chat.lastMessage}
                       </Text>
                     )}
@@ -228,7 +229,7 @@ export const ChatListScreen = () => {
             
             {activeBookings.length === 0 ? (
               <View style={{ paddingVertical: 24, alignItems: 'center' }}>
-                <Text style={{ color: Colors.textSecondary, textAlign: 'center' }}>
+                <Text style={{ color: _tc.textSecondary, textAlign: 'center' }}>
                   No active bookings available to chat with yet.
                 </Text>
               </View>
@@ -266,7 +267,7 @@ export const ChatListScreen = () => {
                     <Text style={styles.newChatName}>{bk.name}</Text>
                     <Text style={styles.newChatRole}>{bk.role}</Text>
                   </View>
-                  <Icon name="chevron-right" size={20} color={Colors.textSecondary} />
+                  <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
                 </TouchableOpacity>
               ))
             )}
@@ -277,258 +278,258 @@ export const ChatListScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {flex: 1, backgroundColor: Colors.background},
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          container: {flex: 1, backgroundColor: _tc.background},
 
-  // ── Polished App Theme Header ──
-  header: {
-    height: 60,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    backgroundColor: Colors.background,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.border,
-  },
-  headerTitle: {fontSize: 24, fontWeight: 'bold', color: Colors.textPrimary},
-  headerIconBtn: {
-    padding: 8,
-    position: 'relative',
-  },
-  headerNotifDot: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: theme.colors.error,
-    borderWidth: 1.5,
-    borderColor: Colors.background,
-  },
+          // ── Polished App Theme Header ──
+          header: {
+            height: 60,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 20,
+            backgroundColor: _tc.background,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: _tc.border,
+          },
+          headerTitle: {fontSize: 24, fontWeight: 'bold', color: _tc.textPrimary},
+          headerIconBtn: {
+            padding: 8,
+            position: 'relative',
+          },
+          headerNotifDot: {
+            position: 'absolute',
+            top: 8,
+            right: 8,
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: _tc.error,
+            borderWidth: 1.5,
+            borderColor: _tc.background,
+          },
 
-  scroll: {flex: 1},
-  scrollContent: {paddingHorizontal: 16, paddingTop: 16, paddingBottom: 80},
+          scroll: {flex: 1},
+          scrollContent: {paddingHorizontal: 16, paddingTop: 16, paddingBottom: 80},
 
-  // ── Live support card (safe shadow/clip split) ──
-  liveCardShadow: {
-    borderRadius: 24,
-    backgroundColor: 'rgba(212,175,55,0.05)',
-    shadowColor: Colors.primary,
-    shadowOffset: {width: 0, height: 4},
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 6,
-  },
-  liveCard: {
-    borderRadius: 24,
-    overflow: 'hidden',
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    padding: 20,
-    position: 'relative',
-    gap: 12,
-  },
-  liveCardGlow: {
-    position: 'absolute',
-    top: -40,
-    right: -40,
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: Colors.goldDim,
-  },
-  liveCardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  liveIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  liveBadge: {flexDirection: 'row', alignItems: 'center', gap: 6},
-  liveDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Colors.success,
-  },
-  liveBadgeText: {fontSize: 11, letterSpacing: 1, color: Colors.textSecondary, fontWeight: 'bold', textTransform: 'uppercase'},
-  liveCardTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: Colors.textPrimary,
-    lineHeight: 28,
-  },
-  liveCardSub: {
-    fontSize: 14,
-    color: Colors.textSecondary,
-    lineHeight: 20,
-  },
-  startBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: Colors.primary,
-    borderRadius: 999,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    marginTop: 8,
-  },
-  startBtnText: {fontSize: 14, color: Colors.background, fontWeight: 'bold', letterSpacing: 0.5},
+          // ── Live support card (safe shadow/clip split) ──
+          liveCardShadow: {
+            borderRadius: 24,
+            backgroundColor: 'rgba(212,175,55,0.05)',
+            shadowColor: _tc.primary,
+            shadowOffset: {width: 0, height: 4},
+            shadowOpacity: 0.2,
+            shadowRadius: 16,
+            elevation: 6,
+          },
+          liveCard: {
+            borderRadius: 24,
+            overflow: 'hidden',
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.primary,
+            padding: 20,
+            position: 'relative',
+            gap: 12,
+          },
+          liveCardGlow: {
+            position: 'absolute',
+            top: -40,
+            right: -40,
+            width: 120,
+            height: 120,
+            borderRadius: 60,
+            backgroundColor: _tc.primarySubtle,
+          },
+          liveCardTop: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          },
+          liveIconWrap: {
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          liveBadge: {flexDirection: 'row', alignItems: 'center', gap: 6},
+          liveDot: {
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: _tc.success,
+          },
+          liveBadgeText: {fontSize: 11, letterSpacing: 1, color: _tc.textSecondary, fontWeight: 'bold', textTransform: 'uppercase'},
+          liveCardTitle: {
+            fontSize: 20,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            lineHeight: 28,
+          },
+          liveCardSub: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+            lineHeight: 20,
+          },
+          startBtn: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            backgroundColor: _tc.primary,
+            borderRadius: 999,
+            paddingVertical: 14,
+            paddingHorizontal: 16,
+            marginTop: 8,
+          },
+          startBtnText: {fontSize: 14, color: _tc.background, fontWeight: 'bold', letterSpacing: 0.5},
 
-  // ── Active conversations ──
-  convoHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-    marginTop: 8,
-  },
-  convoHeaderLabel: {
-    fontSize: 12,
-    letterSpacing: 1.5,
-    color: Colors.textSecondary,
-    fontWeight: 'bold',
-  },
-  chatDivider: {
-    height: 1,
-    backgroundColor: Colors.border,
-    marginLeft: 64, // Align with text
-    marginVertical: 4,
-  },
-  convoItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    paddingVertical: 12,
-  },
-  convoAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: Colors.surface,
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  convoAvatarText: {fontSize: 18, fontWeight: 'bold', color: Colors.primary},
-  convoOnlineDot: {
-    position: 'absolute',
-    bottom: -2,
-    right: -2,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: Colors.success,
-    borderWidth: 2,
-    borderColor: Colors.surface,
-  },
-  convoMeta: {flex: 1},
-  convoMetaRow: {flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4},
-  convoName: {fontSize: 15, fontWeight: 'bold', color: Colors.textPrimary},
-  convoTime: {fontSize: 12, color: Colors.textSecondary},
-  convoPreview: {fontSize: 13, color: Colors.textSecondary, flex: 1, marginRight: 8},
-  
-  unreadBadge: {
-    backgroundColor: Colors.primary,
-    width: 20, height: 20, borderRadius: 10,
-    justifyContent: 'center', alignItems: 'center'
-  },
-  unreadText: {
-    color: Colors.background,
-    fontSize: 10,
-    fontWeight: 'bold',
-  },
+          // ── Active conversations ──
+          convoHeader: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 16,
+            marginTop: 8,
+          },
+          convoHeaderLabel: {
+            fontSize: 12,
+            letterSpacing: 1.5,
+            color: _tc.textSecondary,
+            fontWeight: 'bold',
+          },
+          chatDivider: {
+            height: 1,
+            backgroundColor: _tc.border,
+            marginLeft: 64, // Align with text
+            marginVertical: 4,
+          },
+          convoItem: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 16,
+            paddingVertical: 12,
+          },
+          convoAvatar: {
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            backgroundColor: _tc.surface,
+            borderWidth: 1.5,
+            borderColor: _tc.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+            position: 'relative',
+          },
+          convoAvatarText: {fontSize: 18, fontWeight: 'bold', color: _tc.primary},
+          convoOnlineDot: {
+            position: 'absolute',
+            bottom: -2,
+            right: -2,
+            width: 14,
+            height: 14,
+            borderRadius: 7,
+            backgroundColor: _tc.success,
+            borderWidth: 2,
+            borderColor: _tc.surface,
+          },
+          convoMeta: {flex: 1},
+          convoMetaRow: {flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4},
+          convoName: {fontSize: 15, fontWeight: 'bold', color: _tc.textPrimary},
+          convoTime: {fontSize: 12, color: _tc.textSecondary},
+          convoPreview: {fontSize: 13, color: _tc.textSecondary, flex: 1, marginRight: 8},
+          
+          unreadBadge: {
+            backgroundColor: _tc.primary,
+            width: 20, height: 20, borderRadius: 10,
+            justifyContent: 'center', alignItems: 'center'
+          },
+          unreadText: {
+            color: _tc.background,
+            fontSize: 10,
+            fontWeight: 'bold',
+          },
 
-  // ── Modal Styles ──
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: Colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 24,
-    paddingBottom: 64,
-  },
-  modalHandle: {
-    width: 40,
-    height: 4,
-    backgroundColor: Colors.border,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 20,
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: Colors.textPrimary,
-    marginBottom: 8,
-  },
-  modalSub: {
-    fontSize: 14,
-    color: Colors.textSecondary,
-    marginBottom: 24,
-  },
-  newChatOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.border,
-  },
-  newChatAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(212,175,55,0.15)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  newChatAvatarText: {
-    color: Colors.primary,
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  newChatOnlineDot: {
-    position: 'absolute',
-    bottom: 2,
-    right: 2,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: Colors.success,
-    borderWidth: 2,
-    borderColor: Colors.surface,
-  },
-  newChatName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: Colors.textPrimary,
-    marginBottom: 4,
-  },
-  newChatRole: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-  },
+          // ── Modal Styles ──
+          modalOverlay: {
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.6)',
+            justifyContent: 'flex-end',
+          },
+          modalContent: {
+            backgroundColor: _tc.surface,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            padding: 24,
+            paddingBottom: 64,
+          },
+          modalHandle: {
+            width: 40,
+            height: 4,
+            backgroundColor: _tc.border,
+            borderRadius: 2,
+            alignSelf: 'center',
+            marginBottom: 20,
+          },
+          modalTitle: {
+            fontSize: 20,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginBottom: 8,
+          },
+          modalSub: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+            marginBottom: 24,
+          },
+          newChatOption: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingVertical: 12,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: _tc.border,
+          },
+          newChatAvatar: {
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            backgroundColor: 'rgba(212,175,55,0.15)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginRight: 16,
+          },
+          newChatAvatarText: {
+            color: _tc.primary,
+            fontSize: 18,
+            fontWeight: 'bold',
+          },
+          newChatOnlineDot: {
+            position: 'absolute',
+            bottom: 2,
+            right: 2,
+            width: 12,
+            height: 12,
+            borderRadius: 6,
+            backgroundColor: _tc.success,
+            borderWidth: 2,
+            borderColor: _tc.surface,
+          },
+          newChatName: {
+            fontSize: 16,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginBottom: 4,
+          },
+          newChatRole: {
+            fontSize: 13,
+            color: _tc.textSecondary,
+          },
 
-  emptyState: {alignItems: 'center', justifyContent: 'center', paddingVertical: 32},
-  emptyTitle: {fontSize: 16, fontWeight: 'bold', color: Colors.textPrimary, marginTop: 12, marginBottom: 4},
-  emptyDesc: {fontSize: 13, color: Colors.textSecondary, textAlign: 'center', lineHeight: 20, paddingHorizontal: 20},
-});
+          emptyState: {alignItems: 'center', justifyContent: 'center', paddingVertical: 32},
+          emptyTitle: {fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary, marginTop: 12, marginBottom: 4},
+          emptyDesc: {fontSize: 13, color: _tc.textSecondary, textAlign: 'center', lineHeight: 20, paddingHorizontal: 20},
+        });

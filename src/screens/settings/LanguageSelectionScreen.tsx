@@ -11,10 +11,13 @@ import { accountApi } from '../../services/api';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { extractErrorMessage } from '../../utils/errorHandler';
 import i18n from '../../i18n';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const APP_LANGUAGE_KEY = '@cobuddy_app_language';
 
-export const LanguageSelectionScreen = () => { 
+export const LanguageSelectionScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('settings.languageSelection');
   const { smartGoBack } = useSmartNavigation();
   const admin = useAdminValues();
@@ -64,11 +67,11 @@ export const LanguageSelectionScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Language')}</Text>
         <View style={styles.backBtn} />
@@ -77,7 +80,7 @@ export const LanguageSelectionScreen = () => {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         
         <View style={styles.infoBanner}>
-            <Icon name="translate" size={24} color={theme.colors.primary} style={{marginBottom: 8}} />
+            <Icon name="translate" size={24} color={_tc.primary} style={{marginBottom: 8}} />
             <Text style={styles.infoText}>{t('infoText', 'Select your preferred language. This will change the text across the CoBuddy app.')}</Text>
         </View>
 
@@ -108,25 +111,25 @@ export const LanguageSelectionScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  
-  scrollContent: { padding: 16, paddingBottom: 40 },
-  
-  infoBanner: { backgroundColor: 'rgba(212, 175, 55, 0.05)', padding: 20, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(212, 175, 55, 0.2)', marginBottom: 24, alignItems: 'center' },
-  infoText: { fontSize: 14, color: theme.colors.textPrimary, textAlign: 'center', lineHeight: 22 },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          
+          scrollContent: { padding: 16, paddingBottom: 40 },
+          
+          infoBanner: { backgroundColor: 'rgba(212, 175, 55, 0.05)', padding: 20, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(212, 175, 55, 0.2)', marginBottom: 24, alignItems: 'center' },
+          infoText: { fontSize: 14, color: _tc.textPrimary, textAlign: 'center', lineHeight: 22 },
 
-  card: { backgroundColor: theme.colors.surface, borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16 },
-  borderBottom: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  meta: { flex: 1 },
-  title: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 4 },
-  sub: { fontSize: 13, color: theme.colors.textSecondary },
-  
-  radioOuter: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: theme.colors.textSecondary, justifyContent: 'center', alignItems: 'center' },
-  radioOuterSelected: { borderColor: theme.colors.primary },
-  radioInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.colors.primary }
-});
+          card: { backgroundColor: _tc.surface, borderRadius: 20, borderWidth: 1, borderColor: _tc.border, overflow: 'hidden' },
+          row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16 },
+          borderBottom: { borderBottomWidth: 1, borderBottomColor: _tc.border },
+          meta: { flex: 1 },
+          title: { fontSize: 15, fontWeight: '600', color: _tc.textPrimary, marginBottom: 4 },
+          sub: { fontSize: 13, color: _tc.textSecondary },
+          
+          radioOuter: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: _tc.textSecondary, justifyContent: 'center', alignItems: 'center' },
+          radioOuterSelected: { borderColor: _tc.primary },
+          radioInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: _tc.primary }
+        });

@@ -20,10 +20,11 @@ import { useAdminValues } from '../../config/adminValues';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 
 const DocIcon = ({ icon }: { icon: string }) => {
-  if (icon === '⚖') return <Icon name="scale-balance" size={22} color={theme.colors.primary} />;
-  if (icon === '🔐') return <Icon name="lock-outline" size={22} color={theme.colors.primary} />;
-  if (icon === '🛡') return <Icon name="shield-check-outline" size={22} color={theme.colors.primary} />;
-  return <Icon name="file-document-outline" size={22} color={theme.colors.primary} />;
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+  if (icon === '⚖') return <Icon name="scale-balance" size={22} color={_tc.primary} />;
+  if (icon === '🔐') return <Icon name="lock-outline" size={22} color={_tc.primary} />;
+  if (icon === '🛡') return <Icon name="shield-check-outline" size={22} color={_tc.primary} />;
+  return <Icon name="file-document-outline" size={22} color={_tc.primary} />;
 };
 
 interface LegalDoc {
@@ -69,8 +70,12 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { profileApi } from '../../services/api';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export const LegalConsentScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
+    const sheet = useThemedStyles(_create_sheet);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const { t } = useTranslation(['onboarding']);
@@ -206,7 +211,7 @@ export const LegalConsentScreen = () => {
         <View style={styles.docCards}>
           {isLoadingPolicies && DOCS.length === 0 ? (
             <View style={styles.docCard}>
-              <ActivityIndicator color={theme.colors.primary} />
+              <ActivityIndicator color={_tc.primary} />
               <Text style={[styles.docDesc, { marginTop: 8, marginBottom: 0 }]}>
                 Loading current published policies...
               </Text>
@@ -254,7 +259,7 @@ export const LegalConsentScreen = () => {
                 accessibilityState={{ checked: active }}
                 accessibilityLabel={c.label}>
                 <View style={[styles.checkbox, active && styles.checkboxChecked]}>
-                  {active && <Icon name="check" size={16} color={theme.colors.background} />}
+                  {active && <Icon name="check" size={16} color={_tc.background} />}
                 </View>
                 <Text style={[styles.consentLabel, active && styles.consentLabelActive]}>
                   {c.label}
@@ -276,10 +281,10 @@ export const LegalConsentScreen = () => {
               padding: 10,
               borderRadius: 10,
               borderWidth: 1,
-              borderColor: theme.colors.error,
+              borderColor: _tc.error,
               backgroundColor: 'rgba(239, 68, 68, 0.12)',
             }}>
-            <Text style={{ color: theme.colors.error, fontSize: 13 }}>{submitError}</Text>
+            <Text style={{ color: _tc.error, fontSize: 13 }}>{submitError}</Text>
           </View>
         ) : null}
         <Button
@@ -315,125 +320,125 @@ export const LegalConsentScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 24 },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          scroll: { flex: 1 },
+          scrollContent: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 24 },
 
-  editorialHeader: { alignItems: 'center', marginBottom: 28 },
-  heroTitle: {
-    fontSize: 26,
-    color: theme.colors.textPrimary,
-    letterSpacing: -0.5,
-    lineHeight: 34,
-    textAlign: 'center',
-    marginBottom: 10,
-    fontWeight: 'bold',
-  },
-  heroSub: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-    lineHeight: 22,
-    textAlign: 'center',
-  },
+          editorialHeader: { alignItems: 'center', marginBottom: 28 },
+          heroTitle: {
+            fontSize: 26,
+            color: _tc.textPrimary,
+            letterSpacing: -0.5,
+            lineHeight: 34,
+            textAlign: 'center',
+            marginBottom: 10,
+            fontWeight: 'bold',
+          },
+          heroSub: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+            lineHeight: 22,
+            textAlign: 'center',
+          },
 
-  docCards: { gap: 12, marginBottom: 24 },
-  docCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 20,
-  },
-  docTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: theme.colors.textPrimary,
-    marginBottom: 4,
-    lineHeight: 24,
-    marginTop: 8,
-  },
-  docDesc: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-    lineHeight: 19,
-    marginBottom: 12,
-  },
-  readLink: { alignSelf: 'flex-start' },
-  readText: {
-    fontSize: 11,
-    letterSpacing: 2,
-    color: theme.colors.primary,
-    fontWeight: '600',
-  },
+          docCards: { gap: 12, marginBottom: 24 },
+          docCard: {
+            backgroundColor: _tc.surface,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            padding: 20,
+          },
+          docTitle: {
+            fontSize: 17,
+            fontWeight: '600',
+            color: _tc.textPrimary,
+            marginBottom: 4,
+            lineHeight: 24,
+            marginTop: 8,
+          },
+          docDesc: {
+            fontSize: 13,
+            color: _tc.textSecondary,
+            lineHeight: 19,
+            marginBottom: 12,
+          },
+          readLink: { alignSelf: 'flex-start' },
+          readText: {
+            fontSize: 11,
+            letterSpacing: 2,
+            color: _tc.primary,
+            fontWeight: '600',
+          },
 
-  consentList: { gap: 4, marginBottom: 20 },
-  consentRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 14,
-    paddingVertical: 11,
-    paddingHorizontal: 6,
-    borderRadius: 12,
-  },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: theme.colors.textSecondary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-    flexShrink: 0,
-  },
-  checkboxChecked: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  consentLabel: {
-    flex: 1,
-    fontSize: 14,
-    color: theme.colors.textPrimary,
-    lineHeight: 21,
-  },
-  consentLabelActive: { color: theme.colors.primary },
+          consentList: { gap: 4, marginBottom: 20 },
+          consentRow: {
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: 14,
+            paddingVertical: 11,
+            paddingHorizontal: 6,
+            borderRadius: 12,
+          },
+          checkbox: {
+            width: 24,
+            height: 24,
+            borderRadius: 6,
+            borderWidth: 2,
+            borderColor: _tc.textSecondary,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginTop: 1,
+            flexShrink: 0,
+          },
+          checkboxChecked: {
+            backgroundColor: _tc.primary,
+            borderColor: _tc.primary,
+          },
+          consentLabel: {
+            flex: 1,
+            fontSize: 14,
+            color: _tc.textPrimary,
+            lineHeight: 21,
+          },
+          consentLabelActive: { color: _tc.primary },
 
-  trustNote: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 18,
-    opacity: 0.6,
-    paddingHorizontal: 8,
-  },
-});
+          trustNote: {
+            fontSize: 12,
+            color: _tc.textSecondary,
+            textAlign: 'center',
+            lineHeight: 18,
+            opacity: 0.6,
+            paddingHorizontal: 8,
+          },
+        });
 
-const sheet = StyleSheet.create({
-  content: { paddingBottom: 16 },
-  iconRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingBottom: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border,
-    marginBottom: 16,
-  },
-  docDesc: { flex: 1, fontSize: 14, color: theme.colors.textSecondary, lineHeight: 21 },
-  section: { marginBottom: 18 },
-  sectionHeading: {
-    fontSize: 12,
-    letterSpacing: 2,
-    color: theme.colors.primary,
-    fontWeight: '600',
-    marginBottom: 6,
-    textTransform: 'uppercase',
-  },
-  sectionBody: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-    lineHeight: 22,
-  },
-  bottomGap: { height: 24 },
-});
+const _create_sheet = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          content: { paddingBottom: 16 },
+          iconRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            paddingBottom: 16,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: _tc.border,
+            marginBottom: 16,
+          },
+          docDesc: { flex: 1, fontSize: 14, color: _tc.textSecondary, lineHeight: 21 },
+          section: { marginBottom: 18 },
+          sectionHeading: {
+            fontSize: 12,
+            letterSpacing: 2,
+            color: _tc.primary,
+            fontWeight: '600',
+            marginBottom: 6,
+            textTransform: 'uppercase',
+          },
+          sectionBody: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+            lineHeight: 22,
+          },
+          bottomGap: { height: 24 },
+        });

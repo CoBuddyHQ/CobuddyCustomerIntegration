@@ -9,6 +9,7 @@ import { GitHubUpdatePrompt } from './src/components/system/GitHubUpdatePrompt';
 import { NotificationBannerHost } from './src/components/notifications/NotificationBannerHost';
 import { ThemedAlertHost } from './src/components/ui/ThemedAlertHost';
 import { AppLockGate } from './src/components/security/AppLockGate';
+import { ActiveCallBanner } from './src/components/call/ActiveCallBanner';
 import { registerCustomerNotificationNavigator } from './src/services/notifications/notificationRouter';
 import { customerPushService } from './src/services/notifications/pushNotification.service';
 import { useAuthStore } from './src/store/slices/authStore';
@@ -103,6 +104,7 @@ function App() {
         >
           <RootNavigator />
         </NavigationContainer>
+        <ActiveCallBanner />
         <AppLockGate />
         <NotificationBannerHost />
         <ThemedAlertHost />

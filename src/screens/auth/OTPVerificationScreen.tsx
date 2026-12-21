@@ -15,11 +15,14 @@ import { useTranslation } from 'react-i18next';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
 import { useAccountStatusStore } from '../../store/slices/accountStatusStore';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const OTP_EXPIRY = 30;
 const OTP_VALIDITY_SECONDS = 600;
 
 export const OTPVerificationScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { smartGoBack } = useSmartNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'OTPVerificationScreen'>>();
   const { t } = useTranslation(['auth']);
@@ -175,7 +178,7 @@ export const OTPVerificationScreen = () => {
             </Text>
           ) : (
             <TouchableOpacity onPress={handleResend} disabled={resending || isLoading} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityRole="button" accessibilityLabel={t('otp.a11yResendCode', 'Resend OTP code')}>
-              <Icon name="refresh" size={16} color={theme.colors.primary} />
+              <Icon name="refresh" size={16} color={_tc.primary} />
               <Text style={styles.resendBtn}>
                 {resending ? t('otp.resend_active') : t('otp.resend_btn')}
               </Text>
@@ -185,7 +188,7 @@ export const OTPVerificationScreen = () => {
 
         <View style={styles.trustNote}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-            <Icon name="lock-outline" size={16} color={theme.colors.textSecondary} />
+            <Icon name="lock-outline" size={16} color={_tc.textSecondary} />
             <Text style={[styles.trustText, { flex: 1 }]}>{t('otp.trust_note')}</Text>
           </View>
         </View>
@@ -206,41 +209,41 @@ export const OTPVerificationScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
-  body: { flex: 1, paddingHorizontal: 20, paddingTop: 8 },
-  topCopy: { marginBottom: 36 },
-  overline: {
-    fontSize: 10,
-    letterSpacing: 3,
-    color: theme.colors.primary,
-    fontWeight: '600',
-    marginBottom: 8
-  },
-  title: {
-    fontSize: 28,
-    color: theme.colors.textPrimary,
-    letterSpacing: -0.4,
-    marginBottom: 10,
-    fontWeight: 'bold',
-  },
-  subtitle: { fontSize: 15, color: theme.colors.textSecondary, lineHeight: 22 },
-  phoneHighlight: { color: theme.colors.primary, fontWeight: '600' },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          container: { flex: 1, backgroundColor: _tc.background },
+          body: { flex: 1, paddingHorizontal: 20, paddingTop: 8 },
+          topCopy: { marginBottom: 36 },
+          overline: {
+            fontSize: 10,
+            letterSpacing: 3,
+            color: _tc.primary,
+            fontWeight: '600',
+            marginBottom: 8
+          },
+          title: {
+            fontSize: 28,
+            color: _tc.textPrimary,
+            letterSpacing: -0.4,
+            marginBottom: 10,
+            fontWeight: 'bold',
+          },
+          subtitle: { fontSize: 15, color: _tc.textSecondary, lineHeight: 22 },
+          phoneHighlight: { color: _tc.primary, fontWeight: '600' },
 
-  errorText: { color: theme.colors.error, fontSize: 13, textAlign: 'center', marginTop: 12 },
+          errorText: { color: _tc.error, fontSize: 13, textAlign: 'center', marginTop: 12 },
 
-  resendRow: { alignItems: 'center', marginTop: 20, marginBottom: 28 },
-  timerText: { fontSize: 13, color: theme.colors.textSecondary },
-  timerValue: { color: theme.colors.primary, fontWeight: '600' },
-  resendBtn: { fontSize: 14, color: theme.colors.primary, fontWeight: '500' },
+          resendRow: { alignItems: 'center', marginTop: 20, marginBottom: 28 },
+          timerText: { fontSize: 13, color: _tc.textSecondary },
+          timerValue: { color: _tc.primary, fontWeight: '600' },
+          resendBtn: { fontSize: 14, color: _tc.primary, fontWeight: '500' },
 
-  trustNote: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 12,
-    padding: 14,
-  },
-  trustText: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 18 },
+          trustNote: {
+            backgroundColor: _tc.surface,
+            borderRadius: 12,
+            padding: 14,
+          },
+          trustText: { fontSize: 12, color: _tc.textSecondary, lineHeight: 18 },
 
-  changeRow: { alignItems: 'center', paddingVertical: 12 },
-  changeText: { fontSize: 13, color: theme.colors.textSecondary, textDecorationLine: 'underline' },
-});
+          changeRow: { alignItems: 'center', paddingVertical: 12 },
+          changeText: { fontSize: 13, color: _tc.textSecondary, textDecorationLine: 'underline' },
+        });

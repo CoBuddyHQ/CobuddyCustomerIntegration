@@ -9,8 +9,11 @@ import { RootStackParamList } from '../../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useBookingStore } from '../../../store/slices/bookingStore';
 import { selectClearActiveBooking } from '../../../store/selectors/bookingSelectors';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../../theme/colors";
 
-export const BookingDeclinedScreen = ({ route }: { route: any }) => { 
+export const BookingDeclinedScreen = ({ route }: { route: any }) => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('booking.declined');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   
@@ -32,12 +35,12 @@ export const BookingDeclinedScreen = ({ route }: { route: any }) => {
 
   return (
     <SafeAreaView style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       
       <View style={styles.content}>
         <View style={styles.iconContainer}>
           <View style={styles.glow} />
-          <Icon name="close-circle" size={90} color={theme.colors.error} />
+          <Icon name="close-circle" size={90} color={_tc.error} />
         </View>
 
         <Text style={styles.title}>{t('title', 'Booking Declined')}</Text>
@@ -53,7 +56,7 @@ export const BookingDeclinedScreen = ({ route }: { route: any }) => {
         ) : null}
 
         <View style={styles.noteCard}>
-          <Icon name="information-outline" size={20} color={theme.colors.textSecondary} />
+          <Icon name="information-outline" size={20} color={_tc.textSecondary} />
           <Text style={styles.noteText}>{t('noteText', 'Any pre-authorized holds on your payment method have been released instantly.')}</Text>
         </View>
       </View>
@@ -70,26 +73,26 @@ export const BookingDeclinedScreen = ({ route }: { route: any }) => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  content: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  
-  iconContainer: { alignItems: 'center', justifyContent: 'center', marginBottom: 32, position: 'relative' },
-  glow: { position: 'absolute', width: 120, height: 120, borderRadius: 60, backgroundColor: theme.colors.error, opacity: 0.15 },
-  
-  title: { fontSize: 32, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 12, textAlign: 'center' },
-  subtitle: { fontSize: 15, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 24, marginBottom: 24, paddingHorizontal: 10 },
-  
-  reasonCard: { backgroundColor: 'rgba(239, 68, 68, 0.1)', padding: 16, borderRadius: 12, marginBottom: 24, width: '100%', borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.3)' },
-  reasonLabel: { fontSize: 12, color: theme.colors.error, marginBottom: 4, fontWeight: '600' },
-  reasonText: { fontSize: 14, color: theme.colors.textPrimary, fontStyle: 'italic' },
-  
-  noteCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.colors.surface, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border },
-  noteText: { flex: 1, fontSize: 13, color: theme.colors.textSecondary, lineHeight: 20 },
-  
-  bottomBar: { padding: 24, paddingBottom: 40, gap: 12 },
-  primaryBtn: { backgroundColor: theme.colors.primary, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-  primaryBtnText: { color: theme.colors.background, fontSize: 16, fontWeight: 'bold' },
-  secondaryBtn: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.border },
-  secondaryBtnText: { color: theme.colors.textPrimary, fontSize: 16, fontWeight: '600' },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          content: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+          
+          iconContainer: { alignItems: 'center', justifyContent: 'center', marginBottom: 32, position: 'relative' },
+          glow: { position: 'absolute', width: 120, height: 120, borderRadius: 60, backgroundColor: _tc.error, opacity: 0.15 },
+          
+          title: { fontSize: 32, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 12, textAlign: 'center' },
+          subtitle: { fontSize: 15, color: _tc.textSecondary, textAlign: 'center', lineHeight: 24, marginBottom: 24, paddingHorizontal: 10 },
+          
+          reasonCard: { backgroundColor: 'rgba(239, 68, 68, 0.1)', padding: 16, borderRadius: 12, marginBottom: 24, width: '100%', borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.3)' },
+          reasonLabel: { fontSize: 12, color: _tc.error, marginBottom: 4, fontWeight: '600' },
+          reasonText: { fontSize: 14, color: _tc.textPrimary, fontStyle: 'italic' },
+          
+          noteCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: _tc.surface, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: _tc.border },
+          noteText: { flex: 1, fontSize: 13, color: _tc.textSecondary, lineHeight: 20 },
+          
+          bottomBar: { padding: 24, paddingBottom: 40, gap: 12 },
+          primaryBtn: { backgroundColor: _tc.primary, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+          primaryBtnText: { color: _tc.background, fontSize: 16, fontWeight: 'bold' },
+          secondaryBtn: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: _tc.border },
+          secondaryBtnText: { color: _tc.textPrimary, fontSize: 16, fontWeight: '600' },
+        });

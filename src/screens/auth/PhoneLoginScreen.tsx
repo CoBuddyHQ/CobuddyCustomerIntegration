@@ -26,6 +26,7 @@ import { useTranslation } from 'react-i18next';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const COUNTRY_CODES = [
   { flag: '🇮🇳', code: '+91', nameKey: 'india', defaultName: 'India', maxLength: 10 },
@@ -38,6 +39,8 @@ const COUNTRY_CODES = [
 ];
 
 export const PhoneLoginScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const { t } = useTranslation(['auth']);
@@ -127,7 +130,7 @@ export const PhoneLoginScreen = () => {
               activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`${countryCode.flag} ${countryCode.code}`}>
               <Text style={styles.codeFlag}>{countryCode.flag}</Text>
               <Text style={styles.codeText}>{countryCode.code}</Text>
-              <Icon name="chevron-down" size={16} color={theme.colors.textSecondary} />
+              <Icon name="chevron-down" size={16} color={_tc.textSecondary} />
             </TouchableOpacity>
 
             <View style={styles.fieldDivider} />
@@ -139,7 +142,7 @@ export const PhoneLoginScreen = () => {
               value={phone}
               onChangeText={handleChangePhone}
               placeholder={t('phone.placeholder')}
-              placeholderTextColor={theme.colors.textSecondary}
+              placeholderTextColor={_tc.textSecondary}
               keyboardType="phone-pad"
               maxLength={20}
               returnKeyType="done"
@@ -160,7 +163,7 @@ export const PhoneLoginScreen = () => {
 
           {/* Trust note */}
           <View style={styles.trustNote}>
-            <Icon name="lock-outline" size={16} color={theme.colors.textSecondary} />
+            <Icon name="lock-outline" size={16} color={_tc.textSecondary} />
             <Text style={styles.trustText}>
               {t('phone.trust_note')}
             </Text>
@@ -202,7 +205,7 @@ export const PhoneLoginScreen = () => {
               <Text style={styles.pickerCountry}>{t(`phone.countries.${item.nameKey}`, item.defaultName as string)}</Text>
               <Text style={styles.pickerCode}>{item.code}</Text>
               {item.code === countryCode.code && (
-                <Icon name="check" size={20} color={theme.colors.primary} />
+                <Icon name="check" size={20} color={_tc.primary} />
               )}
             </TouchableOpacity>
           )}
@@ -212,104 +215,104 @@ export const PhoneLoginScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.colors.background },
-  container: { flex: 1, backgroundColor: theme.colors.background },
-  scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24 },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          flex: { flex: 1, backgroundColor: _tc.background },
+          container: { flex: 1, backgroundColor: _tc.background },
+          scroll: { flex: 1 },
+          scrollContent: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24 },
 
-  topCopy: { marginBottom: 32 },
-  overline: {
-    fontSize: 10,
-    letterSpacing: 3,
-    color: theme.colors.primary,
-    fontWeight: '600',
-    marginBottom: 10,
-  },
-  title: {
-    fontSize: 28,
-    color: theme.colors.textPrimary,
-    letterSpacing: -0.5,
-    lineHeight: 36,
-    marginBottom: 10,
-    fontWeight: 'bold',
-  },
-  subtitle: { fontSize: 14, color: theme.colors.textSecondary, lineHeight: 21 },
+          topCopy: { marginBottom: 32 },
+          overline: {
+            fontSize: 10,
+            letterSpacing: 3,
+            color: _tc.primary,
+            fontWeight: '600',
+            marginBottom: 10,
+          },
+          title: {
+            fontSize: 28,
+            color: _tc.textPrimary,
+            letterSpacing: -0.5,
+            lineHeight: 36,
+            marginBottom: 10,
+            fontWeight: 'bold',
+          },
+          subtitle: { fontSize: 14, color: _tc.textSecondary, lineHeight: 21 },
 
-  fieldLabel: {
-    fontSize: 11,
-    letterSpacing: 2,
-    color: theme.colors.textSecondary,
-    fontWeight: '600',
-    marginBottom: 10,
-  },
+          fieldLabel: {
+            fontSize: 11,
+            letterSpacing: 2,
+            color: _tc.textSecondary,
+            fontWeight: '600',
+            marginBottom: 10,
+          },
 
-  fieldRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 60,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: theme.colors.border,
-    marginBottom: 8,
-    overflow: 'hidden',
-  },
-  fieldRowError: { borderColor: theme.colors.error },
+          fieldRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            height: 60,
+            backgroundColor: _tc.surface,
+            borderRadius: 14,
+            borderWidth: 1.5,
+            borderColor: _tc.border,
+            marginBottom: 8,
+            overflow: 'hidden',
+          },
+          fieldRowError: { borderColor: _tc.error },
 
-  codeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    gap: 6,
-    height: '100%',
-  },
-  codeFlag: { fontSize: 20 },
-  codeText: { fontSize: 15, color: theme.colors.textPrimary, fontWeight: '600' },
+          codeBtn: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: 14,
+            gap: 6,
+            height: '100%',
+          },
+          codeFlag: { fontSize: 20 },
+          codeText: { fontSize: 15, color: _tc.textPrimary, fontWeight: '600' },
 
-  fieldDivider: {
-    width: 1,
-    height: 30,
-    backgroundColor: theme.colors.border,
-    marginHorizontal: 4,
-  },
+          fieldDivider: {
+            width: 1,
+            height: 30,
+            backgroundColor: _tc.border,
+            marginHorizontal: 4,
+          },
 
-  phoneInput: {
-    flex: 1,
-    height: '100%',
-    paddingHorizontal: 14,
-    fontSize: 18,
-    color: theme.colors.textPrimary,
-    fontWeight: '400',
-    letterSpacing: 1,
-  },
+          phoneInput: {
+            flex: 1,
+            height: '100%',
+            paddingHorizontal: 14,
+            fontSize: 18,
+            color: _tc.textPrimary,
+            fontWeight: '400',
+            letterSpacing: 1,
+          },
 
-  errorText: {
-    fontSize: 12,
-    color: theme.colors.error,
-    marginBottom: 12,
-    marginLeft: 4,
-  },
+          errorText: {
+            fontSize: 12,
+            color: _tc.error,
+            marginBottom: 12,
+            marginLeft: 4,
+          },
 
-  trustNote: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 12,
-    padding: 14,
-    marginTop: 16,
-  },
-  trustText: { flex: 1, fontSize: 12, color: theme.colors.textSecondary, lineHeight: 18 },
+          trustNote: {
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: 10,
+            backgroundColor: _tc.surface,
+            borderRadius: 12,
+            padding: 14,
+            marginTop: 16,
+          },
+          trustText: { flex: 1, fontSize: 12, color: _tc.textSecondary, lineHeight: 18 },
 
-  pickerItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-    gap: 12,
-  },
-  pickerItemActive: { backgroundColor: 'rgba(212,175,55,0.08)', borderRadius: 8, paddingHorizontal: 8, marginHorizontal: -8 },
-  pickerFlag: { fontSize: 22 },
-  pickerCountry: { flex: 1, fontSize: 15, color: theme.colors.textPrimary, fontWeight: '500' },
-  pickerCode: { fontSize: 14, color: theme.colors.textSecondary },
-});
+          pickerItem: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingVertical: 14,
+            gap: 12,
+          },
+          pickerItemActive: { backgroundColor: 'rgba(212,175,55,0.08)', borderRadius: 8, paddingHorizontal: 8, marginHorizontal: -8 },
+          pickerFlag: { fontSize: 22 },
+          pickerCountry: { flex: 1, fontSize: 15, color: _tc.textPrimary, fontWeight: '500' },
+          pickerCode: { fontSize: 14, color: _tc.textSecondary },
+        });

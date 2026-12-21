@@ -7,8 +7,11 @@ import { theme } from '../../theme';
 import { useAccountStatusStore } from '../../store/slices/accountStatusStore';
 import { useAuthStore } from '../../store/slices/authStore';
 import { extractErrorMessage } from '../../utils/errorHandler';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export const AccountReactivationRequestScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('system.reactivationReq');
   const latestAppeal = useAccountStatusStore((s) => s.latestAppeal);
   const accountStatus = useAccountStatusStore((s) => s.accountStatus);
@@ -57,14 +60,14 @@ export const AccountReactivationRequestScreen = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.iconContainer}>
           <Icon
             name={hasPendingAppeal ? 'account-clock-outline' : 'shield-edit-outline'}
             size={72}
-            color={hasPendingAppeal ? theme.colors.warning : theme.colors.primary}
+            color={hasPendingAppeal ? _tc.warning : _tc.primary}
           />
         </View>
 
@@ -82,7 +85,7 @@ export const AccountReactivationRequestScreen = () => {
         </Text>
 
         {hasPendingAppeal && latestAppeal?.reviewNote ? (
-          <Text style={[styles.message, { marginTop: 8, color: theme.colors.primary }]}>
+          <Text style={[styles.message, { marginTop: 8, color: _tc.primary }]}>
             {`Reviewer note: ${latestAppeal.reviewNote}`}
           </Text>
         ) : null}
@@ -96,7 +99,7 @@ export const AccountReactivationRequestScreen = () => {
                 if (errorMsg) setErrorMsg(null);
               }}
               placeholder="Explain what happened and why your account should be reactivated..."
-              placeholderTextColor={theme.colors.textSecondary}
+              placeholderTextColor={_tc.textSecondary}
               multiline
               numberOfLines={4}
               editable={!isSubmitting}
@@ -105,9 +108,9 @@ export const AccountReactivationRequestScreen = () => {
                 minHeight: 110,
                 borderRadius: 12,
                 borderWidth: 1,
-                borderColor: theme.colors.border,
-                backgroundColor: theme.colors.surface,
-                color: theme.colors.textPrimary,
+                borderColor: _tc.border,
+                backgroundColor: _tc.surface,
+                color: _tc.textPrimary,
                 padding: 14,
                 textAlignVertical: 'top',
                 fontSize: 14,
@@ -117,11 +120,11 @@ export const AccountReactivationRequestScreen = () => {
         ) : null}
 
         {errorMsg ? (
-          <Text style={{ color: theme.colors.error, fontSize: 13, textAlign: 'center', marginTop: 12 }}>
+          <Text style={{ color: _tc.error, fontSize: 13, textAlign: 'center', marginTop: 12 }}>
             {errorMsg}
           </Text>
         ) : null}
-        {isSubmitting ? <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 16 }} /> : null}
+        {isSubmitting ? <ActivityIndicator color={_tc.primary} style={{ marginTop: 16 }} /> : null}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -140,7 +143,7 @@ export const AccountReactivationRequestScreen = () => {
         ) : null}
 
         <TouchableOpacity
-          style={[styles.primaryButton, { marginTop: 12, backgroundColor: 'transparent', borderWidth: 1, borderColor: theme.colors.border }]}
+          style={[styles.primaryButton, { marginTop: 12, backgroundColor: 'transparent', borderWidth: 1, borderColor: _tc.border }]}
           onPress={async () => {
             await clearAccountStatus();
             await logout().catch(() => {});
@@ -148,7 +151,7 @@ export const AccountReactivationRequestScreen = () => {
           accessibilityRole="button"
           accessibilityLabel={t('a11yReturnToLogin', 'Return to Login')}
         >
-          <Text style={[styles.primaryButtonText, { color: theme.colors.textPrimary }]}>
+          <Text style={[styles.primaryButtonText, { color: _tc.textPrimary }]}>
             {t('loginBtn', 'Return to Login')}
           </Text>
         </TouchableOpacity>
@@ -157,54 +160,54 @@ export const AccountReactivationRequestScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  content: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  iconContainer: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: 'rgba(16, 185, 129, 0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 32,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    marginBottom: 16,
-    textAlign: 'center',
-  },
-  message: {
-    fontSize: 16,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 24,
-  },
-  footer: {
-    padding: 24,
-  },
-  primaryButton: {
-    backgroundColor: theme.colors.primary,
-    height: 56,
-    borderRadius: 28,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    color: theme.colors.background,
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          container: {
+            flex: 1,
+            backgroundColor: _tc.background,
+          },
+          content: {
+            flex: 1,
+            justifyContent: 'center',
+            alignItems: 'center',
+            paddingHorizontal: 24,
+          },
+          iconContainer: {
+            width: 120,
+            height: 120,
+            borderRadius: 60,
+            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginBottom: 32,
+            borderWidth: 1,
+            borderColor: 'rgba(16, 185, 129, 0.3)',
+          },
+          title: {
+            fontSize: 24,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginBottom: 16,
+            textAlign: 'center',
+          },
+          message: {
+            fontSize: 16,
+            color: _tc.textSecondary,
+            textAlign: 'center',
+            lineHeight: 24,
+          },
+          footer: {
+            padding: 24,
+          },
+          primaryButton: {
+            backgroundColor: _tc.primary,
+            height: 56,
+            borderRadius: 28,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          primaryButtonText: {
+            color: _tc.background,
+            fontSize: 16,
+            fontWeight: 'bold',
+          },
+        });

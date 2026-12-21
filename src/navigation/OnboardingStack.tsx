@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, ActivityIndicator, BackHandler, Alert } from 'react-native';
 import { createStackNavigator } from '@react-navigation/stack';
-import { theme } from '../theme';
+import { useThemeColors } from '../theme/colors';
 import { FlowTracker } from '../services/flowTracker';
 import { useAuthStore } from '../store/slices/authStore';
 
@@ -16,6 +16,7 @@ import { TrustedContactsScreen } from '../screens/safety/TrustedContactsScreen';
 const Stack = createStackNavigator();
 
 export const OnboardingStack = () => {
+  const { colors } = useThemeColors();
   const [initialRoute, setInitialRoute] = useState<string | null>(null);
 
   useEffect(() => {
@@ -54,8 +55,8 @@ export const OnboardingStack = () => {
 
   if (!initialRoute) {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.background, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+      <View style={{ flex: 1, backgroundColor: colors.background, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }

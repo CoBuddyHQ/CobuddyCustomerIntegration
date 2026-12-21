@@ -13,6 +13,7 @@ import { openNotification } from '../../services/notificationNavigation';
 import { useAuthStore } from '../../store/slices/authStore';
 import { createUserScopedCache } from '../../services/userScopedCache';
 import { useNotificationBadgeStore } from '../../store/slices/notificationBadgeStore';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export type NotificationCategory = 'All' | 'request' | 'session' | 'safety' | 'payout' | 'support' | 'policy' | 'training' | 'system' | 'wallet' | 'promotion' | 'reminder';
 
@@ -64,7 +65,9 @@ const formatRelativeTime = (dateString?: string): string => {
 const notificationCache = createUserScopedCache<NotificationItem[]>();
 const notificationFetches = new Set<string>();
 
-export const NotificationsScreen = () => { 
+export const NotificationsScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('home.notifications');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const userId = useAuthStore(state => state.user?.id);
@@ -136,7 +139,7 @@ export const NotificationsScreen = () => {
         time: formatRelativeTime(n.createdAt),
         isRead: n.isRead ?? false,
         icon: n.icon || (n.category === 'Security' ? 'shield-alert' : n.category === 'Wallet' ? 'wallet-plus' : 'calendar-check'),
-        iconColor: n.iconColor || (n.category === 'Security' ? theme.colors.error : theme.colors.primary),
+        iconColor: n.iconColor || (n.category === 'Security' ? _tc.error : _tc.primary),
         route: n.route || 'HomeTab',
         stack: n.stack,
         routeParams: (n.routeParams || n.data || {}) as Record<string, unknown>,
@@ -286,7 +289,7 @@ export const NotificationsScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       {/* Header */}
       <SmartHeader 
@@ -335,15 +338,15 @@ export const NotificationsScreen = () => {
       {/* Notifications List */}
       {loading ? (
         <View style={styles.emptyState}>
-          <ActivityIndicator color={theme.colors.primary} />
+          <ActivityIndicator color={_tc.primary} />
         </View>
       ) : loadError ? (
         <View style={styles.emptyState}>
           <Text accessibilityRole="alert" style={styles.emptyTitle}>Notifications are unavailable</Text>
-          {errorMessage ? <Text style={[styles.emptySub, { color: theme.colors.error, marginTop: 8 }]}>{errorMessage}</Text> : null}
+          {errorMessage ? <Text style={[styles.emptySub, { color: _tc.error, marginTop: 8 }]}>{errorMessage}</Text> : null}
           <TouchableOpacity 
             onPress={() => { setLoading(true); setLoadError(false); fetchNotifications(); }} 
-            style={{ marginTop: 16, backgroundColor: theme.colors.primary, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 }}
+            style={{ marginTop: 16, backgroundColor: _tc.primary, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 }}
           >
             <Text style={{ color: '#000', fontWeight: 'bold' }}>Tap to Retry</Text>
           </TouchableOpacity>
@@ -364,14 +367,14 @@ export const NotificationsScreen = () => {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              tintColor={theme.colors.primary}
-              colors={[theme.colors.primary]}
+              tintColor={_tc.primary}
+              colors={[_tc.primary]}
             />
           }
           ListFooterComponent={
             loadingMore ? (
               <View style={{ paddingVertical: 16, alignItems: 'center' }}>
-                <ActivityIndicator size="small" color={theme.colors.primary} />
+                <ActivityIndicator size="small" color={_tc.primary} />
               </View>
             ) : null
           }
@@ -424,143 +427,143 @@ export const NotificationsScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    height: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  headerLeft: { flexDirection: 'row', alignItems: 'center' },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 20, fontWeight: 'bold', color: theme.colors.textPrimary },
-  markReadText: { fontSize: 13, color: theme.colors.primary, fontWeight: '600' },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            height: 60,
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          headerLeft: { flexDirection: 'row', alignItems: 'center' },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitle: { fontSize: 20, fontWeight: 'bold', color: _tc.textPrimary },
+          markReadText: { fontSize: 13, color: _tc.primary, fontWeight: '600' },
 
-  categoriesWrapper: {
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  categoriesContainer: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 8,
-  },
-  categoryChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  categoryChipActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  categoryChipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: theme.colors.textSecondary,
-  },
-  categoryChipTextActive: {
-    color: theme.colors.background,
-    fontWeight: 'bold',
-  },
+          categoriesWrapper: {
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          categoriesContainer: {
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+            gap: 8,
+          },
+          categoryChip: {
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            borderRadius: 20,
+            backgroundColor: _tc.subtleTint,
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+          },
+          categoryChipActive: {
+            backgroundColor: _tc.primary,
+            borderColor: _tc.primary,
+          },
+          categoryChipText: {
+            fontSize: 13,
+            fontWeight: '600',
+            color: _tc.textSecondary,
+          },
+          categoryChipTextActive: {
+            color: _tc.background,
+            fontWeight: 'bold',
+          },
 
-  listContent: {
-    padding: 16,
-    paddingBottom: 40,
-  },
+          listContent: {
+            padding: 16,
+            paddingBottom: 40,
+          },
 
-  notifCard: {
-    flexDirection: 'row',
-    padding: 16,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  notifCardUnread: {
-    backgroundColor: 'rgba(212, 175, 55, 0.03)', // Subtle gold tint
-    borderColor: 'rgba(212, 175, 55, 0.2)',
-  },
-  lastCard: {
-    marginBottom: 0,
-  },
-  
-  unreadDot: {
-    position: 'absolute',
-    top: 16,
-    left: 8,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: theme.colors.primary,
-  },
-  
-  iconWrapper: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    marginRight: 16,
-  },
-  
-  notifContent: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  notifHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  notifTitle: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '500',
-    color: theme.colors.textPrimary,
-    marginRight: 8,
-  },
-  notifTitleUnread: {
-    fontWeight: 'bold',
-  },
-  notifTime: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-  },
-  notifDesc: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-    lineHeight: 18,
-  },
+          notifCard: {
+            flexDirection: 'row',
+            padding: 16,
+            backgroundColor: _tc.surface,
+            borderRadius: 16,
+            marginBottom: 12,
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
+          notifCardUnread: {
+            backgroundColor: 'rgba(212, 175, 55, 0.03)', // Subtle gold tint
+            borderColor: 'rgba(212, 175, 55, 0.2)',
+          },
+          lastCard: {
+            marginBottom: 0,
+          },
+          
+          unreadDot: {
+            position: 'absolute',
+            top: 16,
+            left: 8,
+            width: 6,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: _tc.primary,
+          },
+          
+          iconWrapper: {
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            justifyContent: 'center',
+            alignItems: 'center',
+            borderWidth: 1,
+            marginRight: 16,
+          },
+          
+          notifContent: {
+            flex: 1,
+            justifyContent: 'center',
+          },
+          notifHeader: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 4,
+          },
+          notifTitle: {
+            flex: 1,
+            fontSize: 15,
+            fontWeight: '500',
+            color: _tc.textPrimary,
+            marginRight: 8,
+          },
+          notifTitleUnread: {
+            fontWeight: 'bold',
+          },
+          notifTime: {
+            fontSize: 12,
+            color: _tc.textSecondary,
+          },
+          notifDesc: {
+            fontSize: 13,
+            color: _tc.textSecondary,
+            lineHeight: 18,
+          },
 
-  emptyState: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: 80,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptySub: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-    paddingHorizontal: 32,
-    lineHeight: 20,
-  }
-});
+          emptyState: {
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingTop: 80,
+          },
+          emptyTitle: {
+            fontSize: 18,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginTop: 16,
+            marginBottom: 8,
+          },
+          emptySub: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+            textAlign: 'center',
+            paddingHorizontal: 32,
+            lineHeight: 20,
+          }
+        });

@@ -32,6 +32,7 @@ import { validateKycDocNumber, validateName } from '../../utils/validation';
 import { useAuthStore } from '../../store/slices/authStore';
 import { formatKycDocLabel, useAdminValues } from '../../config/adminValues';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 type DocType = string;
 
@@ -45,6 +46,8 @@ function resolveDocIcon(code: string): string {
 }
 
 export const DocumentVerificationScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('verify.document');
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -325,11 +328,11 @@ export const DocumentVerificationScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('step1of3', 'Step 1 of 3')}</Text>
         <View style={{ width: 24 }} />
@@ -354,10 +357,10 @@ export const DocumentVerificationScreen = () => {
                     activeOpacity={0.8}
                   >
                     <View style={styles.dropdownLeft}>
-                      <Icon name={activeDoc.icon} size={22} color={theme.colors.primary} />
+                      <Icon name={activeDoc.icon} size={22} color={_tc.primary} />
                       <Text style={styles.dropdownText}>{activeDoc.label}</Text>
                     </View>
-                    <Icon name="chevron-down" size={22} color={theme.colors.primary} />
+                    <Icon name="chevron-down" size={22} color={_tc.primary} />
                   </TouchableOpacity>
                   <Text style={styles.dropdownHelper}>
                     {verifyMode === 'upload'
@@ -383,7 +386,7 @@ export const DocumentVerificationScreen = () => {
                       <Icon
                         name="shield-check-outline"
                         size={16}
-                        color={verifyMode === 'digilocker' ? theme.colors.background : theme.colors.textSecondary}
+                        color={verifyMode === 'digilocker' ? _tc.background : _tc.textSecondary}
                       />
                       <Text style={[styles.modeTabText, verifyMode === 'digilocker' && styles.modeTabTextActive]}>
                         DigiLocker
@@ -399,7 +402,7 @@ export const DocumentVerificationScreen = () => {
                       <Icon
                         name="camera-outline"
                         size={16}
-                        color={verifyMode === 'upload' ? theme.colors.background : theme.colors.textSecondary}
+                        color={verifyMode === 'upload' ? _tc.background : _tc.textSecondary}
                       />
                       <Text style={[styles.modeTabText, verifyMode === 'upload' && styles.modeTabTextActive]}>
                         Upload Photo
@@ -417,12 +420,12 @@ export const DocumentVerificationScreen = () => {
                         <Icon
                           name={currentDlStatus === 'VERIFIED' ? 'check-circle' : 'shield-check-outline'}
                           size={20}
-                          color={currentDlStatus === 'VERIFIED' ? theme.colors.success : theme.colors.primary}
+                          color={currentDlStatus === 'VERIFIED' ? _tc.success : _tc.primary}
                         />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.dlStatusTitle}>{activeDoc.label} Verified</Text>
-                        <Text style={[styles.dlStatusBadge, { color: currentDlStatus === 'VERIFIED' ? theme.colors.success : theme.colors.primary }]}>
+                        <Text style={[styles.dlStatusBadge, { color: currentDlStatus === 'VERIFIED' ? _tc.success : _tc.primary }]}>
                           {currentDlStatus === 'VERIFIED' ? 'DIGILOCKER VERIFIED' : 'TEST MODE · SANDBOX'}
                         </Text>
                       </View>
@@ -440,7 +443,7 @@ export const DocumentVerificationScreen = () => {
                         </View>
                         <View style={styles.dlMetaRow}>
                           <Text style={styles.dlMetaLabel}>Status</Text>
-                          <Text style={[styles.dlMetaValue, { color: currentDlStatus === 'VERIFIED' ? theme.colors.success : theme.colors.primary }]}>
+                          <Text style={[styles.dlMetaValue, { color: currentDlStatus === 'VERIFIED' ? _tc.success : _tc.primary }]}>
                             {currentDlStatus === 'VERIFIED' ? 'Verified' : 'Verified (Test)'}
                           </Text>
                         </View>
@@ -449,8 +452,8 @@ export const DocumentVerificationScreen = () => {
                   </View>
                 ) : currentDlStatus === 'PHOTO_MISSING' || currentDlStatus === 'DOCUMENT_MISSING' ? (
                   <View style={[styles.dlBanner, styles.dlBannerError]}>
-                    <Icon name="alert-circle-outline" size={18} color={theme.colors.error} />
-                    <Text style={[styles.dlBannerText, { color: theme.colors.error }]}>
+                    <Icon name="alert-circle-outline" size={18} color={_tc.error} />
+                    <Text style={[styles.dlBannerText, { color: _tc.error }]}>
                       {activeDoc.label} could not be verified from DigiLocker. Please retry.
                     </Text>
                   </View>
@@ -472,7 +475,7 @@ export const DocumentVerificationScreen = () => {
                       <Icon
                         name={dlConsent ? 'checkbox-marked' : 'checkbox-blank-outline'}
                         size={22}
-                        color={dlConsent ? theme.colors.primary : theme.colors.textSecondary}
+                        color={dlConsent ? _tc.primary : _tc.textSecondary}
                       />
                       <Text style={styles.dlConsentText}>
                         I consent to verify my {activeDoc.label} securely through DigiLocker.
@@ -505,7 +508,7 @@ export const DocumentVerificationScreen = () => {
 
                 {dlError ? (
                   <View style={[styles.dlBanner, styles.dlBannerError]}>
-                    <Text style={[styles.dlBannerText, { color: theme.colors.error }]}>{dlError}</Text>
+                    <Text style={[styles.dlBannerText, { color: _tc.error }]}>{dlError}</Text>
                   </View>
                 ) : null}
 
@@ -518,7 +521,7 @@ export const DocumentVerificationScreen = () => {
                     }}
                     accessibilityRole="button"
                   >
-                    <Icon name="open-in-new" size={16} color={theme.colors.primary} />
+                    <Icon name="open-in-new" size={16} color={_tc.primary} />
                     <Text style={styles.dlLinkText}>Open DigiLocker Again</Text>
                   </TouchableOpacity>
                 ) : null}
@@ -541,7 +544,7 @@ export const DocumentVerificationScreen = () => {
                   accessibilityRole="button"
                 >
                   {dlLoading ? (
-                    <ActivityIndicator size="small" color={theme.colors.background} />
+                    <ActivityIndicator size="small" color={_tc.background} />
                   ) : (
                     <Text style={styles.ctaBtnText}>
                       {isCurrentDlVerified
@@ -579,13 +582,13 @@ export const DocumentVerificationScreen = () => {
                         value={legalName}
                         onChangeText={(val) => { setLegalName(val); setSubmitError(null); }}
                         placeholder="Enter full name as printed on ID"
-                        placeholderTextColor={theme.colors.textSecondary}
+                        placeholderTextColor={_tc.textSecondary}
                         maxLength={100}
                         autoCapitalize="words"
                         accessibilityLabel="Full legal name as printed on ID"
                       />
                       {legalNameFormatError ? (
-                        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: theme.colors.error, fontSize: 12, marginTop: 4 }}>
+                        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: _tc.error, fontSize: 12, marginTop: 4 }}>
                           {legalNameFormatError}
                         </Text>
                       ) : null}
@@ -599,14 +602,14 @@ export const DocumentVerificationScreen = () => {
                           setSubmitError(null);
                         }}
                         placeholder={getPlaceholder()}
-                        placeholderTextColor={theme.colors.textSecondary}
+                        placeholderTextColor={_tc.textSecondary}
                         maxLength={getMaxLength()}
                         keyboardType={selectedDoc === 'AADHAAR' ? 'number-pad' : 'default'}
                         autoCapitalize="characters"
                         accessibilityLabel={`${activeDoc.label} number`}
                       />
                       {docNumberFormatError ? (
-                        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: theme.colors.error, fontSize: 12, marginTop: 4 }}>
+                        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: _tc.error, fontSize: 12, marginTop: 4 }}>
                           {docNumberFormatError}
                         </Text>
                       ) : null}
@@ -622,7 +625,7 @@ export const DocumentVerificationScreen = () => {
                           <Image source={{ uri: frontUri }} style={styles.uploadThumb} resizeMode="cover" />
                         ) : (
                           <View style={styles.uploadIconBox}>
-                            <Icon name="camera-plus-outline" size={22} color={theme.colors.primary} />
+                            <Icon name="camera-plus-outline" size={22} color={_tc.primary} />
                           </View>
                         )}
                         <View style={styles.uploadSlotMeta}>
@@ -631,7 +634,7 @@ export const DocumentVerificationScreen = () => {
                             {frontUri ? 'Tap to replace photo' : 'Camera or gallery (clear, all corners visible)'}
                           </Text>
                         </View>
-                        <Icon name={frontUri ? 'check-circle' : 'chevron-right'} size={20} color={frontUri ? theme.colors.success : theme.colors.textSecondary} />
+                        <Icon name={frontUri ? 'check-circle' : 'chevron-right'} size={20} color={frontUri ? _tc.success : _tc.textSecondary} />
                       </TouchableOpacity>
 
                       {requiresBack ? (
@@ -646,7 +649,7 @@ export const DocumentVerificationScreen = () => {
                             <Image source={{ uri: backUri }} style={styles.uploadThumb} resizeMode="cover" />
                           ) : (
                             <View style={styles.uploadIconBox}>
-                              <Icon name="camera-plus-outline" size={22} color={theme.colors.primary} />
+                              <Icon name="camera-plus-outline" size={22} color={_tc.primary} />
                             </View>
                           )}
                           <View style={styles.uploadSlotMeta}>
@@ -655,14 +658,14 @@ export const DocumentVerificationScreen = () => {
                               {backUri ? 'Tap to replace photo' : 'Camera or gallery (address / QR clearly visible)'}
                             </Text>
                           </View>
-                          <Icon name={backUri ? 'check-circle' : 'chevron-right'} size={20} color={backUri ? theme.colors.success : theme.colors.textSecondary} />
+                          <Icon name={backUri ? 'check-circle' : 'chevron-right'} size={20} color={backUri ? _tc.success : _tc.textSecondary} />
                         </TouchableOpacity>
                       ) : null}
 
                       <View style={styles.tipsInline}>
                         {UPLOAD_TIPS.map((tip) => (
                           <View key={tip.label} style={styles.tipInlineRow}>
-                            <Icon name={tip.icon} size={15} color={theme.colors.primary} />
+                            <Icon name={tip.icon} size={15} color={_tc.primary} />
                             <Text style={styles.tipInlineText}>{tip.label}</Text>
                           </View>
                         ))}
@@ -670,8 +673,8 @@ export const DocumentVerificationScreen = () => {
 
                       {submitError ? (
                         <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.dlBanner, styles.dlBannerError]}>
-                          <Icon name="alert-circle-outline" size={18} color={theme.colors.error} />
-                          <Text style={[styles.dlBannerText, { color: theme.colors.error }]}>{submitError}</Text>
+                          <Icon name="alert-circle-outline" size={18} color={_tc.error} />
+                          <Text style={[styles.dlBannerText, { color: _tc.error }]}>{submitError}</Text>
                         </View>
                       ) : null}
 
@@ -683,7 +686,7 @@ export const DocumentVerificationScreen = () => {
                         accessibilityLabel={`Submit ${activeDoc.label} photo for Admin review`}
                       >
                         {isSubmitting ? (
-                          <ActivityIndicator size="small" color={theme.colors.background} />
+                          <ActivityIndicator size="small" color={_tc.background} />
                         ) : (
                           <Text style={styles.ctaBtnText}>Submit {activeDoc.label} for Review</Text>
                         )}
@@ -696,7 +699,7 @@ export const DocumentVerificationScreen = () => {
           </View>
 
           <View style={styles.securityNote}>
-            <Icon name="lock" size={13} color={theme.colors.textSecondary} />
+            <Icon name="lock" size={13} color={_tc.textSecondary} />
             <Text style={styles.securityText}>
               {verifyMode === 'digilocker'
                 ? t('yourInformationIsEncryptedAnd', 'Your verification is processed securely through DigiLocker.')
@@ -748,15 +751,15 @@ export const DocumentVerificationScreen = () => {
                   <Icon
                     name={opt.icon}
                     size={22}
-                    color={selected ? theme.colors.primary : theme.colors.textSecondary}
+                    color={selected ? _tc.primary : _tc.textSecondary}
                   />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.modalOptionLabel, selected && { color: theme.colors.primary }]}>
+                    <Text style={[styles.modalOptionLabel, selected && { color: _tc.primary }]}>
                       {opt.label}
                     </Text>
                     <Text style={styles.modalOptionSub}>{opt.helper}</Text>
                   </View>
-                  {selected ? <Icon name="check" size={20} color={theme.colors.primary} /> : null}
+                  {selected ? <Icon name="check" size={20} color={_tc.primary} /> : null}
                 </TouchableOpacity>
               );
             })}
@@ -767,295 +770,295 @@ export const DocumentVerificationScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backBtn: { padding: 8 },
-  headerTitle: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 16, gap: 20 },
-  title: { fontSize: 24, fontWeight: 'bold', color: theme.colors.textPrimary },
-  pageSub: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 19 },
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 20,
-  },
-  sectionLabel: {
-    fontWeight: '600',
-    fontSize: 10,
-    color: theme.colors.textSecondary,
-    letterSpacing: 1.5,
-    marginBottom: 14,
-  },
-  docTypeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  docTypeCard: {
-    flex: 1,
-    minWidth: '45%',
-    alignItems: 'center',
-    gap: 8,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.background,
-    position: 'relative',
-  },
-  docTypeCardSelected: { borderColor: theme.colors.primary },
-  docTypeLabel: { fontSize: 12, color: theme.colors.textSecondary, textAlign: 'center' },
-  docTypeLabelSelected: { color: theme.colors.primary, fontWeight: '500' },
-  docTypeCheck: { position: 'absolute', top: 8, right: 8 },
-  input: {
-    backgroundColor: theme.colors.background,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    color: theme.colors.textPrimary,
-    fontSize: 16,
-    letterSpacing: 2,
-    fontWeight: 'bold',
-  },
-  uploadHint: { fontSize: 12, color: theme.colors.textSecondary, marginBottom: 16, lineHeight: 17 },
-  uploadSlot: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 16,
-    backgroundColor: theme.colors.background,
-  },
-  uploadSlotDone: { borderColor: theme.colors.success },
-  uploadSlotMeta: { flex: 1 },
-  uploadSlotTitle: { fontWeight: '500', fontSize: 14, color: theme.colors.textPrimary },
-  uploadSlotSub: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 2 },
-  uploadDivider: { height: 10 },
-  tipsCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 20,
-  },
-  tipRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  tipRowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  tipIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: theme.colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  tipText: { flex: 1, fontSize: 13, color: theme.colors.textPrimary },
-  ctaBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 17,
-    borderRadius: 100,
-    backgroundColor: theme.colors.primary,
-  },
-  ctaBtnDisabled: { opacity: 0.5, backgroundColor: theme.colors.border },
-  ctaBtnText: { fontWeight: '600', fontSize: 16, color: theme.colors.background, letterSpacing: 0.3 },
-  securityNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, opacity: 0.6 },
-  securityText: {
-    flex: 1,
-    fontSize: 11,
-    color: theme.colors.textSecondary,
-    lineHeight: 16,
-  },
-  dlWrap: { marginTop: 18, gap: 12 },
-  dlTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
-  dlDesc: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 18 },
-  dlConsentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  dlConsentText: { flex: 1, fontSize: 12, color: theme.colors.textSecondary, lineHeight: 18 },
-  dlMetaText: { fontSize: 12, color: theme.colors.primary, lineHeight: 17 },
-  dlBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  dlBannerWarn: {
-    borderColor: 'rgba(212, 175, 55, 0.4)',
-    backgroundColor: 'rgba(212, 175, 55, 0.1)',
-  },
-  dlBannerSuccess: {
-    borderColor: 'rgba(16, 185, 129, 0.4)',
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-  },
-  dlBannerError: {
-    borderColor: theme.colors.error,
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-  },
-  dlBannerText: { flex: 1, fontSize: 12, color: theme.colors.textPrimary, lineHeight: 18 },
-  dlLinkBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 8 },
-  dlLinkText: { fontSize: 13, fontWeight: '600', color: theme.colors.primary },
-  dlPrimaryBtn: { marginTop: 4 },
-  dlStatusCard: {
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    gap: 10,
-  },
-  dlStatusHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  dlIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dlIconSuccess: { backgroundColor: 'rgba(16, 185, 129, 0.16)' },
-  dlIconWarn: { backgroundColor: 'rgba(212, 175, 55, 0.16)' },
-  dlStatusTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
-  dlStatusBadge: { fontSize: 10, fontWeight: '700', letterSpacing: 0.7, marginTop: 2 },
-  dlMetaGrid: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.1)',
-    paddingTop: 10,
-    gap: 6,
-  },
-  dlMetaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  dlMetaLabel: { fontSize: 12, color: theme.colors.textSecondary },
-  dlMetaValue: { fontSize: 12, fontWeight: '600', color: theme.colors.textPrimary },
-  dropdownBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: 'rgba(212, 175, 55, 0.45)',
-    backgroundColor: theme.colors.background,
-  },
-  dropdownLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  dropdownText: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary },
-  dropdownHelper: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 8, lineHeight: 17 },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
-    justifyContent: 'flex-end',
-    paddingHorizontal: 16,
-    paddingTop: 24,
-  },
-  modalSheet: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.3)',
-    gap: 10,
-  },
-  modalTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 4 },
-  modalOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    backgroundColor: theme.colors.background,
-  },
-  modalOptionSelected: {
-    borderColor: theme.colors.primary,
-    backgroundColor: 'rgba(212, 175, 55, 0.1)',
-  },
-  modalOptionLabel: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
-  modalOptionSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2, lineHeight: 16 },
-  modeSwitch: {
-    flexDirection: 'row',
-    backgroundColor: theme.colors.background,
-    borderRadius: 12,
-    padding: 4,
-    marginTop: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    gap: 4,
-  },
-  modeTab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 9,
-  },
-  modeTabActive: {
-    backgroundColor: theme.colors.primary,
-  },
-  modeTabText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: theme.colors.textSecondary,
-  },
-  modeTabTextActive: {
-    color: theme.colors.background,
-  },
-  uploadFieldLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    color: theme.colors.textSecondary,
-    marginTop: 4,
-  },
-  uploadInput: {
-    backgroundColor: theme.colors.background,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: theme.colors.textPrimary,
-    fontSize: 15,
-  },
-  uploadIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: 'rgba(212, 175, 55, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  uploadThumb: {
-    width: 48,
-    height: 48,
-    borderRadius: 10,
-    backgroundColor: theme.colors.surface,
-  },
-  tipsInline: {
-    gap: 6,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: 'rgba(212, 175, 55, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.18)',
-  },
-  tipInlineRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tipInlineText: { fontSize: 12, color: theme.colors.textSecondary },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+          },
+          backBtn: { padding: 8 },
+          headerTitle: {
+            color: _tc.textSecondary,
+            fontSize: 14,
+            fontWeight: '600',
+            letterSpacing: 1,
+            textTransform: 'uppercase',
+          },
+          scroll: { flex: 1 },
+          scrollContent: { paddingHorizontal: 20, paddingTop: 16, gap: 20 },
+          title: { fontSize: 24, fontWeight: 'bold', color: _tc.textPrimary },
+          pageSub: { fontSize: 13, color: _tc.textSecondary, lineHeight: 19 },
+          card: {
+            backgroundColor: _tc.surface,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            padding: 20,
+          },
+          sectionLabel: {
+            fontWeight: '600',
+            fontSize: 10,
+            color: _tc.textSecondary,
+            letterSpacing: 1.5,
+            marginBottom: 14,
+          },
+          docTypeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+          docTypeCard: {
+            flex: 1,
+            minWidth: '45%',
+            alignItems: 'center',
+            gap: 8,
+            padding: 16,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            backgroundColor: _tc.background,
+            position: 'relative',
+          },
+          docTypeCardSelected: { borderColor: _tc.primary },
+          docTypeLabel: { fontSize: 12, color: _tc.textSecondary, textAlign: 'center' },
+          docTypeLabelSelected: { color: _tc.primary, fontWeight: '500' },
+          docTypeCheck: { position: 'absolute', top: 8, right: 8 },
+          input: {
+            backgroundColor: _tc.background,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            borderRadius: 16,
+            paddingHorizontal: 16,
+            paddingVertical: 14,
+            color: _tc.textPrimary,
+            fontSize: 16,
+            letterSpacing: 2,
+            fontWeight: 'bold',
+          },
+          uploadHint: { fontSize: 12, color: _tc.textSecondary, marginBottom: 16, lineHeight: 17 },
+          uploadSlot: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 14,
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            padding: 16,
+            backgroundColor: _tc.background,
+          },
+          uploadSlotDone: { borderColor: _tc.success },
+          uploadSlotMeta: { flex: 1 },
+          uploadSlotTitle: { fontWeight: '500', fontSize: 14, color: _tc.textPrimary },
+          uploadSlotSub: { fontSize: 11, color: _tc.textSecondary, marginTop: 2 },
+          uploadDivider: { height: 10 },
+          tipsCard: {
+            backgroundColor: _tc.surface,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            padding: 20,
+          },
+          tipRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+          tipRowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: _tc.border },
+          tipIconWrap: {
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            backgroundColor: _tc.background,
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          },
+          tipText: { flex: 1, fontSize: 13, color: _tc.textPrimary },
+          ctaBtn: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 10,
+            paddingVertical: 17,
+            borderRadius: 100,
+            backgroundColor: _tc.primary,
+          },
+          ctaBtnDisabled: { opacity: 0.5, backgroundColor: _tc.border },
+          ctaBtnText: { fontWeight: '600', fontSize: 16, color: _tc.background, letterSpacing: 0.3 },
+          securityNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, opacity: 0.6 },
+          securityText: {
+            flex: 1,
+            fontSize: 11,
+            color: _tc.textSecondary,
+            lineHeight: 16,
+          },
+          dlWrap: { marginTop: 18, gap: 12 },
+          dlTitle: { fontSize: 15, fontWeight: '700', color: _tc.textPrimary },
+          dlDesc: { fontSize: 12, color: _tc.textSecondary, lineHeight: 18 },
+          dlConsentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+          dlConsentText: { flex: 1, fontSize: 12, color: _tc.textSecondary, lineHeight: 18 },
+          dlMetaText: { fontSize: 12, color: _tc.primary, lineHeight: 17 },
+          dlBanner: {
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: 8,
+            padding: 12,
+            borderRadius: 12,
+            borderWidth: 1,
+          },
+          dlBannerWarn: {
+            borderColor: 'rgba(212, 175, 55, 0.4)',
+            backgroundColor: 'rgba(212, 175, 55, 0.1)',
+          },
+          dlBannerSuccess: {
+            borderColor: 'rgba(16, 185, 129, 0.4)',
+            backgroundColor: 'rgba(16, 185, 129, 0.12)',
+          },
+          dlBannerError: {
+            borderColor: _tc.error,
+            backgroundColor: 'rgba(239, 68, 68, 0.12)',
+          },
+          dlBannerText: { flex: 1, fontSize: 12, color: _tc.textPrimary, lineHeight: 18 },
+          dlLinkBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 8 },
+          dlLinkText: { fontSize: 13, fontWeight: '600', color: _tc.primary },
+          dlPrimaryBtn: { marginTop: 4 },
+          dlStatusCard: {
+            borderRadius: 14,
+            padding: 14,
+            borderWidth: 1,
+            gap: 10,
+          },
+          dlStatusHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+          dlIconWrap: {
+            width: 38,
+            height: 38,
+            borderRadius: 19,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          dlIconSuccess: { backgroundColor: 'rgba(16, 185, 129, 0.16)' },
+          dlIconWarn: { backgroundColor: 'rgba(212, 175, 55, 0.16)' },
+          dlStatusTitle: { fontSize: 15, fontWeight: '700', color: _tc.textPrimary },
+          dlStatusBadge: { fontSize: 10, fontWeight: '700', letterSpacing: 0.7, marginTop: 2 },
+          dlMetaGrid: {
+            borderTopWidth: StyleSheet.hairlineWidth,
+            borderTopColor: _tc.hairline,
+            paddingTop: 10,
+            gap: 6,
+          },
+          dlMetaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+          dlMetaLabel: { fontSize: 12, color: _tc.textSecondary },
+          dlMetaValue: { fontSize: 12, fontWeight: '600', color: _tc.textPrimary },
+          dropdownBtn: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 14,
+            paddingVertical: 14,
+            borderRadius: 14,
+            borderWidth: 1.5,
+            borderColor: 'rgba(212, 175, 55, 0.45)',
+            backgroundColor: _tc.background,
+          },
+          dropdownLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+          dropdownText: { fontSize: 15, fontWeight: '600', color: _tc.textPrimary },
+          dropdownHelper: { fontSize: 12, color: _tc.textSecondary, marginTop: 8, lineHeight: 17 },
+          modalBackdrop: {
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.75)',
+            justifyContent: 'flex-end',
+            paddingHorizontal: 16,
+            paddingTop: 24,
+          },
+          modalSheet: {
+            backgroundColor: _tc.surface,
+            borderRadius: 20,
+            padding: 18,
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.3)',
+            gap: 10,
+          },
+          modalTitle: { fontSize: 16, fontWeight: '700', color: _tc.textPrimary, marginBottom: 4 },
+          modalOption: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            padding: 14,
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+            backgroundColor: _tc.background,
+          },
+          modalOptionSelected: {
+            borderColor: _tc.primary,
+            backgroundColor: 'rgba(212, 175, 55, 0.1)',
+          },
+          modalOptionLabel: { fontSize: 15, fontWeight: '700', color: _tc.textPrimary },
+          modalOptionSub: { fontSize: 12, color: _tc.textSecondary, marginTop: 2, lineHeight: 16 },
+          modeSwitch: {
+            flexDirection: 'row',
+            backgroundColor: _tc.background,
+            borderRadius: 12,
+            padding: 4,
+            marginTop: 14,
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+            gap: 4,
+          },
+          modeTab: {
+            flex: 1,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            paddingVertical: 10,
+            borderRadius: 9,
+          },
+          modeTabActive: {
+            backgroundColor: _tc.primary,
+          },
+          modeTabText: {
+            fontSize: 13,
+            fontWeight: '600',
+            color: _tc.textSecondary,
+          },
+          modeTabTextActive: {
+            color: _tc.background,
+          },
+          uploadFieldLabel: {
+            fontSize: 10,
+            fontWeight: '700',
+            letterSpacing: 1.2,
+            color: _tc.textSecondary,
+            marginTop: 4,
+          },
+          uploadInput: {
+            backgroundColor: _tc.background,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            borderRadius: 14,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            color: _tc.textPrimary,
+            fontSize: 15,
+          },
+          uploadIconBox: {
+            width: 48,
+            height: 48,
+            borderRadius: 12,
+            backgroundColor: 'rgba(212, 175, 55, 0.12)',
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          uploadThumb: {
+            width: 48,
+            height: 48,
+            borderRadius: 10,
+            backgroundColor: _tc.surface,
+          },
+          tipsInline: {
+            gap: 6,
+            padding: 12,
+            borderRadius: 12,
+            backgroundColor: 'rgba(212, 175, 55, 0.06)',
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.18)',
+          },
+          tipInlineRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+          tipInlineText: { fontSize: 12, color: _tc.textSecondary },
+        });

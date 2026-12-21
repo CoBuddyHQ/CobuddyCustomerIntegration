@@ -8,8 +8,11 @@ import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { customerCallManager, type CustomerActiveCallState } from '../../services/call/customerCallManager';
 import { RootStackParamList } from '../../types/navigation';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const VoiceCallScreen = () => { 
+export const VoiceCallScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('chat.voiceCall');
   const navigation = useNavigation<any>();
   const { smartGoBack } = useSmartNavigation();
@@ -23,13 +26,22 @@ export const VoiceCallScreen = () => {
   const [callState, setCallState] = useState<CustomerActiveCallState>(() => customerCallManager.getState());
   const [callDuration, setCallDuration] = useState(0);
   const closedRef = useRef(false);
+  const endingRef = useRef(false);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sawActiveInMountRef = useRef(isIncoming && customerCallManager.getState().status !== 'ended');
 
   useEffect(() => {
     const unsub = customerCallManager.subscribe((next) => {
       setCallState(next);
-      if (next.status === 'ended' && !closedRef.current) {
+      if (next.status !== 'ended' && next.status !== 'idle') {
+        sawActiveInMountRef.current = true;
+      }
+      if (next.status === 'ended' && sawActiveInMountRef.current && !closedRef.current) {
         closedRef.current = true;
-        setTimeout(() => smartGoBack(), 650);
+        closeTimerRef.current = setTimeout(() => {
+          if (navigation.canGoBack()) navigation.goBack();
+          else smartGoBack();
+        }, 650);
       }
     });
     if (!isIncoming) {
@@ -40,7 +52,10 @@ export const VoiceCallScreen = () => {
         conversationId,
       });
     }
-    return unsub;
+    return () => {
+      unsub();
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -63,9 +78,13 @@ export const VoiceCallScreen = () => {
   };
 
   const handleEndCall = () => {
+    if (endingRef.current) return;
+    endingRef.current = true;
     closedRef.current = true;
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
     void customerCallManager.endCall('Call ended');
-    smartGoBack();
+    if (navigation.canGoBack()) navigation.goBack();
+    else smartGoBack();
   };
 
   const isMuted = callState.isMuted;
@@ -103,11 +122,11 @@ export const VoiceCallScreen = () => {
 
   return (
     <SafeAreaView style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="#000" />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor="#000" />
       
       <View style={styles.topSection}>
         <View style={styles.secureBadge}>
-          <Icon name="shield-lock" size={12} color={theme.colors.success} />
+          <Icon name="shield-lock" size={12} color={_tc.success} />
           <Text style={styles.secureText}>
             {callState.hasAudioStream ? 'WebRTC Secured Voice' : t('secureText', 'End-to-End Encrypted')}
           </Text>
@@ -129,8 +148,8 @@ export const VoiceCallScreen = () => {
             style={[styles.controlBtn, isMuted && styles.controlBtnActive]} 
             onPress={() => customerCallManager.toggleMute()} accessibilityRole="button" accessibilityLabel={t('a11yMute', 'Mute')}
           >
-            <Icon name={isMuted ? "microphone-off" : "microphone"} size={28} color={isMuted ? theme.colors.background : theme.colors.textPrimary} />
-            <Text style={[styles.controlLabel, isMuted && { color: theme.colors.background }]}>{t('controlMute', 'Mute')}</Text>
+            <Icon name={isMuted ? "microphone-off" : "microphone"} size={28} color={isMuted ? _tc.background : _tc.textPrimary} />
+            <Text style={[styles.controlLabel, isMuted && { color: _tc.background }]}>{t('controlMute', 'Mute')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -139,7 +158,7 @@ export const VoiceCallScreen = () => {
             accessibilityRole="button"
             accessibilityLabel={t('a11yChatInstead', 'Switch to chat')}
           >
-            <Icon name="chat-outline" size={28} color={theme.colors.textPrimary} />
+            <Icon name="chat-outline" size={28} color={_tc.textPrimary} />
             <Text style={styles.controlLabel}>{t('controlChat', 'Chat')}</Text>
           </TouchableOpacity>
 
@@ -147,39 +166,39 @@ export const VoiceCallScreen = () => {
             style={[styles.controlBtn, isSpeaker && styles.controlBtnActive]} 
             onPress={() => customerCallManager.toggleSpeaker()} accessibilityRole="button" accessibilityLabel={t('a11ySpeaker', 'Speaker')}
           >
-            <Icon name={isSpeaker ? "volume-high" : "volume-medium"} size={28} color={isSpeaker ? theme.colors.background : theme.colors.textPrimary} />
-            <Text style={[styles.controlLabel, isSpeaker && { color: theme.colors.background }]}>{t('controlSpeaker', 'Speaker')}</Text>
+            <Icon name={isSpeaker ? "volume-high" : "volume-medium"} size={28} color={isSpeaker ? _tc.background : _tc.textPrimary} />
+            <Text style={[styles.controlLabel, isSpeaker && { color: _tc.background }]}>{t('controlSpeaker', 'Speaker')}</Text>
           </TouchableOpacity>
 
         </View>
 
         <TouchableOpacity style={styles.endCallBtn} onPress={handleEndCall} accessibilityRole="button" accessibilityLabel={t('a11yPhoneHangup', 'Phone Hangup')}>
-          <Icon name="phone-hangup" size={32} color={theme.colors.background} />
+          <Icon name="phone-hangup" size={32} color={_tc.background} />
         </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000', justifyContent: 'space-between', paddingVertical: 40 },
-  
-  topSection: { alignItems: 'center', marginTop: 40 },
-  secureBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, gap: 6, marginBottom: 24 },
-  secureText: { fontSize: 11, color: theme.colors.success, fontWeight: 'bold' },
-  callerName: { fontSize: 28, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 8 },
-  durationText: { fontSize: 16, color: theme.colors.textSecondary, fontVariant: ['tabular-nums'] },
-  
-  middleSection: { alignItems: 'center', justifyContent: 'center', flex: 1 },
-  avatarContainer: { width: 140, height: 140, borderRadius: 70, backgroundColor: theme.colors.surface, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border },
-  avatarInitials: { fontSize: 56, fontWeight: 'bold', color: theme.colors.primary },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: '#000', justifyContent: 'space-between', paddingVertical: 40 },
+          
+          topSection: { alignItems: 'center', marginTop: 40 },
+          secureBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(16, 185, 129, 0.1)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, gap: 6, marginBottom: 24 },
+          secureText: { fontSize: 11, color: _tc.success, fontWeight: 'bold' },
+          callerName: { fontSize: 28, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 8 },
+          durationText: { fontSize: 16, color: _tc.textSecondary, fontVariant: ['tabular-nums'] },
+          
+          middleSection: { alignItems: 'center', justifyContent: 'center', flex: 1 },
+          avatarContainer: { width: 140, height: 140, borderRadius: 70, backgroundColor: _tc.surface, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: _tc.border },
+          avatarInitials: { fontSize: 56, fontWeight: 'bold', color: _tc.primary },
 
-  bottomSection: { alignItems: 'center', paddingBottom: 40, width: '100%' },
-  
-  controlsGrid: { flexDirection: 'row', justifyContent: 'center', gap: 32, marginBottom: 60 },
-  controlBtn: { width: 72, height: 72, borderRadius: 36, backgroundColor: theme.colors.surface, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border },
-  controlBtnActive: { backgroundColor: theme.colors.textPrimary, borderColor: theme.colors.textPrimary },
-  controlLabel: { fontSize: 10, color: theme.colors.textSecondary, marginTop: 4, fontWeight: '600' },
-  
-  endCallBtn: { width: 72, height: 72, borderRadius: 36, backgroundColor: theme.colors.error, justifyContent: 'center', alignItems: 'center', shadowColor: theme.colors.error, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.4, shadowRadius: 10, elevation: 8 },
-});
+          bottomSection: { alignItems: 'center', paddingBottom: 40, width: '100%' },
+          
+          controlsGrid: { flexDirection: 'row', justifyContent: 'center', gap: 32, marginBottom: 60 },
+          controlBtn: { width: 72, height: 72, borderRadius: 36, backgroundColor: _tc.surface, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: _tc.border },
+          controlBtnActive: { backgroundColor: _tc.textPrimary, borderColor: _tc.textPrimary },
+          controlLabel: { fontSize: 10, color: _tc.textSecondary, marginTop: 4, fontWeight: '600' },
+          
+          endCallBtn: { width: 72, height: 72, borderRadius: 36, backgroundColor: _tc.error, justifyContent: 'center', alignItems: 'center', shadowColor: _tc.error, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.4, shadowRadius: 10, elevation: 8 },
+        });

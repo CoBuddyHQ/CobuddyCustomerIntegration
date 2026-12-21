@@ -18,6 +18,7 @@ import { discoveryApi, CompanionCard as CompanionCardType } from '../../services
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { useNotificationBadgeStore } from '../../store/slices/notificationBadgeStore';
 import { ResumeSessionBanner } from '../../components/session/ResumeSessionBanner';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const DEFAULT_CATEGORIES: discoveryApi.HomeCategory[] = [
   { id: 'coffee', title: 'Coffee Meetups', icon: 'coffee', color: '#D4AF37' },
@@ -30,6 +31,8 @@ const DEFAULT_CATEGORIES: discoveryApi.HomeCategory[] = [
 const DEFAULT_FEATURED_LIST: CompanionCardType[] = [];
 
 export const HomeDashboardScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('home.dashboard');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
@@ -173,7 +176,7 @@ export const HomeDashboardScreen = () => {
                 <Text style={styles.notifBadgeText}>{effectiveNotificationCount > 9 ? '9+' : effectiveNotificationCount}</Text>
               </View>
             )}
-            <Icon name="bell-outline" size={24} color={theme.colors.textSecondary} />
+            <Icon name="bell-outline" size={24} color={_tc.textSecondary} />
           </TouchableOpacity>
         </View>
       </View>
@@ -185,8 +188,8 @@ export const HomeDashboardScreen = () => {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor={theme.colors.primary}
-            colors={[theme.colors.primary]}
+            tintColor={_tc.primary}
+            colors={[_tc.primary]}
           />
         }
       >
@@ -200,7 +203,7 @@ export const HomeDashboardScreen = () => {
 
         {error ? (
           <View style={styles.errorCard}>
-            <Icon name="alert-circle-outline" size={32} color={theme.colors.error} />
+            <Icon name="alert-circle-outline" size={32} color={_tc.error} />
             <Text style={styles.errorText}>{error}</Text>
             <TouchableOpacity style={styles.retryBtn} onPress={() => loadHomeData(true)}>
               <Text style={styles.retryBtnText}>Retry</Text>
@@ -243,7 +246,7 @@ export const HomeDashboardScreen = () => {
             {/* Active Meetup Card */}
             <View style={styles.cardSection}>
               <View style={styles.cardHeader}>
-                <Icon name="calendar-check" size={16} color={theme.colors.primary} />
+                <Icon name="calendar-check" size={16} color={_tc.primary} />
                 <Text style={styles.cardSectionTitle}>{t('upcoming.title', 'UPCOMING MEETUP')}</Text>
               </View>
               
@@ -251,7 +254,7 @@ export const HomeDashboardScreen = () => {
                 <View style={styles.activeCardTop}>
                   <View style={styles.badgeRow}>
                     <View style={styles.badgeSolid}>
-                      <Icon name="check" size={12} color={theme.colors.background} />
+                      <Icon name="check" size={12} color={_tc.background} />
                       <Text style={styles.badgeSolidText}>{t('upcoming.status', 'Confirmed')}</Text>
                     </View>
                   </View>
@@ -266,7 +269,7 @@ export const HomeDashboardScreen = () => {
                   accessibilityRole="button" 
                   accessibilityLabel={t('a11yArrowRight', 'View Booking')}
                 >
-                  <Icon name="arrow-right" size={20} color={theme.colors.background} />
+                  <Icon name="arrow-right" size={20} color={_tc.background} />
                 </TouchableOpacity>
               </View>
             </View>
@@ -302,7 +305,7 @@ export const HomeDashboardScreen = () => {
                     accessibilityLabel={cat.title}
                   >
                     <View style={[styles.exploreIconBox, { backgroundColor: `${cat.color || '#D4AF37'}20` }]}>
-                      <Icon name={cat.icon || 'star-outline'} size={28} color={cat.color || theme.colors.primary} />
+                      <Icon name={cat.icon || 'star-outline'} size={28} color={cat.color || _tc.primary} />
                     </View>
                     <Text style={styles.exploreCardTitle} numberOfLines={2}>{cat.title}</Text>
                   </TouchableOpacity>
@@ -322,7 +325,7 @@ export const HomeDashboardScreen = () => {
               onPress={() => navigation.navigate('DiscoverTab')} accessibilityRole="button" accessibilityLabel={t('a11yGoToDiscovertab', 'Go to DiscoverTab')}
             >
               <View style={[styles.gridIconCircle, { backgroundColor: 'rgba(212, 175, 55, 0.1)' }]}>
-                <Icon name="account-search" size={24} color={theme.colors.primary} />
+                <Icon name="account-search" size={24} color={_tc.primary} />
               </View>
               <Text style={styles.gridText}>{t('quick_access.find', 'Find Companion')}</Text>
             </TouchableOpacity>
@@ -333,7 +336,7 @@ export const HomeDashboardScreen = () => {
             >
               <View style={[styles.gridIconCircle, { backgroundColor: 'rgba(212, 175, 55, 0.1)' }]}>
                 {bookingCount > 0 && <View style={styles.countBadge}><Text style={styles.countBadgeText}>{bookingCount}</Text></View>}
-                <Icon name="calendar-clock" size={24} color={theme.colors.primary} />
+                <Icon name="calendar-clock" size={24} color={_tc.primary} />
               </View>
               <Text style={styles.gridText}>{t('quick_access.bookings', 'My Bookings')}</Text>
             </TouchableOpacity>
@@ -343,7 +346,7 @@ export const HomeDashboardScreen = () => {
               onPress={() => navigation.navigate('SafetySupportStack', { screen: 'SafetyHubScreen' })} accessibilityRole="button" accessibilityLabel={t('a11yGoToSafety', 'Go to Safety Toolkit')}
             >
               <View style={[styles.gridIconCircle, { backgroundColor: 'rgba(212, 175, 55, 0.1)' }]}>
-                <Icon name="shield-check" size={24} color={theme.colors.primary} />
+                <Icon name="shield-check" size={24} color={_tc.primary} />
               </View>
               <Text style={styles.gridText}>{t('quick_access.safety', 'Safety Toolkit')}</Text>
             </TouchableOpacity>
@@ -353,7 +356,7 @@ export const HomeDashboardScreen = () => {
               onPress={() => navigation.navigate('ProfileTab')} accessibilityRole="button" accessibilityLabel={t('a11yGoToProfiletab', 'Go to ProfileTab')}
             >
               <View style={[styles.gridIconCircle, { backgroundColor: 'rgba(212, 175, 55, 0.1)' }]}>
-                <Icon name="account-outline" size={24} color={theme.colors.primary} />
+                <Icon name="account-outline" size={24} color={_tc.primary} />
               </View>
               <Text style={styles.gridText}>{t('quick_access.profile', 'My Profile')}</Text>
             </TouchableOpacity>
@@ -438,469 +441,469 @@ export const HomeDashboardScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: theme.colors.background,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  topLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  logoBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(212, 175, 55, 0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-  },
-  logoBadgeText: {
-    color: theme.colors.primary,
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  logoText: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: theme.colors.primary,
-  },
-  topRightIcons: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: theme.colors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  notifDot: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: theme.colors.error,
-    zIndex: 1,
-  },
-  notifBadge: {
-    position: 'absolute',
-    top: 2,
-    right: 2,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: theme.colors.error,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 3,
-    zIndex: 1,
-  },
-  notifBadgeText: {
-    color: '#FFF',
-    fontSize: 9,
-    fontWeight: 'bold',
-  },
-  countBadge: {
-    position: 'absolute',
-    top: -2,
-    right: -2,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: theme.colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-    zIndex: 1,
-  },
-  countBadgeText: {
-    color: theme.colors.background,
-    fontSize: 10,
-    fontWeight: 'bold',
-  },
-  errorCard: {
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
-    borderRadius: 16,
-    padding: 16,
-    marginHorizontal: 20,
-    marginBottom: 20,
-    alignItems: 'center',
-    gap: 8,
-  },
-  errorText: {
-    color: theme.colors.textPrimary,
-    fontSize: 14,
-    textAlign: 'center',
-  },
-  retryBtn: {
-    backgroundColor: theme.colors.error,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-    marginTop: 4,
-  },
-  retryBtnText: {
-    color: '#FFF',
-    fontWeight: 'bold',
-    fontSize: 12,
-  },
-  emptyContainerSmall: {
-    paddingVertical: 20,
-    paddingHorizontal: 20,
-    alignItems: 'center',
-  },
-  emptyTextSmall: {
-    color: theme.colors.textSecondary,
-    fontSize: 14,
-    fontStyle: 'italic',
-  },
-  exploreSkeleton: {
-    width: 120,
-    height: 120,
-    borderRadius: 16,
-    backgroundColor: theme.colors.surface,
-    opacity: 0.6,
-  },
-  scrollContent: {
-    paddingBottom: 40,
-  },
-  welcomeSection: {
-    marginTop: 20,
-    marginBottom: 30,
-    paddingHorizontal: 20,
-  },
-  welcomeText: {
-    fontSize: 24,
-    color: theme.colors.textSecondary,
-    marginBottom: 8,
-  },
-  welcomeName: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: theme.colors.primary,
-  },
-  subtitleText: {
-    fontSize: 16,
-    color: theme.colors.textSecondary,
-    lineHeight: 24,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-    paddingHorizontal: 20,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  sectionTitleSmall: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: theme.colors.textSecondary,
-    letterSpacing: 1.5,
-    marginBottom: 16,
-    paddingHorizontal: 20,
-  },
-  exploreSection: {
-    marginBottom: 24,
-  },
-  exploreScroll: {
-    paddingHorizontal: 20,
-    gap: 12,
-  },
-  exploreCard: {
-    backgroundColor: theme.colors.surface,
-    width: 146,
-    minHeight: 124,
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    justifyContent: 'space-between',
-  },
-  exploreIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  exploreCardTitle: {
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    marginTop: 10,
-  },
-  cardSection: {
-    marginBottom: 20,
-    paddingHorizontal: 20,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-    gap: 8,
-  },
-  cardSectionTitle: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: theme.colors.textSecondary,
-    letterSpacing: 1.5,
-  },
-  activeCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 24,
-    padding: 24,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-  },
-  activeCardTop: {
-    flex: 1,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    marginBottom: 16,
-  },
-  badgeSolid: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    gap: 6,
-  },
-  badgeSolidText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: theme.colors.background,
-  },
-  activeMeetupTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    marginBottom: 8,
-  },
-  activeMeetupTime: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-  },
-  arrowBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: theme.colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  itineraryCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 24,
-    padding: 24,
-    marginBottom: 20,
-    marginHorizontal: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-  },
-  itineraryHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  itineraryTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  timelineContainer: {
-    paddingLeft: 8,
-    marginBottom: 24,
-  },
-  timelineNode: {
-    flexDirection: 'row',
-  },
-  nodeIconContainer: {
-    width: 24,
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  nodeDotActive: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.surface,
-    marginTop: 4,
-  },
-  nodeDotInactive: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: theme.colors.textSecondary,
-    marginTop: 4,
-  },
-  timelineLine: {
-    width: 1,
-    height: 40,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    marginLeft: 11,
-    marginVertical: -4,
-  },
-  nodeContent: {
-    flex: 1,
-  },
-  nodeTime: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: theme.colors.primary,
-    marginBottom: 4,
-  },
-  nodeTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    marginBottom: 2,
-  },
-  nodeDesc: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-  },
-  nodeTimeMuted: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-    marginBottom: 4,
-  },
-  nodeTitleMuted: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: theme.colors.textSecondary,
-    marginBottom: 2,
-  },
-  nodeDescMuted: {
-    fontSize: 14,
-    color: 'rgba(160, 164, 184, 0.5)',
-  },
-  fullItineraryBtn: {
-    alignItems: 'center',
-    paddingVertical: 12,
-  },
-  fullItineraryText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: theme.colors.textSecondary,
-    letterSpacing: 1.5,
-  },
-  quickAccessSection: {
-    marginTop: 10,
-  },
-  gridRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-  },
-  gridItem: {
-    alignItems: 'center',
-    width: '23%',
-  },
-  gridIconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  gridText: {
-    fontSize: 11,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-    fontWeight: '500',
-  },
-  featuredSection: {
-    marginTop: 32,
-  },
-  featuredScroll: {
-    paddingHorizontal: 20,
-    gap: 16,
-  },
-  featuredCardWrapper: {
-    width: 320,
-  },
-  viewAllText: {
-    fontSize: 14,
-    color: theme.colors.primary,
-    fontWeight: 'bold',
-  },
-  campaignsContainer: {
-    marginVertical: 12,
-  },
-  campaignsScroll: {
-    paddingHorizontal: 20,
-    gap: 12,
-  },
-  campaignCard: {
-    width: 300,
-    backgroundColor: 'rgba(212, 175, 55, 0.08)',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.25)',
-  },
-  campaignBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 6,
-  },
-  campaignBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#D4AF37',
-    letterSpacing: 0.8,
-  },
-  campaignTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: theme.colors.textPrimary,
-    marginBottom: 4,
-  },
-  campaignMessage: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-    lineHeight: 18,
-  },
-  campaignValidity: {
-    marginTop: 8,
-    color: theme.colors.textSecondary,
-    fontSize: 11,
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          container: {
+            flex: 1,
+            backgroundColor: _tc.background,
+          },
+          topBar: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            paddingHorizontal: 20,
+            paddingVertical: 16,
+            backgroundColor: _tc.background,
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          topLeft: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+          },
+          logoBadge: {
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            backgroundColor: 'rgba(212, 175, 55, 0.1)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            borderWidth: 1,
+            borderColor: _tc.primary,
+          },
+          logoBadgeText: {
+            color: _tc.primary,
+            fontSize: 18,
+            fontWeight: 'bold',
+          },
+          logoText: {
+            fontSize: 20,
+            fontWeight: 'bold',
+            color: _tc.primary,
+          },
+          topRightIcons: {
+            flexDirection: 'row',
+            gap: 12,
+          },
+          iconBtn: {
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            backgroundColor: _tc.surface,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          notifDot: {
+            position: 'absolute',
+            top: 8,
+            right: 8,
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: _tc.error,
+            zIndex: 1,
+          },
+          notifBadge: {
+            position: 'absolute',
+            top: 2,
+            right: 2,
+            minWidth: 16,
+            height: 16,
+            borderRadius: 8,
+            backgroundColor: _tc.error,
+            justifyContent: 'center',
+            alignItems: 'center',
+            paddingHorizontal: 3,
+            zIndex: 1,
+          },
+          notifBadgeText: {
+            color: '#FFF',
+            fontSize: 9,
+            fontWeight: 'bold',
+          },
+          countBadge: {
+            position: 'absolute',
+            top: -2,
+            right: -2,
+            minWidth: 16,
+            height: 16,
+            borderRadius: 8,
+            backgroundColor: _tc.primary,
+            justifyContent: 'center',
+            alignItems: 'center',
+            paddingHorizontal: 4,
+            zIndex: 1,
+          },
+          countBadgeText: {
+            color: _tc.background,
+            fontSize: 10,
+            fontWeight: 'bold',
+          },
+          errorCard: {
+            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+            borderWidth: 1,
+            borderColor: 'rgba(239, 68, 68, 0.3)',
+            borderRadius: 16,
+            padding: 16,
+            marginHorizontal: 20,
+            marginBottom: 20,
+            alignItems: 'center',
+            gap: 8,
+          },
+          errorText: {
+            color: _tc.textPrimary,
+            fontSize: 14,
+            textAlign: 'center',
+          },
+          retryBtn: {
+            backgroundColor: _tc.error,
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            borderRadius: 8,
+            marginTop: 4,
+          },
+          retryBtnText: {
+            color: '#FFF',
+            fontWeight: 'bold',
+            fontSize: 12,
+          },
+          emptyContainerSmall: {
+            paddingVertical: 20,
+            paddingHorizontal: 20,
+            alignItems: 'center',
+          },
+          emptyTextSmall: {
+            color: _tc.textSecondary,
+            fontSize: 14,
+            fontStyle: 'italic',
+          },
+          exploreSkeleton: {
+            width: 120,
+            height: 120,
+            borderRadius: 16,
+            backgroundColor: _tc.surface,
+            opacity: 0.6,
+          },
+          scrollContent: {
+            paddingBottom: 40,
+          },
+          welcomeSection: {
+            marginTop: 20,
+            marginBottom: 30,
+            paddingHorizontal: 20,
+          },
+          welcomeText: {
+            fontSize: 24,
+            color: _tc.textSecondary,
+            marginBottom: 8,
+          },
+          welcomeName: {
+            fontSize: 32,
+            fontWeight: 'bold',
+            color: _tc.primary,
+          },
+          subtitleText: {
+            fontSize: 16,
+            color: _tc.textSecondary,
+            lineHeight: 24,
+          },
+          sectionHeaderRow: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 16,
+            paddingHorizontal: 20,
+          },
+          sectionTitle: {
+            fontSize: 20,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          sectionTitleSmall: {
+            fontSize: 12,
+            fontWeight: 'bold',
+            color: _tc.textSecondary,
+            letterSpacing: 1.5,
+            marginBottom: 16,
+            paddingHorizontal: 20,
+          },
+          exploreSection: {
+            marginBottom: 24,
+          },
+          exploreScroll: {
+            paddingHorizontal: 20,
+            gap: 12,
+          },
+          exploreCard: {
+            backgroundColor: _tc.surface,
+            width: 146,
+            minHeight: 124,
+            borderRadius: 16,
+            padding: 14,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            justifyContent: 'space-between',
+          },
+          exploreIconBox: {
+            width: 48,
+            height: 48,
+            borderRadius: 12,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          exploreCardTitle: {
+            fontSize: 13,
+            lineHeight: 17,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginTop: 10,
+          },
+          cardSection: {
+            marginBottom: 20,
+            paddingHorizontal: 20,
+          },
+          cardHeader: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            marginBottom: 12,
+            gap: 8,
+          },
+          cardSectionTitle: {
+            fontSize: 12,
+            fontWeight: 'bold',
+            color: _tc.textSecondary,
+            letterSpacing: 1.5,
+          },
+          activeCard: {
+            backgroundColor: _tc.surface,
+            borderRadius: 24,
+            padding: 24,
+            flexDirection: 'row',
+            alignItems: 'flex-end',
+            justifyContent: 'space-between',
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+          },
+          activeCardTop: {
+            flex: 1,
+          },
+          badgeRow: {
+            flexDirection: 'row',
+            marginBottom: 16,
+          },
+          badgeSolid: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: _tc.primary,
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            borderRadius: 12,
+            gap: 6,
+          },
+          badgeSolidText: {
+            fontSize: 12,
+            fontWeight: 'bold',
+            color: _tc.background,
+          },
+          activeMeetupTitle: {
+            fontSize: 22,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginBottom: 8,
+          },
+          activeMeetupTime: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+          },
+          arrowBtn: {
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            backgroundColor: _tc.primary,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          itineraryCard: {
+            backgroundColor: _tc.surface,
+            borderRadius: 24,
+            padding: 24,
+            marginBottom: 20,
+            marginHorizontal: 20,
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+          },
+          itineraryHeaderRow: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 24,
+          },
+          itineraryTitle: {
+            fontSize: 20,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          timelineContainer: {
+            paddingLeft: 8,
+            marginBottom: 24,
+          },
+          timelineNode: {
+            flexDirection: 'row',
+          },
+          nodeIconContainer: {
+            width: 24,
+            alignItems: 'center',
+            marginRight: 16,
+          },
+          nodeDotActive: {
+            width: 16,
+            height: 16,
+            borderRadius: 8,
+            borderWidth: 2,
+            borderColor: _tc.primary,
+            backgroundColor: _tc.surface,
+            marginTop: 4,
+          },
+          nodeDotInactive: {
+            width: 10,
+            height: 10,
+            borderRadius: 5,
+            backgroundColor: _tc.textSecondary,
+            marginTop: 4,
+          },
+          timelineLine: {
+            width: 1,
+            height: 40,
+            backgroundColor: _tc.subtleTint,
+            marginLeft: 11,
+            marginVertical: -4,
+          },
+          nodeContent: {
+            flex: 1,
+          },
+          nodeTime: {
+            fontSize: 12,
+            fontWeight: 'bold',
+            color: _tc.primary,
+            marginBottom: 4,
+          },
+          nodeTitle: {
+            fontSize: 16,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginBottom: 2,
+          },
+          nodeDesc: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+          },
+          nodeTimeMuted: {
+            fontSize: 12,
+            color: _tc.textSecondary,
+            marginBottom: 4,
+          },
+          nodeTitleMuted: {
+            fontSize: 16,
+            fontWeight: 'bold',
+            color: _tc.textSecondary,
+            marginBottom: 2,
+          },
+          nodeDescMuted: {
+            fontSize: 14,
+            color: 'rgba(160, 164, 184, 0.5)',
+          },
+          fullItineraryBtn: {
+            alignItems: 'center',
+            paddingVertical: 12,
+          },
+          fullItineraryText: {
+            fontSize: 12,
+            fontWeight: 'bold',
+            color: _tc.textSecondary,
+            letterSpacing: 1.5,
+          },
+          quickAccessSection: {
+            marginTop: 10,
+          },
+          gridRow: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            paddingHorizontal: 20,
+          },
+          gridItem: {
+            alignItems: 'center',
+            width: '23%',
+          },
+          gridIconCircle: {
+            width: 56,
+            height: 56,
+            borderRadius: 28,
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginBottom: 8,
+          },
+          gridText: {
+            fontSize: 11,
+            color: _tc.textSecondary,
+            textAlign: 'center',
+            fontWeight: '500',
+          },
+          featuredSection: {
+            marginTop: 32,
+          },
+          featuredScroll: {
+            paddingHorizontal: 20,
+            gap: 16,
+          },
+          featuredCardWrapper: {
+            width: 320,
+          },
+          viewAllText: {
+            fontSize: 14,
+            color: _tc.primary,
+            fontWeight: 'bold',
+          },
+          campaignsContainer: {
+            marginVertical: 12,
+          },
+          campaignsScroll: {
+            paddingHorizontal: 20,
+            gap: 12,
+          },
+          campaignCard: {
+            width: 300,
+            backgroundColor: 'rgba(212, 175, 55, 0.08)',
+            borderRadius: 16,
+            padding: 16,
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.25)',
+          },
+          campaignBadge: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            marginBottom: 6,
+          },
+          campaignBadgeText: {
+            fontSize: 10,
+            fontWeight: '700',
+            color: '#D4AF37',
+            letterSpacing: 0.8,
+          },
+          campaignTitle: {
+            fontSize: 16,
+            fontWeight: '700',
+            color: _tc.textPrimary,
+            marginBottom: 4,
+          },
+          campaignMessage: {
+            fontSize: 13,
+            color: _tc.textSecondary,
+            lineHeight: 18,
+          },
+          campaignValidity: {
+            marginTop: 8,
+            color: _tc.textSecondary,
+            fontSize: 11,
+          },
+        });

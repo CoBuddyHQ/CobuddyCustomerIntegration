@@ -25,6 +25,8 @@ interface AppLockState {
   timeout: AppLockTimeout;
   hideScreen: boolean;
   isLocked: boolean;
+  authInFlight: boolean;
+  suppressLockUntil: number;
   backgroundedAt: number | null;
   lastError: string | null;
 
@@ -33,8 +35,9 @@ interface AppLockState {
   disableLock: () => Promise<void>;
   setTimeoutOption: (timeout: AppLockTimeout) => void;
   setHideScreen: (hide: boolean) => Promise<void>;
+  suppressAutoLock: (durationMs?: number) => void;
   syncEnabledFromServer: (serverEnabled: boolean) => void;
-  unlockWithBiometric: () => Promise<{ success: boolean; error?: string }>;
+  unlockWithBiometric: () => Promise<{ success: boolean; code?: string; error?: string }>;
   noteBackgrounded: () => void;
   noteForegrounded: () => void;
   forceUnlockOnLogout: () => void;
@@ -44,20 +47,20 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
   hydrated: false,
   enabled: false,
   timeout: 'immediate',
-  hideScreen: true,
+  hideScreen: false,
   isLocked: false,
+  authInFlight: false,
+  suppressLockUntil: 0,
   backgroundedAt: null,
   lastError: null,
 
   hydrate: async () => {
     try {
-      const [enabledVal, hideVal, timeoutVal] = await Promise.all([
+      const [enabledVal, timeoutVal] = await Promise.all([
         AsyncStorage.getItem(APPLOCK_ENABLED_KEY),
-        AsyncStorage.getItem(APPLOCK_HIDE_KEY),
         AsyncStorage.getItem(APPLOCK_TIMEOUT_KEY),
       ]);
       const enabled = enabledVal === 'true';
-      const hideScreen = hideVal === null ? true : hideVal === 'true';
       const timeout: AppLockTimeout =
         timeoutVal === '1min' || timeoutVal === '5min' || timeoutVal === '15min'
           ? timeoutVal
@@ -65,13 +68,17 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
       set({
         hydrated: true,
         enabled,
-        hideScreen,
+        hideScreen: false,
         timeout,
         isLocked: enabled,
+        authInFlight: false,
+        backgroundedAt: null,
       });
-      void setSecureScreenFlag(hideScreen);
+      await AsyncStorage.setItem(APPLOCK_HIDE_KEY, 'false').catch(() => {});
+      void setSecureScreenFlag(false);
     } catch {
-      set({ hydrated: true });
+      set({ hydrated: true, hideScreen: false });
+      void setSecureScreenFlag(false);
     }
   },
 
@@ -87,19 +94,21 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
             : 'Biometric / device lock is unavailable on this build or device.',
       };
     }
+    set({ authInFlight: true, suppressLockUntil: Date.now() + 30_000 });
     const result = await authenticateWithBiometric(
       'Enable App Lock',
       'Verify your fingerprint, face, or screen lock to turn on App Lock',
     );
+    set({ authInFlight: false, suppressLockUntil: Date.now() + 1_200, backgroundedAt: null });
     if (!result.success) {
       return {
         success: false,
         error: result.code === 'CANCELLED' ? 'Cancelled.' : result.error || 'Verification failed.',
       };
     }
-    set({ enabled: true, isLocked: false, lastError: null });
+    set({ enabled: true, isLocked: false, hideScreen: false, lastError: null });
     await AsyncStorage.setItem(APPLOCK_ENABLED_KEY, 'true').catch(() => {});
-    void setSecureScreenFlag(get().hideScreen);
+    void setSecureScreenFlag(false);
     return { success: true };
   },
 
@@ -113,16 +122,25 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
     AsyncStorage.setItem(APPLOCK_TIMEOUT_KEY, timeout).catch(() => {});
   },
 
-  setHideScreen: async (hideScreen) => {
-    set({ hideScreen });
-    await AsyncStorage.setItem(APPLOCK_HIDE_KEY, String(hideScreen)).catch(() => {});
-    void setSecureScreenFlag(hideScreen);
+  setHideScreen: async (_hideScreen) => {
+    // Screenshot blocking (FLAG_SECURE) is disabled across KoBuddy.
+    set({ hideScreen: false });
+    await AsyncStorage.setItem(APPLOCK_HIDE_KEY, 'false').catch(() => {});
+    void setSecureScreenFlag(false);
+  },
+
+  suppressAutoLock: (durationMs = 30_000) => {
+    set({ suppressLockUntil: Math.max(get().suppressLockUntil, Date.now() + durationMs) });
   },
 
   syncEnabledFromServer: (serverEnabled) => {
     if (!get().hydrated) return;
+    if (!serverEnabled && get().enabled) {
+      set({ enabled: false, isLocked: false, backgroundedAt: null, lastError: null });
+      AsyncStorage.setItem(APPLOCK_ENABLED_KEY, 'false').catch(() => {});
+      return;
+    }
     if (serverEnabled && !get().enabled) {
-      // Only enable locally if device actually has biometric/credential lock enrolled.
       void checkBiometricAvailability().then((avail) => {
         if (avail.available) {
           set({ enabled: true });
@@ -133,31 +151,49 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
   },
 
   unlockWithBiometric: async () => {
-    set({ lastError: null });
+    if (get().authInFlight) {
+      return { success: false, code: 'IN_FLIGHT' };
+    }
+    set({ authInFlight: true, suppressLockUntil: Date.now() + 30_000, lastError: null });
     const result = await authenticateWithBiometric(
       'Unlock KoBuddy',
       'Verify using fingerprint, face, or screen lock',
     );
     if (result.success) {
-      set({ isLocked: false, backgroundedAt: null, lastError: null });
+      set({
+        isLocked: false,
+        backgroundedAt: null,
+        lastError: null,
+        authInFlight: false,
+        suppressLockUntil: Date.now() + 1_200,
+      });
       return { success: true };
     }
     const err =
       result.code === 'CANCELLED'
         ? 'Unlock cancelled. Tap below to try again.'
         : result.error || 'Unable to verify identity.';
-    set({ lastError: err });
-    return { success: false, error: err };
+    set({
+      lastError: err,
+      backgroundedAt: null,
+      authInFlight: false,
+      suppressLockUntil: Date.now() + 1_000,
+    });
+    return { success: false, code: result.code, error: err };
   },
 
   noteBackgrounded: () => {
-    if (!get().enabled) return;
+    const { enabled, authInFlight, suppressLockUntil } = get();
+    if (!enabled || authInFlight || Date.now() < suppressLockUntil) return;
     set({ backgroundedAt: Date.now() });
   },
 
   noteForegrounded: () => {
-    const { enabled, backgroundedAt, timeout } = get();
-    if (!enabled) return;
+    const { enabled, backgroundedAt, timeout, authInFlight, suppressLockUntil } = get();
+    if (!enabled || authInFlight || Date.now() < suppressLockUntil) {
+      set({ backgroundedAt: null });
+      return;
+    }
     if (backgroundedAt === null) return;
     const elapsed = Date.now() - backgroundedAt;
     if (elapsed >= TIMEOUT_MS[timeout]) {
@@ -168,6 +204,14 @@ export const useAppLockStore = create<AppLockState>((set, get) => ({
   },
 
   forceUnlockOnLogout: () => {
-    set({ isLocked: false, backgroundedAt: null, lastError: null });
+    set({
+      enabled: false,
+      isLocked: false,
+      authInFlight: false,
+      suppressLockUntil: 0,
+      backgroundedAt: null,
+      lastError: null,
+    });
+    AsyncStorage.setItem(APPLOCK_ENABLED_KEY, 'false').catch(() => {});
   },
 }));

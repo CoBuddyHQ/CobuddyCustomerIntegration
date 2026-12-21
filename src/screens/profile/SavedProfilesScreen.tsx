@@ -26,6 +26,7 @@ import { resolveMediaUrl } from '../../utils/chatMedia';
 import { CUSTOMER_BASE_URL } from '../../services/api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export interface NormalizedSavedProfile {
   id: string;
@@ -151,6 +152,8 @@ export function normalizeSavedProfile(rawInput: any): NormalizedSavedProfile | n
 }
 
 export const SavedProfilesScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('profile.saved');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -221,7 +224,7 @@ export const SavedProfilesScreen = () => {
       return (
         <View style={styles.emptyContainer}>
           <View style={[styles.emptyIconBox, { backgroundColor: 'rgba(239,68,68,0.1)' }]}>
-            <Icon name="alert-circle-outline" size={44} color={theme.colors.error} />
+            <Icon name="alert-circle-outline" size={44} color={_tc.error} />
           </View>
           <Text style={styles.emptyTitle}>Could not load saved profiles</Text>
           <Text style={styles.emptySub}>{loadError}</Text>
@@ -239,7 +242,7 @@ export const SavedProfilesScreen = () => {
     return (
       <View style={styles.emptyContainer}>
         <View style={styles.emptyIconBox}>
-          <Icon name="bookmark-outline" size={48} color={theme.colors.primary} />
+          <Icon name="bookmark-outline" size={48} color={_tc.primary} />
         </View>
         <Text style={styles.emptyTitle}>{t('emptyTitle', 'No Saved Profiles')}</Text>
         <Text style={styles.emptySub}>
@@ -300,7 +303,7 @@ export const SavedProfilesScreen = () => {
           accessibilityRole="button"
           accessibilityLabel={t('a11yMoreOptions', 'More options')}
         >
-          <Icon name="dots-horizontal" size={20} color={theme.colors.background} />
+          <Icon name="dots-horizontal" size={20} color={_tc.background} />
         </TouchableOpacity>
       </View>
 
@@ -310,7 +313,7 @@ export const SavedProfilesScreen = () => {
             {item.name}
             {item.age ? `, ${item.age}` : ''}
           </Text>
-          <Text style={[styles.rate, item.unavailable && { color: theme.colors.error }]}>
+          <Text style={[styles.rate, item.unavailable && { color: _tc.error }]}>
             {item.rateLabel}
           </Text>
         </View>
@@ -323,14 +326,14 @@ export const SavedProfilesScreen = () => {
           <>
             <View style={styles.statsRow}>
               <View style={styles.ratingBox}>
-                <Icon name="star" size={14} color={theme.colors.background} />
+                <Icon name="star" size={14} color={_tc.background} />
                 <Text style={styles.ratingText}>{item.ratingLabel}</Text>
               </View>
               <Text style={styles.reviewsText}>
                 ({item.reviewsCount} {t('reviews.count', 'reviews')})
               </Text>
               <View style={styles.dot} />
-              <Icon name="map-marker" size={12} color={theme.colors.textSecondary} />
+              <Icon name="map-marker" size={12} color={_tc.textSecondary} />
               <Text style={styles.locationText} numberOfLines={1}>
                 {item.locationLabel}
               </Text>
@@ -353,7 +356,7 @@ export const SavedProfilesScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity
@@ -363,7 +366,7 @@ export const SavedProfilesScreen = () => {
           accessibilityRole="button"
           accessibilityLabel={t('a11yGoBack', 'Go back')}
         >
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Saved Profiles')}</Text>
         <View style={styles.backBtn} />
@@ -375,7 +378,7 @@ export const SavedProfilesScreen = () => {
           onPress={() => loadFavorites(false)}
           accessibilityRole="button"
         >
-          <Text style={{ color: theme.colors.error, fontSize: 12 }}>
+          <Text style={{ color: _tc.error, fontSize: 12 }}>
             {loadError} Tap to retry.
           </Text>
         </TouchableOpacity>
@@ -394,14 +397,14 @@ export const SavedProfilesScreen = () => {
               setRefreshing(true);
               loadFavorites(true);
             }}
-            tintColor={theme.colors.primary}
-            colors={[theme.colors.primary]}
+            tintColor={_tc.primary}
+            colors={[_tc.primary]}
           />
         }
         ListEmptyComponent={
           isLoading ? (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <ActivityIndicator size="large" color={theme.colors.primary} />
+              <ActivityIndicator size="large" color={_tc.primary} />
             </View>
           ) : (
             renderEmpty()
@@ -430,7 +433,7 @@ export const SavedProfilesScreen = () => {
               accessibilityLabel={t('a11yViewFullProfile', 'View Full Profile')}
             >
               <View style={styles.sheetIconBox}>
-                <Icon name="account-outline" size={20} color={theme.colors.textPrimary} />
+                <Icon name="account-outline" size={20} color={_tc.textPrimary} />
               </View>
               <Text style={styles.sheetActionText}>{t('viewProfile', 'View Full Profile')}</Text>
             </TouchableOpacity>
@@ -446,9 +449,9 @@ export const SavedProfilesScreen = () => {
             accessibilityLabel={t('a11yRemoveFromSaved', 'Remove from Saved')}
           >
             <View style={[styles.sheetIconBox, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}>
-              <Icon name="bookmark-off-outline" size={20} color={theme.colors.error} />
+              <Icon name="bookmark-off-outline" size={20} color={_tc.error} />
             </View>
-            <Text style={[styles.sheetActionText, { color: theme.colors.error }]}>
+            <Text style={[styles.sheetActionText, { color: _tc.error }]}>
               {t('removeSaved', 'Remove from Saved')}
             </Text>
           </TouchableOpacity>
@@ -458,153 +461,153 @@ export const SavedProfilesScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    height: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  inlineErrorBanner: {
-    marginHorizontal: 16,
-    marginTop: 12,
-    padding: 10,
-    borderRadius: 10,
-    backgroundColor: 'rgba(239,68,68,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(239,68,68,0.35)',
-  },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            height: 60,
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          inlineErrorBanner: {
+            marginHorizontal: 16,
+            marginTop: 12,
+            padding: 10,
+            borderRadius: 10,
+            backgroundColor: 'rgba(239,68,68,0.12)',
+            borderWidth: 1,
+            borderColor: 'rgba(239,68,68,0.35)',
+          },
 
-  listContent: { padding: 16, gap: 16, paddingBottom: 40 },
-  emptyList: { flex: 1, justifyContent: 'center', padding: 24 },
+          listContent: { padding: 16, gap: 16, paddingBottom: 40 },
+          emptyList: { flex: 1, justifyContent: 'center', padding: 24 },
 
-  emptyContainer: { alignItems: 'center', justifyContent: 'center' },
-  emptyIconBox: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: 'rgba(212, 175, 55, 0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  emptyTitle: { fontSize: 20, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 12 },
-  emptySub: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 32,
-  },
-  exploreBtn: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 20,
-    shadowColor: theme.colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  exploreBtnText: { color: theme.colors.background, fontSize: 15, fontWeight: 'bold' },
+          emptyContainer: { alignItems: 'center', justifyContent: 'center' },
+          emptyIconBox: {
+            width: 80,
+            height: 80,
+            borderRadius: 40,
+            backgroundColor: 'rgba(212, 175, 55, 0.1)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginBottom: 24,
+          },
+          emptyTitle: { fontSize: 20, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 12 },
+          emptySub: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+            textAlign: 'center',
+            lineHeight: 22,
+            marginBottom: 32,
+          },
+          exploreBtn: {
+            backgroundColor: _tc.primary,
+            paddingHorizontal: 24,
+            paddingVertical: 14,
+            borderRadius: 20,
+            shadowColor: _tc.primary,
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.3,
+            shadowRadius: 8,
+            elevation: 5,
+          },
+          exploreBtnText: { color: _tc.background, fontSize: 15, fontWeight: 'bold' },
 
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 20,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  imagePlaceholder: {
-    height: 160,
-    backgroundColor: '#1A1D2D',
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-  },
-  bookmarkBtn: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 3,
-  },
+          card: {
+            backgroundColor: _tc.surface,
+            borderRadius: 20,
+            overflow: 'hidden',
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
+          imagePlaceholder: {
+            height: 160,
+            backgroundColor: '#1A1D2D',
+            justifyContent: 'center',
+            alignItems: 'center',
+            position: 'relative',
+          },
+          bookmarkBtn: {
+            position: 'absolute',
+            top: 12,
+            right: 12,
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            backgroundColor: 'rgba(255,255,255,0.9)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.2,
+            shadowRadius: 4,
+            elevation: 3,
+          },
 
-  cardContent: { padding: 16 },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  name: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  rate: { fontSize: 16, fontWeight: 'bold', color: theme.colors.primary },
-  unavailableNotice: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-    lineHeight: 18,
-  },
+          cardContent: { padding: 16 },
+          cardHeader: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 8,
+          },
+          name: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          rate: { fontSize: 16, fontWeight: 'bold', color: _tc.primary },
+          unavailableNotice: {
+            fontSize: 13,
+            color: _tc.textSecondary,
+            lineHeight: 18,
+          },
 
-  statsRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
-  ratingBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    marginRight: 6,
-  },
-  ratingText: { fontSize: 12, fontWeight: 'bold', color: theme.colors.background, marginLeft: 2 },
-  reviewsText: { fontSize: 12, color: theme.colors.textSecondary, marginRight: 8 },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: theme.colors.textSecondary, marginRight: 8 },
-  locationText: { fontSize: 12, color: theme.colors.textSecondary, flex: 1, marginLeft: 4 },
+          statsRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+          ratingBox: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: _tc.primary,
+            paddingHorizontal: 6,
+            paddingVertical: 2,
+            borderRadius: 6,
+            marginRight: 6,
+          },
+          ratingText: { fontSize: 12, fontWeight: 'bold', color: _tc.background, marginLeft: 2 },
+          reviewsText: { fontSize: 12, color: _tc.textSecondary, marginRight: 8 },
+          dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: _tc.textSecondary, marginRight: 8 },
+          locationText: { fontSize: 12, color: _tc.textSecondary, flex: 1, marginLeft: 4 },
 
-  tagsRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  tag: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  tagText: { fontSize: 11, color: theme.colors.textSecondary },
+          tagsRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+          tag: {
+            backgroundColor: _tc.subtleTint,
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
+          tagText: { fontSize: 11, color: _tc.textSecondary },
 
-  sheetContent: { padding: 16, paddingBottom: 24, gap: 12 },
-  sheetAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  sheetIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  sheetActionText: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary },
-});
+          sheetContent: { padding: 16, paddingBottom: 24, gap: 12 },
+          sheetAction: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            padding: 16,
+            backgroundColor: _tc.surface,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
+          sheetIconBox: {
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            backgroundColor: _tc.subtleTint,
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginRight: 16,
+          },
+          sheetActionText: { fontSize: 15, fontWeight: '600', color: _tc.textPrimary },
+        });

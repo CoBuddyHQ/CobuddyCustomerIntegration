@@ -17,6 +17,7 @@ import { discoveryApi, CompanionCard as CompanionCardType } from '../../services
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { getCurrentDeviceLocation } from '../../services/deviceLocation';
 import { PermissionsAndroid, Platform, Alert } from 'react-native';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const FILTER_STATUS = ['All', 'Available Today', 'Top Rated', 'Nearby'];
 const FILTER_STATUS_KEYS: Record<string, string> = {
@@ -39,10 +40,12 @@ export function clearDiscoveryScreenCache(): void {
 }
 
 const EmptyCompanions = ({ onClear }: { onClear: () => void }) => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation(['discover']);
   return (
     <View style={styles.emptyContainer}>
-      <Icon name="account-search-outline" size={48} color={theme.colors.border} />
+      <Icon name="account-search-outline" size={48} color={_tc.border} />
       <Text style={styles.emptyText}>{t('noCompanions', 'No companions found')}</Text>
       <TouchableOpacity style={styles.clearAllBtn} onPress={onClear} accessibilityRole="button" accessibilityLabel={t('a11yClearFilters', 'Clear Filters')}>
         <Text style={styles.clearAllBtnText}>{t('clearFilters', 'Clear Filters')}</Text>
@@ -53,6 +56,8 @@ const EmptyCompanions = ({ onClear }: { onClear: () => void }) => {
 
 // --- Custom Slider Component ---
 const CustomSlider = ({ value, onValueChange, min, max, step, prefix = '', suffix = '' }: { value: number; onValueChange: (v: number) => void; min: number; max: number; step: number; prefix?: string; suffix?: string; }) => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation();
   const [width, setWidth] = useState(1);
   const [localVal, setLocalVal] = useState(value);
@@ -104,6 +109,8 @@ const CustomSlider = ({ value, onValueChange, min, max, step, prefix = '', suffi
 // -------------------------------
 
 export const DiscoverScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation(['discover']);
   const admin = useAdminValues();
 
@@ -513,7 +520,7 @@ export const DiscoverScreen = () => {
             <Icon 
               name="tune-variant" 
               size={22} 
-              color={activeFilterCount > 0 ? theme.colors.background : theme.colors.textSecondary} 
+              color={activeFilterCount > 0 ? _tc.background : _tc.textSecondary} 
             />
             {activeFilterCount > 0 && (
               <View style={styles.filterBadge}>
@@ -525,17 +532,17 @@ export const DiscoverScreen = () => {
 
         {/* Search Bar */}
         <View style={styles.searchContainer}>
-          <Icon name="magnify" size={20} color={theme.colors.textSecondary} style={styles.searchIcon} />
+          <Icon name="magnify" size={20} color={_tc.textSecondary} style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
             placeholder={t('search_placeholder', 'Search by name or specialty...')}
-            placeholderTextColor={theme.colors.textSecondary}
+            placeholderTextColor={_tc.textSecondary}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearSearchBtn} accessibilityRole="button" accessibilityLabel={t('a11yClose', 'Close')}>
-              <Icon name="close-circle" size={20} color={theme.colors.textSecondary} />
+              <Icon name="close-circle" size={20} color={_tc.textSecondary} />
             </TouchableOpacity>
           )}
         </View>
@@ -576,35 +583,35 @@ export const DiscoverScreen = () => {
               {appliedActivity ? (
                 <TouchableOpacity style={styles.activeChip} onPress={() => setAppliedActivity('')}>
                   <Text style={styles.activeChipText}>{appliedActivity}</Text>
-                  <Icon name="close" size={14} color={theme.colors.primary} style={styles.activeChipIcon} />
+                  <Icon name="close" size={14} color={_tc.primary} style={styles.activeChipIcon} />
                 </TouchableOpacity>
               ) : null}
 
               {appliedGender !== 'Any' ? (
                 <TouchableOpacity style={styles.activeChip} onPress={() => setAppliedGender('Any')}>
                   <Text style={styles.activeChipText}>{appliedGender}</Text>
-                  <Icon name="close" size={14} color={theme.colors.primary} style={styles.activeChipIcon} />
+                  <Icon name="close" size={14} color={_tc.primary} style={styles.activeChipIcon} />
                 </TouchableOpacity>
               ) : null}
 
               {appliedMaxPrice < 2000 ? (
                 <TouchableOpacity style={styles.activeChip} onPress={() => setAppliedMaxPrice(2000)}>
                   <Text style={styles.activeChipText}>≤ ₹{appliedMaxPrice}/hr</Text>
-                  <Icon name="close" size={14} color={theme.colors.primary} style={styles.activeChipIcon} />
+                  <Icon name="close" size={14} color={_tc.primary} style={styles.activeChipIcon} />
                 </TouchableOpacity>
               ) : null}
 
               {appliedRating > 1.0 ? (
                 <TouchableOpacity style={styles.activeChip} onPress={() => setAppliedRating(1.0)}>
                   <Text style={styles.activeChipText}>≥ {appliedRating} ⭐</Text>
-                  <Icon name="close" size={14} color={theme.colors.primary} style={styles.activeChipIcon} />
+                  <Icon name="close" size={14} color={_tc.primary} style={styles.activeChipIcon} />
                 </TouchableOpacity>
               ) : null}
 
               {appliedDistance < 50 ? (
                 <TouchableOpacity style={styles.activeChip} onPress={() => setAppliedDistance(50)}>
                   <Text style={styles.activeChipText}>≤ {appliedDistance} km</Text>
-                  <Icon name="close" size={14} color={theme.colors.primary} style={styles.activeChipIcon} />
+                  <Icon name="close" size={14} color={_tc.primary} style={styles.activeChipIcon} />
                 </TouchableOpacity>
               ) : null}
 
@@ -633,7 +640,7 @@ export const DiscoverScreen = () => {
         </ScrollView>
       ) : loadFailed ? (
         <View style={styles.emptyContainer}>
-          <Icon name="wifi-alert" size={48} color={theme.colors.border} />
+          <Icon name="wifi-alert" size={48} color={_tc.border} />
           <Text style={styles.emptyText}>{t('loadError', 'Companion discovery is temporarily unavailable.')}</Text>
           <TouchableOpacity style={styles.clearAllBtn} onPress={() => { fetchCompanions(1, true); }} accessibilityRole="button" accessibilityLabel={t('a11yRetry', 'Retry discovery')}>
             <Text style={styles.clearAllBtnText}>{t('retry', 'Try again')}</Text>
@@ -655,15 +662,15 @@ export const DiscoverScreen = () => {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              tintColor={theme.colors.primary}
-              colors={[theme.colors.primary]}
+              tintColor={_tc.primary}
+              colors={[_tc.primary]}
             />
           }
           renderItem={renderCompanionItem}
           ListFooterComponent={
             loadingMore ? (
               <View style={styles.footerLoader}>
-                <ActivityIndicator color={theme.colors.primary} size="small" />
+                <ActivityIndicator color={_tc.primary} size="small" />
                 <Text style={styles.footerLoaderText}>{t('discover.loadingMore', 'Loading more companions...')}</Text>
               </View>
             ) : null
@@ -686,7 +693,7 @@ export const DiscoverScreen = () => {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{t('filtersTitle', 'Filters')}</Text>
               <TouchableOpacity onPress={() => setIsFilterVisible(false)} accessibilityRole="button" accessibilityLabel={t('a11yClose', 'Close')}>
-                <Icon name="close" size={24} color={theme.colors.textPrimary} />
+                <Icon name="close" size={24} color={_tc.textPrimary} />
               </TouchableOpacity>
             </View>
             
@@ -836,347 +843,347 @@ export const DiscoverScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  header: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 8,
-    backgroundColor: theme.colors.background,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  filterBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.colors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-  },
-  filterBtnActive: {
-    backgroundColor: theme.colors.primary,
-  },
-  filterBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: '#FF3B30',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: theme.colors.background,
-  },
-  filterBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: 'bold',
-  },
-  activeChipsContainer: {
-    marginBottom: 10,
-  },
-  activeChipsScroll: {
-    gap: 8,
-    paddingRight: 16,
-  },
-  activeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(212, 175, 55, 0.15)',
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
-    gap: 4,
-  },
-  activeChipText: {
-    fontSize: 12,
-    color: theme.colors.primary,
-    fontWeight: '600',
-  },
-  activeChipIcon: {
-    marginLeft: 2,
-  },
-  activeChipClearAll: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    justifyContent: 'center',
-  },
-  activeChipClearAllText: {
-    fontSize: 12,
-    color: '#FF6B6B',
-    fontWeight: '600',
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.surface,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 48,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    marginBottom: 16,
-  },
-  searchIcon: {
-    marginRight: 8,
-  },
-  searchInput: {
-    flex: 1,
-    color: theme.colors.textPrimary,
-    fontSize: 16,
-  },
-  clearSearchBtn: {
-    padding: 4,
-  },
-  filtersWrapper: {
-    marginBottom: 12,
-  },
-  filtersList: {
-    paddingRight: 16,
-    gap: 8,
-  },
-  filterPill: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  filterPillActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  filterPillText: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-    fontWeight: '500',
-  },
-  filterPillTextActive: {
-    color: theme.colors.background,
-    fontWeight: 'bold',
-  },
-  infoBar: {
-    paddingVertical: 12,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-  },
-  infoBarText: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-  },
-  listContent: {
-    padding: 16,
-  },
-  emptyContainer: {
-    padding: 60,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyText: {
-    color: theme.colors.textSecondary,
-    fontSize: 16,
-    marginTop: 16,
-    marginBottom: 24,
-  },
-  clearAllBtn: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    backgroundColor: 'rgba(212, 175, 55, 0.1)',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-  },
-  clearAllBtnText: {
-    color: theme.colors.primary,
-    fontWeight: 'bold',
-  },
-  
-  // Polished Modal Styles
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  modalBackdrop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-  },
-  modalContent: {
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingTop: 24,
-    maxHeight: '80%',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    marginBottom: 16,
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  modalScroll: {
-    paddingHorizontal: 24,
-    paddingBottom: 24,
-  },
-  modalSectionTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    marginTop: 24,
-    marginBottom: 16,
-  },
-  modalOptionsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  modalOptionBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: theme.colors.background,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  modalOptionBtnActive: {
-    backgroundColor: 'rgba(212, 175, 55, 0.1)',
-    borderColor: theme.colors.primary,
-  },
-  modalOptionText: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-    fontWeight: '500',
-  },
-  modalOptionTextActive: {
-    color: theme.colors.primary,
-    fontWeight: 'bold',
-  },
-  modalFooter: {
-    flexDirection: 'row',
-    padding: 24,
-    paddingBottom: 64,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    gap: 16,
-  },
-  modalClearBtn: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalClearBtnText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  modalApplyBtn: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
-    backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalApplyBtnText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: theme.colors.background,
-  },
-  
-  // Custom Slider Styles
-  sliderContainer: {
-    marginVertical: 8,
-    paddingHorizontal: 8,
-  },
-  sliderLabelsRow: {
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    marginBottom: 12,
-  },
-  sliderLabelMinMax: {
-    color: theme.colors.textSecondary,
-    fontSize: 12,
-  },
-  sliderLabelValue: {
-    color: theme.colors.primary, 
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  sliderTrackContainer: {
-    height: 40, 
-    justifyContent: 'center',
-  },
-  sliderTrack: {
-    height: 6, 
-    backgroundColor: theme.colors.border, 
-    borderRadius: 3,
-  },
-  sliderTrackActive: {
-    position: 'absolute', 
-    left: 0, 
-    height: 6, 
-    backgroundColor: theme.colors.primary, 
-    borderRadius: 3,
-  },
-  sliderThumb: {
-    position: 'absolute', 
-    marginLeft: -12, 
-    width: 24, 
-    height: 24, 
-    borderRadius: 12, 
-    backgroundColor: '#fff',
-    borderWidth: 2, 
-    borderColor: theme.colors.primary,
-    shadowColor: '#000', 
-    shadowOffset: { width: 0, height: 2 }, 
-    shadowOpacity: 0.3, 
-    shadowRadius: 3, 
-    elevation: 5,
-  },
-  footerLoader: {
-    paddingVertical: 16,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-  },
-  footerLoaderText: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          container: {
+            flex: 1,
+            backgroundColor: _tc.background,
+          },
+          header: {
+            paddingHorizontal: 20,
+            paddingTop: 16,
+            paddingBottom: 8,
+            backgroundColor: _tc.background,
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          headerTop: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 16,
+          },
+          headerTitle: {
+            fontSize: 24,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          filterBtn: {
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            backgroundColor: _tc.surface,
+            justifyContent: 'center',
+            alignItems: 'center',
+            position: 'relative',
+          },
+          filterBtnActive: {
+            backgroundColor: _tc.primary,
+          },
+          filterBadge: {
+            position: 'absolute',
+            top: -4,
+            right: -4,
+            width: 18,
+            height: 18,
+            borderRadius: 9,
+            backgroundColor: '#FF3B30',
+            justifyContent: 'center',
+            alignItems: 'center',
+            borderWidth: 1.5,
+            borderColor: _tc.background,
+          },
+          filterBadgeText: {
+            color: '#FFFFFF',
+            fontSize: 10,
+            fontWeight: 'bold',
+          },
+          activeChipsContainer: {
+            marginBottom: 10,
+          },
+          activeChipsScroll: {
+            gap: 8,
+            paddingRight: 16,
+          },
+          activeChip: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: 'rgba(212, 175, 55, 0.15)',
+            borderWidth: 1,
+            borderColor: _tc.primary,
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderRadius: 14,
+            gap: 4,
+          },
+          activeChipText: {
+            fontSize: 12,
+            color: _tc.primary,
+            fontWeight: '600',
+          },
+          activeChipIcon: {
+            marginLeft: 2,
+          },
+          activeChipClearAll: {
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            justifyContent: 'center',
+          },
+          activeChipClearAllText: {
+            fontSize: 12,
+            color: '#FF6B6B',
+            fontWeight: '600',
+          },
+          searchContainer: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: _tc.surface,
+            borderRadius: 12,
+            paddingHorizontal: 12,
+            height: 48,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            marginBottom: 16,
+          },
+          searchIcon: {
+            marginRight: 8,
+          },
+          searchInput: {
+            flex: 1,
+            color: _tc.textPrimary,
+            fontSize: 16,
+          },
+          clearSearchBtn: {
+            padding: 4,
+          },
+          filtersWrapper: {
+            marginBottom: 12,
+          },
+          filtersList: {
+            paddingRight: 16,
+            gap: 8,
+          },
+          filterPill: {
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            borderRadius: 20,
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
+          filterPillActive: {
+            backgroundColor: _tc.primary,
+            borderColor: _tc.primary,
+          },
+          filterPillText: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+            fontWeight: '500',
+          },
+          filterPillTextActive: {
+            color: _tc.background,
+            fontWeight: 'bold',
+          },
+          infoBar: {
+            paddingVertical: 12,
+            borderTopWidth: 1,
+            borderTopColor: _tc.border,
+          },
+          infoBarText: {
+            fontSize: 12,
+            color: _tc.textSecondary,
+          },
+          listContent: {
+            padding: 16,
+          },
+          emptyContainer: {
+            padding: 60,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          emptyText: {
+            color: _tc.textSecondary,
+            fontSize: 16,
+            marginTop: 16,
+            marginBottom: 24,
+          },
+          clearAllBtn: {
+            paddingHorizontal: 24,
+            paddingVertical: 12,
+            backgroundColor: 'rgba(212, 175, 55, 0.1)',
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: _tc.primary,
+          },
+          clearAllBtnText: {
+            color: _tc.primary,
+            fontWeight: 'bold',
+          },
+          
+          // Polished Modal Styles
+          modalOverlay: {
+            flex: 1,
+            justifyContent: 'flex-end',
+          },
+          modalBackdrop: {
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0,0,0,0.6)',
+          },
+          modalContent: {
+            backgroundColor: _tc.surface,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            paddingTop: 24,
+            maxHeight: '80%',
+          },
+          modalHeader: {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            paddingHorizontal: 24,
+            marginBottom: 16,
+          },
+          modalTitle: {
+            fontSize: 20,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          modalScroll: {
+            paddingHorizontal: 24,
+            paddingBottom: 24,
+          },
+          modalSectionTitle: {
+            fontSize: 16,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            marginTop: 24,
+            marginBottom: 16,
+          },
+          modalOptionsGrid: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: 12,
+          },
+          modalOptionBtn: {
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            borderRadius: 20,
+            backgroundColor: _tc.background,
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
+          modalOptionBtnActive: {
+            backgroundColor: 'rgba(212, 175, 55, 0.1)',
+            borderColor: _tc.primary,
+          },
+          modalOptionText: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+            fontWeight: '500',
+          },
+          modalOptionTextActive: {
+            color: _tc.primary,
+            fontWeight: 'bold',
+          },
+          modalFooter: {
+            flexDirection: 'row',
+            padding: 24,
+            paddingBottom: 64,
+            borderTopWidth: 1,
+            borderTopColor: _tc.border,
+            backgroundColor: _tc.surface,
+            gap: 16,
+          },
+          modalClearBtn: {
+            flex: 1,
+            paddingVertical: 14,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          modalClearBtnText: {
+            fontSize: 16,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          modalApplyBtn: {
+            flex: 1,
+            paddingVertical: 14,
+            borderRadius: 12,
+            backgroundColor: _tc.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          modalApplyBtnText: {
+            fontSize: 16,
+            fontWeight: 'bold',
+            color: _tc.background,
+          },
+          
+          // Custom Slider Styles
+          sliderContainer: {
+            marginVertical: 8,
+            paddingHorizontal: 8,
+          },
+          sliderLabelsRow: {
+            flexDirection: 'row', 
+            justifyContent: 'space-between', 
+            marginBottom: 12,
+          },
+          sliderLabelMinMax: {
+            color: _tc.textSecondary,
+            fontSize: 12,
+          },
+          sliderLabelValue: {
+            color: _tc.primary, 
+            fontWeight: 'bold',
+            fontSize: 14,
+          },
+          sliderTrackContainer: {
+            height: 40, 
+            justifyContent: 'center',
+          },
+          sliderTrack: {
+            height: 6, 
+            backgroundColor: _tc.border, 
+            borderRadius: 3,
+          },
+          sliderTrackActive: {
+            position: 'absolute', 
+            left: 0, 
+            height: 6, 
+            backgroundColor: _tc.primary, 
+            borderRadius: 3,
+          },
+          sliderThumb: {
+            position: 'absolute', 
+            marginLeft: -12, 
+            width: 24, 
+            height: 24, 
+            borderRadius: 12, 
+            backgroundColor: '#fff',
+            borderWidth: 2, 
+            borderColor: _tc.primary,
+            shadowColor: '#000', 
+            shadowOffset: { width: 0, height: 2 }, 
+            shadowOpacity: 0.3, 
+            shadowRadius: 3, 
+            elevation: 5,
+          },
+          footerLoader: {
+            paddingVertical: 16,
+            flexDirection: 'row',
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: 8,
+          },
+          footerLoaderText: {
+            fontSize: 13,
+            color: _tc.textSecondary,
+          },
+        });

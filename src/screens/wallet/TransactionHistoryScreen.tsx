@@ -9,6 +9,7 @@ import { theme } from '../../theme';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { walletApi } from '../../services/api';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const FILTERS = ['All', 'Money Added', 'Spent', 'Refunds'];
 const FILTER_KEYS: Record<string, string> = {
@@ -18,7 +19,9 @@ const FILTER_KEYS: Record<string, string> = {
   'Refunds': 'filterChips.refunds',
 };
 
-export const TransactionHistoryScreen = () => { 
+export const TransactionHistoryScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('wallet.transactionHistory');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -94,15 +97,15 @@ export const TransactionHistoryScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Transaction History')}</Text>
         <TouchableOpacity style={styles.backBtn} onPress={handleExport} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yDownload', 'Download')}>
-            <Icon name="download" size={22} color={theme.colors.primary} />
+            <Icon name="download" size={22} color={_tc.primary} />
         </TouchableOpacity>
       </View>
 
@@ -124,12 +127,12 @@ export const TransactionHistoryScreen = () => {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {isLoading ? (
           <View style={styles.emptyState}>
-            <ActivityIndicator size="large" color={theme.colors.primary} />
+            <ActivityIndicator size="large" color={_tc.primary} />
             <Text style={styles.emptyText}>Loading transactions...</Text>
           </View>
         ) : filtered.length === 0 ? (
            <View style={styles.emptyState}>
-             <Icon name="receipt" size={48} color={theme.colors.textSecondary} />
+             <Icon name="receipt" size={48} color={_tc.textSecondary} />
              <Text style={styles.emptyText}>{t('emptyText', 'No transactions found.')}</Text>
            </View>
         ) : (
@@ -141,7 +144,7 @@ export const TransactionHistoryScreen = () => {
               activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoToTransactiondetail', 'Go to TransactionDetail')}
             >
               <View style={[styles.txIconWrap, tx.positive ? styles.txIconWrapPos : styles.txIconWrapNeg, tx.status === 'Refunded' && styles.txIconWrapRefund]}>
-                <Icon name={tx.icon} size={20} color={tx.status === 'Refunded' ? theme.colors.warning : tx.positive ? theme.colors.success : theme.colors.error} />
+                <Icon name={tx.icon} size={20} color={tx.status === 'Refunded' ? _tc.warning : tx.positive ? _tc.success : _tc.error} />
               </View>
               <View style={styles.txMeta}>
                 <Text style={styles.txTitle} numberOfLines={1}>{tx.label}</Text>
@@ -155,9 +158,9 @@ export const TransactionHistoryScreen = () => {
                   <Icon 
                     name={tx.status === 'Successful' || tx.status === 'Refunded' ? 'check-circle' : tx.status === 'Failed' ? 'alert-circle' : 'clock-outline'} 
                     size={12} 
-                    color={tx.status === 'Failed' ? theme.colors.error : tx.status === 'Pending' ? theme.colors.warning : theme.colors.success} 
+                    color={tx.status === 'Failed' ? _tc.error : tx.status === 'Pending' ? _tc.warning : _tc.success} 
                   />
-                  <Text style={[styles.statusText, {color: tx.status === 'Failed' ? theme.colors.error : tx.status === 'Pending' ? theme.colors.warning : theme.colors.success}]}>
+                  <Text style={[styles.statusText, {color: tx.status === 'Failed' ? _tc.error : tx.status === 'Pending' ? _tc.warning : _tc.success}]}>
                     {tx.status}
                   </Text>
                 </View>
@@ -170,41 +173,41 @@ export const TransactionHistoryScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  
-  filterContainer: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  filterScroll: { paddingHorizontal: 16, gap: 8 },
-  filterChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border },
-  filterChipActive: { backgroundColor: 'rgba(212, 175, 55, 0.1)', borderColor: 'rgba(212, 175, 55, 0.4)' },
-  filterText: { fontSize: 13, color: theme.colors.textSecondary, fontWeight: '500' },
-  filterTextActive: { color: theme.colors.primary, fontWeight: '600' },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          
+          filterContainer: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          filterScroll: { paddingHorizontal: 16, gap: 8 },
+          filterChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: _tc.surface, borderWidth: 1, borderColor: _tc.border },
+          filterChipActive: { backgroundColor: 'rgba(212, 175, 55, 0.1)', borderColor: 'rgba(212, 175, 55, 0.4)' },
+          filterText: { fontSize: 13, color: _tc.textSecondary, fontWeight: '500' },
+          filterTextActive: { color: _tc.primary, fontWeight: '600' },
 
-  scrollContent: { padding: 16, paddingBottom: 40 },
-  
-  txItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 14 },
-  txBorder: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  txIconWrap: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
-  txIconWrapPos: { backgroundColor: 'rgba(16, 185, 129, 0.1)' }, 
-  txIconWrapNeg: { backgroundColor: 'rgba(239, 68, 68, 0.1)' },
-  txIconWrapRefund: { backgroundColor: 'rgba(245, 158, 11, 0.1)' },
-  
-  txMeta: { flex: 1 },
-  txTitle: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 4 },
-  txSub: { fontSize: 12, color: theme.colors.textSecondary },
-  
-  txRight: { alignItems: 'flex-end', gap: 4 },
-  txAmount: { fontSize: 15, fontWeight: 'bold' },
-  txAmountPos: { color: theme.colors.success },
-  txAmountNeg: { color: theme.colors.textPrimary },
-  txAmountRefund: { color: theme.colors.warning },
-  
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  statusText: { fontSize: 11, fontWeight: '500' },
+          scrollContent: { padding: 16, paddingBottom: 40 },
+          
+          txItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 14 },
+          txBorder: { borderBottomWidth: 1, borderBottomColor: _tc.border },
+          txIconWrap: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
+          txIconWrapPos: { backgroundColor: 'rgba(16, 185, 129, 0.1)' }, 
+          txIconWrapNeg: { backgroundColor: 'rgba(239, 68, 68, 0.1)' },
+          txIconWrapRefund: { backgroundColor: 'rgba(245, 158, 11, 0.1)' },
+          
+          txMeta: { flex: 1 },
+          txTitle: { fontSize: 15, fontWeight: '600', color: _tc.textPrimary, marginBottom: 4 },
+          txSub: { fontSize: 12, color: _tc.textSecondary },
+          
+          txRight: { alignItems: 'flex-end', gap: 4 },
+          txAmount: { fontSize: 15, fontWeight: 'bold' },
+          txAmountPos: { color: _tc.success },
+          txAmountNeg: { color: _tc.textPrimary },
+          txAmountRefund: { color: _tc.warning },
+          
+          statusRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+          statusText: { fontSize: 11, fontWeight: '500' },
 
-  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60, gap: 12 },
-  emptyText: { fontSize: 15, color: theme.colors.textSecondary }
-});
+          emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60, gap: 12 },
+          emptyText: { fontSize: 15, color: _tc.textSecondary }
+        });

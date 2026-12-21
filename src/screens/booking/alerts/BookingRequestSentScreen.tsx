@@ -8,8 +8,11 @@ import { theme } from '../../../theme';
 import { copyPublicBookingId, formatPublicBookingId } from '../../../utils/bookingPresentation';
 import { RootStackParamList } from '../../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../../theme/colors";
 
-export const BookingRequestSentScreen = ({ route }: { route: any }) => { 
+export const BookingRequestSentScreen = ({ route }: { route: any }) => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('booking.requestSent');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -66,7 +69,7 @@ export const BookingRequestSentScreen = ({ route }: { route: any }) => {
 
   return (
     <SafeAreaView style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.iconContainer}>
@@ -74,7 +77,7 @@ export const BookingRequestSentScreen = ({ route }: { route: any }) => {
           <Icon
             name={bookingData.companionRequestStatus === 'sent' ? 'send-circle' : 'alert-circle'}
             size={84}
-            color={bookingData.companionRequestStatus === 'sent' ? theme.colors.primary : theme.colors.error}
+            color={bookingData.companionRequestStatus === 'sent' ? _tc.primary : _tc.error}
           />
         </View>
 
@@ -110,22 +113,22 @@ export const BookingRequestSentScreen = ({ route }: { route: any }) => {
                 <Icon
                   name={copiedBookingRef ? 'check' : 'content-copy'}
                   size={13}
-                  color={theme.colors.primary}
+                  color={_tc.primary}
                 />
               </TouchableOpacity>
             ) : null}
           </View>
           
           <View style={styles.detailRow}>
-            <Icon name="calendar-blank" size={18} color={theme.colors.textSecondary} />
+            <Icon name="calendar-blank" size={18} color={_tc.textSecondary} />
             <Text style={styles.detailText}>{bookingData.date}</Text>
           </View>
           <View style={styles.detailRow}>
-            <Icon name="clock-outline" size={18} color={theme.colors.textSecondary} />
+            <Icon name="clock-outline" size={18} color={_tc.textSecondary} />
             <Text style={styles.detailText}>{bookingData.time}</Text>
           </View>
           <View style={styles.detailRow}>
-            <Icon name="map-marker-outline" size={18} color={theme.colors.textSecondary} />
+            <Icon name="map-marker-outline" size={18} color={_tc.textSecondary} />
             <Text style={styles.detailText}>
               {typeof bookingData.venue === 'object' ? (bookingData.venue as any)?.name : String(bookingData.venue || 'Public Cafe')}
             </Text>
@@ -152,29 +155,29 @@ export const BookingRequestSentScreen = ({ route }: { route: any }) => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24, paddingBottom: 16 },
-  
-  iconContainer: { alignItems: 'center', justifyContent: 'center', marginBottom: 20, position: 'relative' },
-  glow: { position: 'absolute', width: 112, height: 112, borderRadius: 56, backgroundColor: theme.colors.primary, opacity: 0.15 },
-  
-  title: { fontSize: 28, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 10, textAlign: 'center' },
-  subtitle: { fontSize: 15, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 22, marginBottom: 24, paddingHorizontal: 10 },
-  
-  card: { width: '100%', backgroundColor: theme.colors.surface, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: theme.colors.border },
-  cardHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 12 },
-  cardHeader: { fontSize: 11, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1.2, flexShrink: 0 },
-  bookingId: { fontSize: 12, color: theme.colors.textSecondary, opacity: 0.7, flex: 1, minWidth: 0, textAlign: 'right' },
-  detailRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
-  detailText: { flex: 1, fontSize: 15, color: theme.colors.textPrimary, fontWeight: '500' },
-  detailLabel: { flex: 1, paddingRight: 8, fontSize: 14, color: theme.colors.textSecondary },
-  amountText: { flexShrink: 0, fontSize: 16, color: theme.colors.primary, fontWeight: 'bold' },
-  divider: { height: 1, backgroundColor: theme.colors.border, marginVertical: 12 },
-  
-  bottomBar: { padding: 24, paddingBottom: 40, gap: 12 },
-  primaryBtn: { backgroundColor: theme.colors.primary, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-  primaryBtnText: { color: theme.colors.background, fontSize: 16, fontWeight: 'bold' },
-  secondaryBtn: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.border },
-  secondaryBtnText: { color: theme.colors.textPrimary, fontSize: 16, fontWeight: '600' },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24, paddingBottom: 16 },
+          
+          iconContainer: { alignItems: 'center', justifyContent: 'center', marginBottom: 20, position: 'relative' },
+          glow: { position: 'absolute', width: 112, height: 112, borderRadius: 56, backgroundColor: _tc.primary, opacity: 0.15 },
+          
+          title: { fontSize: 28, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 10, textAlign: 'center' },
+          subtitle: { fontSize: 15, color: _tc.textSecondary, textAlign: 'center', lineHeight: 22, marginBottom: 24, paddingHorizontal: 10 },
+          
+          card: { width: '100%', backgroundColor: _tc.surface, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: _tc.border },
+          cardHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 12 },
+          cardHeader: { fontSize: 11, fontWeight: 'bold', color: _tc.textSecondary, letterSpacing: 1.2, flexShrink: 0 },
+          bookingId: { fontSize: 12, color: _tc.textSecondary, opacity: 0.7, flex: 1, minWidth: 0, textAlign: 'right' },
+          detailRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
+          detailText: { flex: 1, fontSize: 15, color: _tc.textPrimary, fontWeight: '500' },
+          detailLabel: { flex: 1, paddingRight: 8, fontSize: 14, color: _tc.textSecondary },
+          amountText: { flexShrink: 0, fontSize: 16, color: _tc.primary, fontWeight: 'bold' },
+          divider: { height: 1, backgroundColor: _tc.border, marginVertical: 12 },
+          
+          bottomBar: { padding: 24, paddingBottom: 40, gap: 12 },
+          primaryBtn: { backgroundColor: _tc.primary, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+          primaryBtnText: { color: _tc.background, fontSize: 16, fontWeight: 'bold' },
+          secondaryBtn: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: _tc.border },
+          secondaryBtnText: { color: _tc.textPrimary, fontSize: 16, fontWeight: '600' },
+        });

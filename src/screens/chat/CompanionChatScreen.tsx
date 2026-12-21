@@ -18,8 +18,11 @@ import { extractLegacyAttachment, isAttachmentPlaceholderText, resolveChatMediaU
 import { RootStackParamList } from '../../types/navigation';
 import { isFeatureEnabled } from '../../config/featureFlags';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const CompanionChatScreen = () => { 
+export const CompanionChatScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('chat.companion');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -326,14 +329,14 @@ export const CompanionChatScreen = () => {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={0}
     >
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.surface} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.surface} />
       
       {/* ── Header ── */}
       <SafeAreaView edges={['top']} style={styles.headerSafeArea}>
         <View style={styles.header}>
           <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
             <TouchableOpacity onPress={() => smartGoBack()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-              <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+              <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
             </TouchableOpacity>
             <TouchableOpacity 
               style={styles.avatarBox}
@@ -370,17 +373,17 @@ export const CompanionChatScreen = () => {
           
           {isFeatureEnabled('ENABLE_VOICE_CALL') && (
             <TouchableOpacity style={styles.callBtn} onPress={handleCall} accessibilityRole="button" accessibilityLabel={t('a11yCall', 'Call')}>
-              <Icon name="phone" size={20} color={theme.colors.textPrimary} />
+              <Icon name="phone" size={20} color={_tc.textPrimary} />
             </TouchableOpacity>
           )}
           <TouchableOpacity style={styles.moreBtn} onPress={() => setOptionsMenuVisible(true)} accessibilityRole="button" accessibilityLabel={t('a11yMoreOptions', 'More options')}>
-            <Icon name="dots-vertical" size={24} color={theme.colors.textSecondary} />
+            <Icon name="dots-vertical" size={24} color={_tc.textSecondary} />
           </TouchableOpacity>
         </View>
 
         {/* Safety Banner */}
         <View style={styles.safetyBanner}>
-          <Icon name="shield-lock" size={16} color={theme.colors.warning} />
+          <Icon name="shield-lock" size={16} color={_tc.warning} />
           <Text style={styles.safetyText}>{t('keepAllPaymentsOnThe', 'Keep all payments on the app. Do not share personal phone numbers.')}</Text>
         </View>
       </SafeAreaView>
@@ -430,8 +433,8 @@ export const CompanionChatScreen = () => {
                       accessibilityRole="button"
                       accessibilityLabel="Retry loading image"
                     >
-                      <Icon name="image-refresh" size={24} color={isMe ? theme.colors.background : theme.colors.primary} />
-                      <Text style={[styles.imageErrorText, isMe && { color: theme.colors.background }]}>
+                      <Icon name="image-refresh" size={24} color={isMe ? _tc.background : _tc.primary} />
+                      <Text style={[styles.imageErrorText, isMe && { color: _tc.background }]}>
                         Photo failed to load · Tap to retry
                       </Text>
                     </TouchableOpacity>
@@ -460,7 +463,7 @@ export const CompanionChatScreen = () => {
                   )
                 ) : null}
                 {displayText ? (
-                  <Text style={[styles.bubbleText, isMe && { color: theme.colors.background }]}>{displayText}</Text>
+                  <Text style={[styles.bubbleText, isMe && { color: _tc.background }]}>{displayText}</Text>
                 ) : null}
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, marginTop: 4 }}>
                   {msg.pending ? (
@@ -507,7 +510,7 @@ export const CompanionChatScreen = () => {
                   navigation.navigate('CompanionProfileScreen', { companionId }); 
                 }} accessibilityRole="button" accessibilityLabel={t('a11yViewProfile', 'View Profile')}
               >
-                <Icon name="account-outline" size={24} color={theme.colors.textPrimary} style={styles.optionIcon} />
+                <Icon name="account-outline" size={24} color={_tc.textPrimary} style={styles.optionIcon} />
                 <Text style={styles.optionText}>{t('optionProfile', 'View Profile')}</Text>
               </TouchableOpacity>
 
@@ -518,7 +521,7 @@ export const CompanionChatScreen = () => {
                   Alert.alert(t('alertTitleNotificationsmu', 'Notifications muted for this chat.')); 
                 }} accessibilityRole="button" accessibilityLabel={t('a11yMuteNotifications', 'Mute Notifications')}
               >
-                <Icon name="bell-off-outline" size={24} color={theme.colors.textPrimary} style={styles.optionIcon} />
+                <Icon name="bell-off-outline" size={24} color={_tc.textPrimary} style={styles.optionIcon} />
                 <Text style={styles.optionText}>{t('optionMute', 'Mute Notifications')}</Text>
               </TouchableOpacity>
 
@@ -529,7 +532,7 @@ export const CompanionChatScreen = () => {
                   setMessages([{ id: 'sys1', type: 'system', text: t('sysMsg.bookingAccepted', 'Booking Accepted! You can now chat securely.'), time: '11:30 AM' }]); 
                 }} accessibilityRole="button" accessibilityLabel={t('a11yClearChat', 'Clear Chat')}
               >
-                <Icon name="delete-outline" size={24} color={theme.colors.textPrimary} style={styles.optionIcon} />
+                <Icon name="delete-outline" size={24} color={_tc.textPrimary} style={styles.optionIcon} />
                 <Text style={styles.optionText}>{t('optionClear', 'Clear Chat')}</Text>
               </TouchableOpacity>
 
@@ -543,8 +546,8 @@ export const CompanionChatScreen = () => {
                   });
                 }} accessibilityRole="button" accessibilityLabel={t('a11yReportSafetyIssue', 'Report Safety Issue')}
               >
-                <Icon name="shield-alert-outline" size={24} color={theme.colors.error} style={styles.optionIcon} />
-                <Text style={[styles.optionText, { color: theme.colors.error, fontWeight: 'bold' }]}>{t('optionReport', 'Report Safety Issue')}</Text>
+                <Icon name="shield-alert-outline" size={24} color={_tc.error} style={styles.optionIcon} />
+                <Text style={[styles.optionText, { color: _tc.error, fontWeight: 'bold' }]}>{t('optionReport', 'Report Safety Issue')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -575,134 +578,134 @@ export const CompanionChatScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  
-  headerSafeArea: { backgroundColor: theme.colors.surface },
-  header: { 
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', 
-    paddingHorizontal: 16, paddingVertical: 12, 
-    borderBottomWidth: 1, borderBottomColor: theme.colors.border, 
-    backgroundColor: theme.colors.surface 
-  },
-  backBtn: { padding: 8, marginRight: 8, marginLeft: -8 },
-  avatarBox: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(212,175,55,0.1)', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.primary },
-  avatarInitials: { color: theme.colors.primary, fontWeight: 'bold', fontSize: 16 },
-  onlineDot: { position: 'absolute', bottom: 0, right: 0, width: 12, height: 12, borderRadius: 6, backgroundColor: theme.colors.success, borderWidth: 2, borderColor: theme.colors.surface },
-  headerTitle: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary },
-  viewBookingText: { fontSize: 12, color: theme.colors.primary, marginTop: 2, fontWeight: '600' },
-  
-  callBtn: { padding: 10, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 20, marginRight: 8 },
-  moreBtn: { padding: 8 },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          
+          headerSafeArea: { backgroundColor: _tc.surface },
+          header: { 
+            flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', 
+            paddingHorizontal: 16, paddingVertical: 12, 
+            borderBottomWidth: 1, borderBottomColor: _tc.border, 
+            backgroundColor: _tc.surface 
+          },
+          backBtn: { padding: 8, marginRight: 8, marginLeft: -8 },
+          avatarBox: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(212,175,55,0.1)', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: _tc.primary },
+          avatarInitials: { color: _tc.primary, fontWeight: 'bold', fontSize: 16 },
+          onlineDot: { position: 'absolute', bottom: 0, right: 0, width: 12, height: 12, borderRadius: 6, backgroundColor: _tc.success, borderWidth: 2, borderColor: _tc.surface },
+          headerTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary },
+          viewBookingText: { fontSize: 12, color: _tc.primary, marginTop: 2, fontWeight: '600' },
+          
+          callBtn: { padding: 10, backgroundColor: _tc.subtleTint, borderRadius: 20, marginRight: 8 },
+          moreBtn: { padding: 8 },
 
-  safetyBanner: { flexDirection: 'row', backgroundColor: 'rgba(245, 158, 11, 0.1)', padding: 12, alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(245, 158, 11, 0.2)' },
-  safetyText: { flex: 1, color: theme.colors.warning, fontSize: 12, lineHeight: 18 },
+          safetyBanner: { flexDirection: 'row', backgroundColor: 'rgba(245, 158, 11, 0.1)', padding: 12, alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(245, 158, 11, 0.2)' },
+          safetyText: { flex: 1, color: _tc.warning, fontSize: 12, lineHeight: 18 },
 
-  chatArea: { padding: 16, paddingBottom: 24 },
-  
-  dateChip: { alignSelf: 'center', backgroundColor: 'rgba(255,255,255,0.1)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, marginBottom: 24 },
-  dateText: { color: theme.colors.textSecondary, fontSize: 10, fontWeight: 'bold', letterSpacing: 0.5 },
+          chatArea: { padding: 16, paddingBottom: 24 },
+          
+          dateChip: { alignSelf: 'center', backgroundColor: _tc.subtleTint, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, marginBottom: 24 },
+          dateText: { color: _tc.textSecondary, fontSize: 10, fontWeight: 'bold', letterSpacing: 0.5 },
 
-  systemBubble: { alignSelf: 'center', backgroundColor: 'rgba(212, 175, 55, 0.1)', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 16, marginBottom: 20, alignItems: 'center', borderWidth: 1, borderColor: theme.colors.primary },
-  systemText: { color: theme.colors.primary, fontSize: 12, fontWeight: 'bold', textAlign: 'center' },
-  systemTime: { color: theme.colors.textSecondary, fontSize: 10, marginTop: 4 },
+          systemBubble: { alignSelf: 'center', backgroundColor: 'rgba(212, 175, 55, 0.1)', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 16, marginBottom: 20, alignItems: 'center', borderWidth: 1, borderColor: _tc.primary },
+          systemText: { color: _tc.primary, fontSize: 12, fontWeight: 'bold', textAlign: 'center' },
+          systemTime: { color: _tc.textSecondary, fontSize: 10, marginTop: 4 },
 
-  messageRow: { flexDirection: 'row', marginBottom: 16 },
-  messageRowMe: { justifyContent: 'flex-end' },
-  messageRowThem: { justifyContent: 'flex-start', maxWidth: '85%' },
-  
-  bubble: { maxWidth: '80%', padding: 14, borderRadius: 20 },
-  bubbleMe: { backgroundColor: theme.colors.primary, borderBottomRightRadius: 4 },
-  bubbleThem: { backgroundColor: theme.colors.surface, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: theme.colors.border },
-  
-  bubbleText: { color: theme.colors.textPrimary, fontSize: 15, lineHeight: 22 },
-  imageContainer: { position: 'relative', marginBottom: 6, borderRadius: 12, overflow: 'hidden' },
-  attachmentImage: { width: 210, height: 158, borderRadius: 12 },
-  imageLoadingOverlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: 'rgba(0,0,0,0.32)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  imageErrorBox: {
-    width: 210,
-    height: 112,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 12,
-    marginBottom: 6,
-    gap: 6,
-  },
-  imageErrorText: { fontSize: 11, color: theme.colors.textSecondary, textAlign: 'center', fontWeight: '600' },
-  msgTime: { color: theme.colors.textSecondary, fontSize: 10, marginTop: 6, alignSelf: 'flex-end' },
+          messageRow: { flexDirection: 'row', marginBottom: 16 },
+          messageRowMe: { justifyContent: 'flex-end' },
+          messageRowThem: { justifyContent: 'flex-start', maxWidth: '85%' },
+          
+          bubble: { maxWidth: '80%', padding: 14, borderRadius: 20 },
+          bubbleMe: { backgroundColor: _tc.primary, borderBottomRightRadius: 4 },
+          bubbleThem: { backgroundColor: _tc.surface, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: _tc.border },
+          
+          bubbleText: { color: _tc.textPrimary, fontSize: 15, lineHeight: 22 },
+          imageContainer: { position: 'relative', marginBottom: 6, borderRadius: 12, overflow: 'hidden' },
+          attachmentImage: { width: 210, height: 158, borderRadius: 12 },
+          imageLoadingOverlay: {
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            backgroundColor: 'rgba(0,0,0,0.32)',
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          imageErrorBox: {
+            width: 210,
+            height: 112,
+            borderRadius: 12,
+            backgroundColor: _tc.subtleTint,
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 12,
+            marginBottom: 6,
+            gap: 6,
+          },
+          imageErrorText: { fontSize: 11, color: _tc.textSecondary, textAlign: 'center', fontWeight: '600' },
+          msgTime: { color: _tc.textSecondary, fontSize: 10, marginTop: 6, alignSelf: 'flex-end' },
 
-  // Options Menu Specific
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  optionsSheet: {
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 24,
-    paddingBottom: Platform.OS === 'ios' ? 40 : 24,
-  },
-  sheetHandle: {
-    width: 40, height: 4, borderRadius: 2, 
-    backgroundColor: theme.colors.border, 
-    alignSelf: 'center', marginBottom: 16
-  },
-  sheetTitle: {
-    fontSize: 16, fontWeight: 'bold', 
-    color: theme.colors.textPrimary, 
-    marginBottom: 24, textAlign: 'center'
-  },
-  optionsList: {
-    marginTop: 8,
-  },
-  optionItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border,
-  },
-  optionIcon: {
-    width: 32,
-  },
-  optionText: {
-    fontSize: 16,
-    color: theme.colors.textPrimary,
-  },
-  previewOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.92)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 16,
-  },
-  previewCloseBtn: {
-    position: 'absolute',
-    top: 48,
-    right: 20,
-    zIndex: 10,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  previewImage: {
-    width: '100%',
-    height: '80%',
-  },
-});
+          // Options Menu Specific
+          modalOverlay: {
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.5)',
+            justifyContent: 'flex-end',
+          },
+          optionsSheet: {
+            backgroundColor: _tc.surface,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            padding: 24,
+            paddingBottom: Platform.OS === 'ios' ? 40 : 24,
+          },
+          sheetHandle: {
+            width: 40, height: 4, borderRadius: 2, 
+            backgroundColor: _tc.border, 
+            alignSelf: 'center', marginBottom: 16
+          },
+          sheetTitle: {
+            fontSize: 16, fontWeight: 'bold', 
+            color: _tc.textPrimary, 
+            marginBottom: 24, textAlign: 'center'
+          },
+          optionsList: {
+            marginTop: 8,
+          },
+          optionItem: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingVertical: 16,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: _tc.border,
+          },
+          optionIcon: {
+            width: 32,
+          },
+          optionText: {
+            fontSize: 16,
+            color: _tc.textPrimary,
+          },
+          previewOverlay: {
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.92)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 16,
+          },
+          previewCloseBtn: {
+            position: 'absolute',
+            top: 48,
+            right: 20,
+            zIndex: 10,
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            backgroundColor: _tc.subtleTint,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          previewImage: {
+            width: '100%',
+            height: '80%',
+          },
+        });

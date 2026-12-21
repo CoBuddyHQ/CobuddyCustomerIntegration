@@ -9,6 +9,7 @@ import {
 import { theme } from '../../theme';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTranslation } from 'react-i18next';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 interface OnboardingHeaderProps {
   showBack?: boolean;
@@ -33,6 +34,8 @@ export const OnboardingHeader = ({
   rightNode,
   style,
 }: OnboardingHeaderProps) => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const progressPct = Math.min(1, currentStep / totalSteps);
 
   const { t } = useTranslation();
@@ -51,7 +54,7 @@ export const OnboardingHeader = ({
               activeOpacity={0.7}
               accessibilityRole="button"
               accessibilityLabel={t('a11yGoBack', 'Go back')}>
-              <Icon name="arrow-left" size={20} color={theme.colors.textSecondary} />
+              <Icon name="arrow-left" size={20} color={_tc.textSecondary} />
             </TouchableOpacity>
           ) : (
             <View style={styles.backPlaceholder} />
@@ -89,58 +92,58 @@ export const OnboardingHeader = ({
   );
 }
 
-const styles = StyleSheet.create({
-  wrapper: {
-    backgroundColor: 'transparent',
-  },
-  container: {
-    height: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-  },
-  side: {
-    width: 56,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-  },
-  rightSide: {
-    alignItems: 'flex-end',
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backPlaceholder: { width: 40, height: 40 },
-  centerLabel: {
-    fontSize: theme.typography.sizes.body,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-    letterSpacing: 0.3,
-  },
-  stepLabel: {
-    fontSize: theme.typography.sizes.caption,
-    color: theme.colors.textSecondary,
-    letterSpacing: 0.5,
-  },
-  progressTrack: {
-    height: 2,
-    backgroundColor: 'rgba(255,255,255,0.07)',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: theme.colors.primary,
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          wrapper: {
+            backgroundColor: 'transparent',
+          },
+          container: {
+            height: 56,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+          },
+          side: {
+            width: 56,
+            alignItems: 'flex-start',
+            justifyContent: 'center',
+          },
+          rightSide: {
+            alignItems: 'flex-end',
+          },
+          center: {
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          backBtn: {
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          backPlaceholder: { width: 40, height: 40 },
+          centerLabel: {
+            fontSize: theme.typography.sizes.body,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+            letterSpacing: 0.3,
+          },
+          stepLabel: {
+            fontSize: theme.typography.sizes.caption,
+            color: _tc.textSecondary,
+            letterSpacing: 0.5,
+          },
+          progressTrack: {
+            height: 2,
+            backgroundColor: _tc.subtleTint,
+          },
+          progressFill: {
+            height: '100%',
+            backgroundColor: _tc.primary,
+          },
+        });

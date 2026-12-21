@@ -23,7 +23,7 @@ export const LiveSessionStack = () => {
       <Stack.Screen name="ArrivalCheckInScreen" component={ArrivalCheckInScreen} />
       <Stack.Screen name="ActiveSessionScreen" component={ActiveSessionScreen} />
       <Stack.Screen name="CompanionChatScreen" component={CompanionChatScreen} />
-      <Stack.Screen name="VoiceCallScreen" component={VoiceCallScreen} />
+      <Stack.Screen name="VoiceCallScreen" component={VoiceCallScreen} options={{ gestureEnabled: false }} />
       <Stack.Screen name="SessionCompleteScreen" component={SessionCompleteScreen} />
       <Stack.Screen name="PostSessionFeedbackScreen" component={PostSessionFeedbackScreen} />
       <Stack.Screen name="CompanionReviewScreen" component={CompanionReviewScreen} />

@@ -18,8 +18,11 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { walletApi, WithdrawalMethod } from '../../services/api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export const WithdrawalMethodsScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('wallet.withdrawalMethods');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'WithdrawalMethodsScreen'>>();
@@ -72,7 +75,7 @@ export const WithdrawalMethodsScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
@@ -80,14 +83,14 @@ export const WithdrawalMethodsScreen = () => {
           accessibilityRole="button"
           accessibilityLabel={t('a11yGoBack', 'Go back')}
         >
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Withdrawal Methods')}</Text>
         <View style={styles.backButton} />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.infoCard}>
-          <Icon name="bank-transfer-out" size={22} color={theme.colors.primary} />
+          <Icon name="bank-transfer-out" size={22} color={_tc.primary} />
           <Text style={styles.infoText}>
             Select a verified bank account or UPI handle below for instant wallet withdrawals.
           </Text>
@@ -95,7 +98,7 @@ export const WithdrawalMethodsScreen = () => {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>VERIFIED WITHDRAWAL METHODS</Text>
           {isLoading ? (
-            <ActivityIndicator color={theme.colors.primary} />
+            <ActivityIndicator color={_tc.primary} />
           ) : loadFailed ? (
             <TouchableOpacity onPress={() => void loadMethods()} accessibilityRole="button">
               <Text style={styles.emptyText}>Could not load methods. Tap to retry.</Text>
@@ -115,7 +118,7 @@ export const WithdrawalMethodsScreen = () => {
                   accessibilityRole="button"
                   accessibilityLabel={t('a11ySelectPayoutMethod', 'Select {{method}}', { method: method.title })}
                 >
-                  <Icon name={method.icon || (method.type === 'bank' ? 'bank' : 'cellphone-wireless')} size={22} color={theme.colors.primary} />
+                  <Icon name={method.icon || (method.type === 'bank' ? 'bank' : 'cellphone-wireless')} size={22} color={_tc.primary} />
                   <View style={styles.methodInfo}>
                     <Text style={styles.methodTitle}>{method.title}</Text>
                     <Text style={styles.methodSub}>{method.sub}</Text>
@@ -125,7 +128,7 @@ export const WithdrawalMethodsScreen = () => {
                     accessibilityRole="button"
                     accessibilityLabel={t('a11yDelete', 'Delete')}
                   >
-                    <Icon name="trash-can-outline" size={20} color={theme.colors.textSecondary} />
+                    <Icon name="trash-can-outline" size={20} color={_tc.textSecondary} />
                   </TouchableOpacity>
                 </TouchableOpacity>
               );
@@ -138,65 +141,65 @@ export const WithdrawalMethodsScreen = () => {
           accessibilityRole="button"
           accessibilityLabel={t('a11yAddBankAccount', 'Add Bank Account')}
         >
-          <Icon name="bank-plus" size={22} color={theme.colors.primary} />
+          <Icon name="bank-plus" size={22} color={_tc.primary} />
           <Text style={styles.addText}>{t('addBank', 'Add Bank Account')}</Text>
-          <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
+          <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: {
-    minHeight: 60,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  backButton: { width: 40, paddingVertical: 8 },
-  headerTitle: { color: theme.colors.textPrimary, fontSize: 18, fontWeight: '700' },
-  content: { padding: 16, gap: 16 },
-  infoCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 16,
-    borderRadius: 16,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  infoText: { flex: 1, color: theme.colors.textSecondary, lineHeight: 20 },
-  card: {
-    padding: 18,
-    borderRadius: 18,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    gap: 12,
-  },
-  sectionTitle: { color: theme.colors.textSecondary, fontSize: 12, fontWeight: '700' },
-  emptyText: { color: theme.colors.textSecondary, paddingVertical: 12 },
-  methodRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
-  rowBorder: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  selected: { backgroundColor: 'rgba(255,255,255,0.03)' },
-  methodInfo: { flex: 1 },
-  methodTitle: { color: theme.colors.textPrimary, fontWeight: '600' },
-  methodSub: { color: theme.colors.textSecondary, marginTop: 3 },
-  addRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 16,
-    borderRadius: 16,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  addText: { flex: 1, color: theme.colors.textPrimary, fontWeight: '600' },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: {
+            minHeight: 60,
+            paddingHorizontal: 16,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          backButton: { width: 40, paddingVertical: 8 },
+          headerTitle: { color: _tc.textPrimary, fontSize: 18, fontWeight: '700' },
+          content: { padding: 16, gap: 16 },
+          infoCard: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            padding: 16,
+            borderRadius: 16,
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
+          infoText: { flex: 1, color: _tc.textSecondary, lineHeight: 20 },
+          card: {
+            padding: 18,
+            borderRadius: 18,
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            gap: 12,
+          },
+          sectionTitle: { color: _tc.textSecondary, fontSize: 12, fontWeight: '700' },
+          emptyText: { color: _tc.textSecondary, paddingVertical: 12 },
+          methodRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
+          rowBorder: { borderBottomWidth: 1, borderBottomColor: _tc.border },
+          selected: { backgroundColor: _tc.subtleTint },
+          methodInfo: { flex: 1 },
+          methodTitle: { color: _tc.textPrimary, fontWeight: '600' },
+          methodSub: { color: _tc.textSecondary, marginTop: 3 },
+          addRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            padding: 16,
+            borderRadius: 16,
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
+          addText: { flex: 1, color: _tc.textPrimary, fontWeight: '600' },
+        });

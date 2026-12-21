@@ -7,8 +7,11 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { getNotificationPreferences, updateNotificationPreferences, NotificationPreferences } from '../../services/api/account.api';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const CustomSwitch = ({ value, onValueChange, disabled = false, label }: { value: boolean, onValueChange?: (val: boolean) => void, disabled?: boolean, label?: string }) => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
     const translateX = useRef(new Animated.Value(value ? 20 : 0)).current;
 
     useEffect(() => {
@@ -25,7 +28,7 @@ const CustomSwitch = ({ value, onValueChange, disabled = false, label }: { value
             onPress={() => !disabled && onValueChange && onValueChange(!value)}
             style={[
                 styles.switchContainer, 
-                { backgroundColor: value ? (disabled ? 'rgba(212,175,55,0.5)' : theme.colors.primary) : 'rgba(255,255,255,0.1)' }
+                { backgroundColor: value ? (disabled ? 'rgba(212,175,55,0.5)' : _tc.primary) : 'rgba(255,255,255,0.1)' }
             ]} accessibilityRole="button" accessibilityLabel={label || 'Toggle switch'}
         >
             <Animated.View style={[
@@ -36,7 +39,9 @@ const CustomSwitch = ({ value, onValueChange, disabled = false, label }: { value
     );
 };
 
-export const NotificationPreferencesScreen = () => { 
+export const NotificationPreferencesScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('settings.notificationPreferences');
   const navigation = useNavigation<any>();
   const { smartGoBack } = useSmartNavigation();
@@ -71,11 +76,11 @@ export const NotificationPreferencesScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Notifications')}</Text>
         <View style={styles.backBtn} />
@@ -105,7 +110,7 @@ export const NotificationPreferencesScreen = () => {
                 View your booking, session, and account inbox anytime (even if device push is off)
               </Text>
             </View>
-            <Icon name="chevron-right" size={22} color={theme.colors.primary} />
+            <Icon name="chevron-right" size={22} color={_tc.primary} />
           </View>
         </TouchableOpacity>
 
@@ -115,7 +120,7 @@ export const NotificationPreferencesScreen = () => {
           </TouchableOpacity>
         ) : prefs === null ? (
           <View style={styles.row}>
-            <ActivityIndicator color={theme.colors.primary} />
+            <ActivityIndicator color={_tc.primary} />
             <Text style={styles.helperText}>Loading notification preferences...</Text>
           </View>
         ) : (
@@ -126,7 +131,7 @@ export const NotificationPreferencesScreen = () => {
         
         <View style={styles.heroSection}>
             <View style={styles.iconWrap}>
-                <Icon name="bell-ring-outline" size={40} color={theme.colors.primary} />
+                <Icon name="bell-ring-outline" size={40} color={_tc.primary} />
             </View>
             <Text style={styles.heroTitle}>{t('heroTitle', 'Stay Updated')}</Text>
             <Text style={styles.heroSub}>{t('controlWhichNotificationsYouReceive', 'Control which notifications you receive and how you receive them.')}</Text>
@@ -204,7 +209,7 @@ export const NotificationPreferencesScreen = () => {
             </View>
         </View>
         <View style={styles.footerNote}>
-            <Icon name="information-outline" size={14} color={theme.colors.textSecondary} />
+            <Icon name="information-outline" size={14} color={_tc.textSecondary} />
             <Text style={styles.helperText}>{t('securityNote', 'Security alerts cannot be disabled for your safety.')}</Text>
         </View>
 
@@ -213,30 +218,30 @@ export const NotificationPreferencesScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  
-  scrollContent: { padding: 16, paddingBottom: 40 },
-  
-  heroSection: { alignItems: 'center', marginBottom: 32, marginTop: 10 },
-  iconWrap: { width: 72, height: 72, borderRadius: 36, backgroundColor: 'rgba(212,175,55,0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 16, borderWidth: 1, borderColor: 'rgba(212,175,55,0.3)' },
-  heroTitle: { fontSize: 22, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 8 },
-  heroSub: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 22, paddingHorizontal: 20 },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          
+          scrollContent: { padding: 16, paddingBottom: 40 },
+          
+          heroSection: { alignItems: 'center', marginBottom: 32, marginTop: 10 },
+          iconWrap: { width: 72, height: 72, borderRadius: 36, backgroundColor: 'rgba(212,175,55,0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 16, borderWidth: 1, borderColor: 'rgba(212,175,55,0.3)' },
+          heroTitle: { fontSize: 22, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 8 },
+          heroSub: { fontSize: 14, color: _tc.textSecondary, textAlign: 'center', lineHeight: 22, paddingHorizontal: 20 },
 
-  sectionTitle: { fontSize: 11, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1, marginBottom: 12, marginTop: 16, marginLeft: 8 },
-  card: { backgroundColor: theme.colors.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 16 },
-  borderBottom: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  meta: { flex: 1 },
-  title: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 4 },
-  sub: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 18 },
-  
-  switchContainer: { width: 46, height: 26, borderRadius: 13, padding: 2, justifyContent: 'center' },
-  switchThumb: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 2, elevation: 2 },
+          sectionTitle: { fontSize: 11, fontWeight: 'bold', color: _tc.textSecondary, letterSpacing: 1, marginBottom: 12, marginTop: 16, marginLeft: 8 },
+          card: { backgroundColor: _tc.surface, borderRadius: 16, borderWidth: 1, borderColor: _tc.border, overflow: 'hidden' },
+          row: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 16 },
+          borderBottom: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: _tc.border },
+          meta: { flex: 1 },
+          title: { fontSize: 15, fontWeight: '600', color: _tc.textPrimary, marginBottom: 4 },
+          sub: { fontSize: 13, color: _tc.textSecondary, lineHeight: 18 },
+          
+          switchContainer: { width: 46, height: 26, borderRadius: 13, padding: 2, justifyContent: 'center' },
+          switchThumb: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 2, elevation: 2 },
 
-  footerNote: { flexDirection: 'row', alignItems: 'center', marginTop: 12, marginLeft: 8, opacity: 0.8 },
-  helperText: { flex: 1, fontSize: 12, color: theme.colors.textSecondary, marginLeft: 6, lineHeight: 18 }
-});
+          footerNote: { flexDirection: 'row', alignItems: 'center', marginTop: 12, marginLeft: 8, opacity: 0.8 },
+          helperText: { flex: 1, fontSize: 12, color: _tc.textSecondary, marginLeft: 6, lineHeight: 18 }
+        });

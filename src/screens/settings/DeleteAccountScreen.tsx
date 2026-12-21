@@ -8,8 +8,11 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 
 import { deleteAccount } from '../../services/api/account.api';
 import { useAuthStore } from '../../store/slices/authStore';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const DeleteAccountScreen = () => { 
+export const DeleteAccountScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('settings.deleteAccount');
   const { smartGoBack } = useSmartNavigation();
   const [confirmText, setConfirmText] = useState('');
@@ -54,11 +57,11 @@ export const DeleteAccountScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Delete Account')}</Text>
         <View style={styles.backBtn} />
@@ -68,7 +71,7 @@ export const DeleteAccountScreen = () => {
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             
             <View style={styles.warningCard}>
-                <Icon name="alert-circle-outline" size={48} color={theme.colors.error} style={{marginBottom: 16}} />
+                <Icon name="alert-circle-outline" size={48} color={_tc.error} style={{marginBottom: 16}} />
                 <Text style={styles.warningTitle}>{t('warningTitle', 'Are you absolutely sure?')}</Text>
                 <Text style={styles.warningDesc}>
                     {t('warningDesc', 'Deleting your account is permanent. This action cannot be undone. You will immediately lose access to:')}
@@ -88,7 +91,7 @@ export const DeleteAccountScreen = () => {
                     value={confirmText}
                     onChangeText={setConfirmText}
                     placeholder={t('placeholder.DELETE', 'DELETE')}
-                    placeholderTextColor={theme.colors.textSecondary}
+                    placeholderTextColor={_tc.textSecondary}
                     autoCapitalize="characters"
                 />
             </View>
@@ -110,26 +113,26 @@ export const DeleteAccountScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  
-  scrollContent: { padding: 24, paddingBottom: 40 },
-  
-  warningCard: { backgroundColor: 'rgba(239, 68, 68, 0.05)', borderRadius: 20, borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.3)', padding: 24, alignItems: 'center', marginBottom: 32 },
-  warningTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.error, marginBottom: 12, textAlign: 'center' },
-  warningDesc: { fontSize: 14, color: theme.colors.textPrimary, textAlign: 'center', lineHeight: 22, marginBottom: 16 },
-  bulletList: { alignSelf: 'stretch', backgroundColor: 'rgba(0,0,0,0.2)', padding: 16, borderRadius: 12 },
-  bulletItem: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 8, fontWeight: '500' },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          
+          scrollContent: { padding: 24, paddingBottom: 40 },
+          
+          warningCard: { backgroundColor: 'rgba(239, 68, 68, 0.05)', borderRadius: 20, borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.3)', padding: 24, alignItems: 'center', marginBottom: 32 },
+          warningTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.error, marginBottom: 12, textAlign: 'center' },
+          warningDesc: { fontSize: 14, color: _tc.textPrimary, textAlign: 'center', lineHeight: 22, marginBottom: 16 },
+          bulletList: { alignSelf: 'stretch', backgroundColor: 'rgba(0,0,0,0.2)', padding: 16, borderRadius: 12 },
+          bulletItem: { fontSize: 13, color: _tc.textSecondary, marginBottom: 8, fontWeight: '500' },
 
-  confirmSection: { marginBottom: 32 },
-  confirmLabel: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 12 },
-  input: { backgroundColor: theme.colors.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, color: theme.colors.error, fontWeight: 'bold', textAlign: 'center', letterSpacing: 2 },
-  
-  deleteBtn: { backgroundColor: theme.colors.error, paddingVertical: 18, borderRadius: 16, alignItems: 'center', justifyContent: 'center', shadowColor: theme.colors.error, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
-  deleteBtnDisabled: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, shadowOpacity: 0, elevation: 0 },
-  deleteBtnText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' },
-  deleteBtnTextDisabled: { color: theme.colors.textSecondary }
-});
+          confirmSection: { marginBottom: 32 },
+          confirmLabel: { fontSize: 14, fontWeight: '600', color: _tc.textPrimary, marginBottom: 12 },
+          input: { backgroundColor: _tc.surface, borderRadius: 12, borderWidth: 1, borderColor: _tc.border, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, color: _tc.error, fontWeight: 'bold', textAlign: 'center', letterSpacing: 2 },
+          
+          deleteBtn: { backgroundColor: _tc.error, paddingVertical: 18, borderRadius: 16, alignItems: 'center', justifyContent: 'center', shadowColor: _tc.error, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
+          deleteBtnDisabled: { backgroundColor: _tc.surface, borderWidth: 1, borderColor: _tc.border, shadowOpacity: 0, elevation: 0 },
+          deleteBtnText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' },
+          deleteBtnTextDisabled: { color: _tc.textSecondary }
+        });

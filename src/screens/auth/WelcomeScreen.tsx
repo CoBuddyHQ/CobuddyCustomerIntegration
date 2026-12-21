@@ -15,12 +15,15 @@ import { Button } from '../../components/ui/Button';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const { height: SCREEN_H, width: SCREEN_W } = Dimensions.get('window');
 
 
 
 export const WelcomeScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { t } = useTranslation(['onboarding']);
 
@@ -47,14 +50,14 @@ export const WelcomeScreen = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       <View style={styles.bgGlow} />
 
       <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
         {/* Hero */}
         <Animated.View style={[styles.hero, { opacity: heroOpacity, transform: [{ translateY: heroY }] }]}>
           <View style={styles.heroImageBox}>
-            <Icon name="account-group-outline" size={72} color={theme.colors.primary} style={styles.heroGlyph} />
+            <Icon name="account-group-outline" size={72} color={_tc.primary} style={styles.heroGlyph} />
             <View style={styles.heroOverlay} />
           </View>
 
@@ -69,7 +72,7 @@ export const WelcomeScreen = () => {
         <Animated.View style={[styles.pillars, { opacity: actionsOpacity }]}>
           {TRUST_PILLARS.map(p => (
             <View key={p.label} style={styles.pillar}>
-              <Icon name={p.icon} size={20} color={theme.colors.textSecondary} />
+              <Icon name={p.icon} size={20} color={_tc.textSecondary} />
               <Text style={styles.pillarLabel}>{p.label}</Text>
             </View>
           ))}
@@ -98,80 +101,80 @@ export const WelcomeScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
-  bgGlow: {
-    position: 'absolute',
-    top: -60,
-    right: -60,
-    width: SCREEN_W * 0.8,
-    height: SCREEN_W * 0.8,
-    borderRadius: SCREEN_W * 0.4,
-    backgroundColor: 'rgba(212,175,55,0.04)', // Gold glow
-  },
-  safe: { flex: 1, paddingHorizontal: 20 },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          container: { flex: 1, backgroundColor: _tc.background },
+          bgGlow: {
+            position: 'absolute',
+            top: -60,
+            right: -60,
+            width: SCREEN_W * 0.8,
+            height: SCREEN_W * 0.8,
+            borderRadius: SCREEN_W * 0.4,
+            backgroundColor: 'rgba(212,175,55,0.04)', // Gold glow
+          },
+          safe: { flex: 1, paddingHorizontal: 20 },
 
-  hero: { flex: 1, justifyContent: 'flex-end', paddingBottom: 20 },
-  heroImageBox: {
-    height: SCREEN_H * 0.36,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 24,
-    overflow: 'hidden',
-  },
-  heroGlyph: { opacity: 0.18 },
-  heroOverlay: {
-    position: 'absolute',
-    bottom: 0, left: 0, right: 0,
-    height: '60%',
-    backgroundColor: 'rgba(11,13,26,0.5)',
-  },
-  overline: {
-    fontSize: 10,
-    letterSpacing: 3,
-    color: theme.colors.primary,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  heroTitle: {
-    fontSize: 32,
-    color: theme.colors.textPrimary,
-    lineHeight: 40,
-    letterSpacing: -0.5,
-    marginBottom: 10,
-    fontWeight: 'bold',
-  },
-  heroSubtitle: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-    lineHeight: 21,
-  },
+          hero: { flex: 1, justifyContent: 'flex-end', paddingBottom: 20 },
+          heroImageBox: {
+            height: SCREEN_H * 0.36,
+            backgroundColor: _tc.surface,
+            borderRadius: 24,
+            borderWidth: 1,
+            borderColor: _tc.hairline,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: 24,
+            overflow: 'hidden',
+          },
+          heroGlyph: { opacity: 0.18 },
+          heroOverlay: {
+            position: 'absolute',
+            bottom: 0, left: 0, right: 0,
+            height: '60%',
+            backgroundColor: _tc.glassBg,
+          },
+          overline: {
+            fontSize: 10,
+            letterSpacing: 3,
+            color: _tc.primary,
+            fontWeight: '600',
+            marginBottom: 8,
+          },
+          heroTitle: {
+            fontSize: 32,
+            color: _tc.textPrimary,
+            lineHeight: 40,
+            letterSpacing: -0.5,
+            marginBottom: 10,
+            fontWeight: 'bold',
+          },
+          heroSubtitle: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+            lineHeight: 21,
+          },
 
-  pillars: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.border,
-    marginBottom: 20,
-  },
-  pillar: { alignItems: 'center', gap: 5 },
-  pillarLabel: {
-    fontSize: 10,
-    letterSpacing: 1.5,
-    color: theme.colors.textSecondary,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-  },
+          pillars: {
+            flexDirection: 'row',
+            justifyContent: 'space-around',
+            paddingVertical: 16,
+            borderTopWidth: StyleSheet.hairlineWidth,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderColor: _tc.border,
+            marginBottom: 20,
+          },
+          pillar: { alignItems: 'center', gap: 5 },
+          pillarLabel: {
+            fontSize: 10,
+            letterSpacing: 1.5,
+            color: _tc.textSecondary,
+            fontWeight: '600',
+            textTransform: 'uppercase',
+          },
 
-  actions: { gap: 10, marginBottom: 12 },
+          actions: { gap: 10, marginBottom: 12 },
 
-  footer: { flexDirection: 'row', justifyContent: 'center', paddingBottom: 16 },
-  footerItem: { fontSize: 11, color: theme.colors.textSecondary },
-  footerDot: { color: theme.colors.textSecondary },
-});
+          footer: { flexDirection: 'row', justifyContent: 'center', paddingBottom: 16 },
+          footerItem: { fontSize: 11, color: _tc.textSecondary },
+          footerDot: { color: _tc.textSecondary },
+        });

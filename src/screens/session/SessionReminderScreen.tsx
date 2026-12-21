@@ -10,8 +10,11 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { bookingApi } from '../../services/api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const SessionReminderScreen = () => { 
+export const SessionReminderScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('session.reminder');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -43,11 +46,11 @@ export const SessionReminderScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       
       <View style={styles.header}>
         <TouchableOpacity onPress={() => smartGoBack()} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Meetup Reminder')}</Text>
         <View style={{ width: 40 }} />
@@ -56,28 +59,28 @@ export const SessionReminderScreen = () => {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         
         <View style={styles.alertBox}>
-          <Icon name="clock-outline" size={24} color={theme.colors.primary} />
-          <Text style={styles.alertText}>{t('alertPrefix', 'Your session with ')}{companionName || t('yourCompanion', 'your companion')}{t('alertMid', ' starts in ')}<Text style={{fontWeight: 'bold', color: theme.colors.textPrimary}}>{t('alertHours', '2 hours')}</Text>{t('alertSuffix', '.')}</Text>
+          <Icon name="clock-outline" size={24} color={_tc.primary} />
+          <Text style={styles.alertText}>{t('alertPrefix', 'Your session with ')}{companionName || t('yourCompanion', 'your companion')}{t('alertMid', ' starts in ')}<Text style={{fontWeight: 'bold', color: _tc.textPrimary}}>{t('alertHours', '2 hours')}</Text>{t('alertSuffix', '.')}</Text>
         </View>
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{t('cardTitle', 'Meetup Details')}</Text>
           <View style={styles.detailRow}>
             <View style={styles.iconCircleSm}>
-              <Icon name="calendar-clock" size={16} color={theme.colors.primary} />
+              <Icon name="calendar-clock" size={16} color={_tc.primary} />
             </View>
             <Text style={styles.detailText}>{sessionTime || t('timeNotSet', 'Time TBD')}</Text>
           </View>
           <View style={styles.detailRow}>
             <View style={styles.iconCircleSm}>
-              <Icon name="map-marker" size={16} color={theme.colors.primary} />
+              <Icon name="map-marker" size={16} color={_tc.primary} />
             </View>
             <Text style={styles.detailText}>{venue || t('venueNotSet', 'Venue TBD')}</Text>
           </View>
           
           <View style={styles.mapPlaceholder}>
-            <Icon name="map-outline" size={40} color={theme.colors.textSecondary} />
-            <Text style={{color: theme.colors.textSecondary, marginTop: 8}}>{t('mapPlaceholder', 'Map View Placeholder')}</Text>
+            <Icon name="map-outline" size={40} color={_tc.textSecondary} />
+            <Text style={{color: _tc.textSecondary, marginTop: 8}}>{t('mapPlaceholder', 'Map View Placeholder')}</Text>
           </View>
 
           <TouchableOpacity
@@ -99,7 +102,7 @@ export const SessionReminderScreen = () => {
             accessibilityRole="button"
             accessibilityLabel={t('a11yGetDirections', 'Get Directions')}
           >
-            <Icon name="directions" size={18} color={theme.colors.primary} />
+            <Icon name="directions" size={18} color={_tc.primary} />
             <Text style={styles.secondaryBtnText}>{t('getDirections', 'Get Directions')}</Text>
           </TouchableOpacity>
         </View>
@@ -108,7 +111,7 @@ export const SessionReminderScreen = () => {
         <View style={styles.safetyCard}>
           {SAFETY_TIPS.map((tip, index) => (
             <View key={index} style={styles.safetyRow}>
-              <Icon name={tip.icon} size={20} color={theme.colors.textSecondary} />
+              <Icon name={tip.icon} size={20} color={_tc.textSecondary} />
               <Text style={styles.safetyText}>{tip.text}</Text>
             </View>
           ))}
@@ -136,36 +139,36 @@ export const SessionReminderScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16 },
-  iconBtn: { padding: 8, backgroundColor: theme.colors.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border },
-  headerTitle: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary },
-  
-  content: { padding: 20, paddingBottom: 40, gap: 24 },
-  
-  alertBox: { flexDirection: 'row', backgroundColor: 'rgba(212, 175, 55, 0.1)', padding: 16, borderRadius: 16, alignItems: 'center', gap: 12, borderWidth: 1, borderColor: theme.colors.primary },
-  alertText: { flex: 1, color: theme.colors.textSecondary, fontSize: 15, lineHeight: 22 },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16 },
+          iconBtn: { padding: 8, backgroundColor: _tc.surface, borderRadius: 12, borderWidth: 1, borderColor: _tc.border },
+          headerTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary },
+          
+          content: { padding: 20, paddingBottom: 40, gap: 24 },
+          
+          alertBox: { flexDirection: 'row', backgroundColor: 'rgba(212, 175, 55, 0.1)', padding: 16, borderRadius: 16, alignItems: 'center', gap: 12, borderWidth: 1, borderColor: _tc.primary },
+          alertText: { flex: 1, color: _tc.textSecondary, fontSize: 15, lineHeight: 22 },
 
-  card: { backgroundColor: theme.colors.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: theme.colors.border },
-  cardTitle: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 16 },
-  detailRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
-  iconCircleSm: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.05)', justifyContent: 'center', alignItems: 'center' },
-  detailText: { fontSize: 15, color: theme.colors.textPrimary, fontWeight: '500' },
-  
-  mapPlaceholder: { height: 120, backgroundColor: 'rgba(255,255,255,0.02)', borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginVertical: 16, borderWidth: 1, borderColor: theme.colors.border, borderStyle: 'dashed' },
-  
-  secondaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: 'rgba(212, 175, 55, 0.1)', borderWidth: 1, borderColor: theme.colors.primary },
-  secondaryBtnText: { color: theme.colors.primary, fontSize: 14, fontWeight: 'bold' },
+          card: { backgroundColor: _tc.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: _tc.border },
+          cardTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 16 },
+          detailRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
+          iconCircleSm: { width: 32, height: 32, borderRadius: 16, backgroundColor: _tc.subtleTint, justifyContent: 'center', alignItems: 'center' },
+          detailText: { fontSize: 15, color: _tc.textPrimary, fontWeight: '500' },
+          
+          mapPlaceholder: { height: 120, backgroundColor: _tc.subtleTint, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginVertical: 16, borderWidth: 1, borderColor: _tc.border, borderStyle: 'dashed' },
+          
+          secondaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: 'rgba(212, 175, 55, 0.1)', borderWidth: 1, borderColor: _tc.primary },
+          secondaryBtnText: { color: _tc.primary, fontSize: 14, fontWeight: 'bold' },
 
-  sectionTitle: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary, marginLeft: 4 },
-  
-  safetyCard: { backgroundColor: theme.colors.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: theme.colors.border, gap: 16 },
-  safetyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  safetyText: { flex: 1, fontSize: 14, color: theme.colors.textSecondary, lineHeight: 20 },
+          sectionTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary, marginLeft: 4 },
+          
+          safetyCard: { backgroundColor: _tc.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: _tc.border, gap: 16 },
+          safetyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+          safetyText: { flex: 1, fontSize: 14, color: _tc.textSecondary, lineHeight: 20 },
 
-  bottomBar: { padding: 20, paddingBottom: 32, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.border, gap: 12 },
-  bottomHint: { fontSize: 12, color: theme.colors.textSecondary, textAlign: 'center' },
-  primaryBtn: { width: '100%', backgroundColor: theme.colors.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  primaryBtnText: { color: theme.colors.background, fontSize: 15, fontWeight: 'bold' },
-});
+          bottomBar: { padding: 20, paddingBottom: 32, backgroundColor: _tc.surface, borderTopWidth: 1, borderTopColor: _tc.border, gap: 12 },
+          bottomHint: { fontSize: 12, color: _tc.textSecondary, textAlign: 'center' },
+          primaryBtn: { width: '100%', backgroundColor: _tc.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+          primaryBtnText: { color: _tc.background, fontSize: 15, fontWeight: 'bold' },
+        });

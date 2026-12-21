@@ -10,8 +10,11 @@ import { useAdminValues } from '../../config/adminValues';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-export const SpokenLanguagesScreen = () => { 
+export const SpokenLanguagesScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('settings.spokenLanguages');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -63,12 +66,12 @@ export const SpokenLanguagesScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => smartGoBack()} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Spoken Languages')}</Text>
         <View style={{ width: 40 }} />
@@ -94,7 +97,7 @@ export const SpokenLanguagesScreen = () => {
                             <Text style={styles.langNative}>{lang.native}</Text>
                         </View>
                         <View style={[styles.checkbox, isSelected && styles.checkboxActive]}>
-                            {isSelected && <Icon name="check" size={16} color={theme.colors.background} />}
+                            {isSelected && <Icon name="check" size={16} color={_tc.background} />}
                         </View>
                     </TouchableOpacity>
                 );
@@ -112,105 +115,105 @@ export const SpokenLanguagesScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    height: 56,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: theme.colors.textPrimary,
-  },
-  scrollContent: {
-    padding: 20,
-    paddingBottom: 40,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: theme.colors.textSecondary,
-    marginBottom: 20,
-    lineHeight: 20,
-  },
-  listContainer: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    overflow: 'hidden',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  rowActive: {
-    backgroundColor: 'rgba(217, 119, 6, 0.05)',
-  },
-  langLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: theme.colors.textPrimary,
-    marginBottom: 2,
-  },
-  langLabelActive: {
-    color: theme.colors.primary,
-  },
-  langNative: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-  },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: theme.colors.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  checkboxActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  bottomBar: {
-    backgroundColor: theme.colors.surface,
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 24,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-  },
-  saveBtn: {
-    backgroundColor: theme.colors.primary,
-    height: 52,
-    borderRadius: 26,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  saveBtnText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: theme.colors.background,
-  },
-});
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: {
+            flex: 1,
+            backgroundColor: _tc.background,
+          },
+          header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            height: 56,
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          iconBtn: {
+            width: 40,
+            height: 40,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          headerTitle: {
+            fontSize: 18,
+            fontWeight: 'bold',
+            color: _tc.textPrimary,
+          },
+          scrollContent: {
+            padding: 20,
+            paddingBottom: 40,
+          },
+          subtitle: {
+            fontSize: 14,
+            color: _tc.textSecondary,
+            marginBottom: 20,
+            lineHeight: 20,
+          },
+          listContainer: {
+            backgroundColor: _tc.surface,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            overflow: 'hidden',
+          },
+          row: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: 16,
+            borderBottomWidth: 1,
+            borderBottomColor: _tc.border,
+          },
+          rowActive: {
+            backgroundColor: 'rgba(217, 119, 6, 0.05)',
+          },
+          langLabel: {
+            fontSize: 15,
+            fontWeight: '600',
+            color: _tc.textPrimary,
+            marginBottom: 2,
+          },
+          langLabelActive: {
+            color: _tc.primary,
+          },
+          langNative: {
+            fontSize: 13,
+            color: _tc.textSecondary,
+          },
+          checkbox: {
+            width: 24,
+            height: 24,
+            borderRadius: 6,
+            borderWidth: 2,
+            borderColor: _tc.border,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          checkboxActive: {
+            backgroundColor: _tc.primary,
+            borderColor: _tc.primary,
+          },
+          bottomBar: {
+            backgroundColor: _tc.surface,
+            paddingHorizontal: 20,
+            paddingTop: 16,
+            paddingBottom: 24,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            borderTopWidth: 1,
+            borderTopColor: _tc.border,
+          },
+          saveBtn: {
+            backgroundColor: _tc.primary,
+            height: 52,
+            borderRadius: 26,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          saveBtnText: {
+            fontSize: 16,
+            fontWeight: 'bold',
+            color: _tc.background,
+          },
+        });

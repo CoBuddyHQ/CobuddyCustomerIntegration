@@ -6,9 +6,11 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { accountApi } from '../../services/api';
+import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-
-export const BlockedUsersScreen = () => { 
+export const BlockedUsersScreen = () => {
+    const { colors: _tc, isDark: _isDark } = useThemeColors();
+    const styles = useThemedStyles(_create_styles); 
   const { t } = useTranslation('settings.blockedUsers');
   const { smartGoBack } = useSmartNavigation();
   const [blockedUsers, setBlockedUsers] = useState<{ id: string; name: string; date: string }[]>([]);
@@ -65,11 +67,11 @@ export const BlockedUsersScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('blockedUsersHeader', 'Blocked Users')}</Text>
         <View style={styles.backBtn} />
@@ -78,12 +80,12 @@ export const BlockedUsersScreen = () => {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         
         <View style={styles.infoBox}>
-            <Icon name="information-outline" size={20} color={theme.colors.textSecondary} style={{marginTop: 2}} />
+            <Icon name="information-outline" size={20} color={_tc.textSecondary} style={{marginTop: 2}} />
             <Text style={styles.infoText}>{t('blockedUsersCannotSendYou', 'Blocked users cannot send you messages, request bookings, or view your profile. They won\'t be notified that you blocked them.')}</Text>
         </View>
 
         {isLoading ? (
-          <View style={styles.emptyState}><ActivityIndicator color={theme.colors.primary} /></View>
+          <View style={styles.emptyState}><ActivityIndicator color={_tc.primary} /></View>
         ) : loadFailed ? (
           <View style={styles.emptyState}>
             <Text accessibilityRole="alert" style={styles.emptyTitle}>{t('loadFailedTitle', 'Could not load blocked users')}</Text>
@@ -118,7 +120,7 @@ export const BlockedUsersScreen = () => {
         ) : (
             <View style={styles.emptyState}>
                 <View style={styles.emptyIconWrap}>
-                    <Icon name="shield-check" size={48} color={theme.colors.success} />
+                    <Icon name="shield-check" size={48} color={_tc.success} />
                 </View>
                 <Text style={styles.emptyTitle}>{t('emptyTitle', 'No Blocked Users')}</Text>
                 <Text style={styles.emptySub}>{t('youHaventBlockedAnyoneYet', 'You haven\'t blocked anyone yet. When you block a user, they will appear here.')}</Text>
@@ -130,31 +132,31 @@ export const BlockedUsersScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  
-  scrollContent: { padding: 16, paddingBottom: 40 },
-  
-  infoBox: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.03)', padding: 16, borderRadius: 12, marginBottom: 24, gap: 12 },
-  infoText: { flex: 1, fontSize: 13, color: theme.colors.textSecondary, lineHeight: 20 },
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+          root: { flex: 1, backgroundColor: _tc.background },
+          header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
+          headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
+          
+          scrollContent: { padding: 16, paddingBottom: 40 },
+          
+          infoBox: { flexDirection: 'row', backgroundColor: _tc.subtleTint, padding: 16, borderRadius: 12, marginBottom: 24, gap: 12 },
+          infoText: { flex: 1, fontSize: 13, color: _tc.textSecondary, lineHeight: 20 },
 
-  listContainer: { backgroundColor: theme.colors.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, overflow: 'hidden' },
-  userCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16 },
-  userCardBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border },
-  userInfo: { flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 16 },
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(212,175,55,0.1)', justifyContent: 'center', alignItems: 'center', marginRight: 14 },
-  avatarText: { fontSize: 18, fontWeight: 'bold', color: theme.colors.primary },
-  userName: { fontSize: 16, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 4 },
-  blockDate: { fontSize: 12, color: theme.colors.textSecondary },
+          listContainer: { backgroundColor: _tc.surface, borderRadius: 16, borderWidth: 1, borderColor: _tc.border, overflow: 'hidden' },
+          userCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16 },
+          userCardBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: _tc.border },
+          userInfo: { flexDirection: 'row', alignItems: 'center', flex: 1, paddingRight: 16 },
+          avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(212,175,55,0.1)', justifyContent: 'center', alignItems: 'center', marginRight: 14 },
+          avatarText: { fontSize: 18, fontWeight: 'bold', color: _tc.primary },
+          userName: { fontSize: 16, fontWeight: '600', color: _tc.textPrimary, marginBottom: 4 },
+          blockDate: { fontSize: 12, color: _tc.textSecondary },
 
-  unblockBtn: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.1)' },
-  unblockText: { fontSize: 13, fontWeight: 'bold', color: theme.colors.textPrimary },
+          unblockBtn: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 20, backgroundColor: _tc.subtleTint },
+          unblockText: { fontSize: 13, fontWeight: 'bold', color: _tc.textPrimary },
 
-  emptyState: { alignItems: 'center', justifyContent: 'center', marginTop: 60, paddingHorizontal: 20 },
-  emptyIconWrap: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(16, 185, 129, 0.08)', justifyContent: 'center', alignItems: 'center', marginBottom: 24, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.2)' },
-  emptyTitle: { fontSize: 20, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 12 },
-  emptySub: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 22 }
-});
+          emptyState: { alignItems: 'center', justifyContent: 'center', marginTop: 60, paddingHorizontal: 20 },
+          emptyIconWrap: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(16, 185, 129, 0.08)', justifyContent: 'center', alignItems: 'center', marginBottom: 24, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.2)' },
+          emptyTitle: { fontSize: 20, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 12 },
+          emptySub: { fontSize: 14, color: _tc.textSecondary, textAlign: 'center', lineHeight: 22 }
+        });
