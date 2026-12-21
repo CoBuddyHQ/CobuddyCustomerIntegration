@@ -465,16 +465,23 @@ export const ActiveSessionScreen = () => {
     setEndSessionError(false);
     try {
       const res = await sessionApi.endSession(sessionData.id);
+      if (hasNavigatedRef.current) return;
+      if (!isConfirmedTerminalSession(res, sessionData.id)) throw new Error('Session end not confirmed');
+      hasNavigatedRef.current = true;
+      gpsWatchCleanupRef.current?.();
+      gpsWatchCleanupRef.current = null;
+      DeviceEventEmitter?.emit?.('cobuddy:session-cleared');
       setEndEarlyModalVisible(false);
       setTimeoutModalVisible(false);
-      navigation.navigate('SessionCompleteScreen', {
+      navigation.replace('SessionCompleteScreen', {
         companionId,
         companionName,
         sessionId: sessionData.id,
         bookingId: sessionData.bookingId || route.params?.bookingId || sessionData.id,
-        sessionStatus: res?.status || 'completed',
+        sessionStatus: res.status,
       });
     } catch (e: any) {
+      if (hasNavigatedRef.current) return;
       setEndSessionError(true);
       Alert.alert(
         'Session end failed',

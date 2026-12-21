@@ -1,3 +1,4 @@
+import { isConfirmedCompletedStatus } from '../../utils/sessionTerminalStatus';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -37,6 +38,20 @@ export const SessionCompleteScreen = () => {
   const handleBackToDashboard = () => {
     navigation.reset({ index: 0, routes: [{ name: 'MainTabNavigator' }] });
   };
+
+  if (!preview && !isConfirmedCompletedStatus(route.params?.sessionStatus)) {
+    return (
+      <SafeAreaView style={styles.root}>
+        <View style={styles.mainArea}>
+          <Text style={styles.title}>{route.params?.sessionStatus === 'cancelled' ? 'Session cancelled' : 'Completion not confirmed'}</Text>
+          <Text style={styles.subtitle}>Check your bookings for the latest status.</Text>
+          <TouchableOpacity accessibilityRole="button" style={styles.primaryBtn} onPress={handleBackToDashboard}>
+            <Text style={styles.primaryBtnText}>Back to dashboard</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right', 'bottom']}>
