@@ -8,17 +8,17 @@
 
 The **CoBuddy Customer Mobile App** is the flagship cross-platform mobile application for customers seeking vetted, trusted companions for social activities, dining, events, city tours, and lifestyle experiences. Built on modern **React Native** and **TypeScript**, the app features real-time companion discovery, secure multi-step booking lifecycles, KYC identity verification, in-app chat, payment processing, and safety emergency dispatch.
 
-### Signed Android beta [v1.0.48](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.48)
+### Signed Android beta [v1.0.49](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.49)
 
-[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer_v1.0.48-arm64-v8a.apk) (44.73 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.101](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.101)
+[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.49/CoBuddy-Customer_v1.0.49-arm64-v8a.apk) (44.71 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.103](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.103)
 
 For a 64-bit ARM phone, choose **arm64-v8a**. Choose **x86_64** for an x86_64 emulator. Use **Universal** for 32-bit devices or if you are unsure. Install one APK per app.
 
 | Android device | Download and checksum |
 |:--|:--|
-| 64-bit ARM phone (`arm64-v8a`) | [Download 44.73 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer_v1.0.48-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer_v1.0.48-arm64-v8a.apk.sha256) |
-| x86_64 emulator | [Download 49.23 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer_v1.0.48-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer_v1.0.48-x86_64.apk.sha256) |
-| Universal | [Download 130.83 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer-v1.0.48.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer-v1.0.48.apk.sha256) |
+| 64-bit ARM phone (`arm64-v8a`) | [Download 44.71 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.49/CoBuddy-Customer_v1.0.49-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.49/CoBuddy-Customer_v1.0.49-arm64-v8a.apk.sha256) |
+| x86_64 emulator | [Download 49.22 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.49/CoBuddy-Customer_v1.0.49-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.49/CoBuddy-Customer_v1.0.49-x86_64.apk.sha256) |
+| Universal | [Download 130.81 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.49/CoBuddy-Customer-v1.0.49.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.49/CoBuddy-Customer-v1.0.49.apk.sha256) |
 
 ---
 
@@ -312,13 +312,13 @@ npm test -- --watch
 # Run TypeScript type-checking
 npx tsc --noEmit
 ```
-* TypeScript passed. All 161 tests in 45 Jest suites passed for [v1.0.48](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.48).
+* TypeScript passed. All 293 tests in 83 Jest suites passed for [v1.0.49](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.49).
 
 ---
 
 ## 10. Android Beta Releases, CI/CD & Auto-Updates
 
-* [**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.48/CoBuddy-Customer_v1.0.48-arm64-v8a.apk) · [Other builds and checksums](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.48)
+* [**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.49/CoBuddy-Customer_v1.0.49-arm64-v8a.apk) · [Other builds and checksums](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.49)
 * **Automated CI/CD Workflow**: [CoBuddy Customer Android Beta Release](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/actions/workflows/android-beta-release.yml) — runs TypeScript + Jest checks on `main`, signs the APK using the configured `COBUDDY_RELEASE_*` repository secrets, saves the signed APK as a workflow artifact, and publishes versioned pre-releases (`v1.0.<run_number>`).
 * [GitHubUpdatePrompt](src/components/system/GitHubUpdatePrompt.tsx) checks the [release feed](src/services/releaseUpdates.ts) at launch and on return to the foreground. It selects the matching APK when available, falling back to Universal. Older builds offer Universal on the first update. Android asks for installation confirmation.
 * **Signing & Release Setup Guide**: See [docs/ANDROID_AUTO_UPDATE.md](docs/ANDROID_AUTO_UPDATE.md).
@@ -384,4 +384,4 @@ npx tsc --noEmit
 * **Screenshot Blocking (`FLAG_SECURE`) Removed & Biometric Fixes**: Fixed Customer's `hideScreen: true` default bug so screenshots work freely (cleared on `MainActivity.onCreate()` and `hydrate()` + removed the blocking switch); added `Lifecycle.State.RESUMED` check in `CoBuddyBiometricModule.kt`, `authInFlight`/`suppressLockUntil` loop prevention, retry timer on `ACTIVITY_NOT_READY`, cross-account logout reset, and server sync handling for `false`.
 * **Settings Reorganized (Zero Duplicates)**: Consolidated all security controls under **SECURITY & PRIVACY** in `SettingsHubScreen.tsx` (`App Lock & Fingerprint`, `Active Sessions`, `App Permissions`, `Safety & SOS Settings`, `Blocked Users`) and removed duplicated inline toggles / Support / Legal rows from `ProfileScreen.tsx`.
 * **Calling Background Support & Bug Fixes**: Added `CallForegroundService.kt` (`foregroundServiceType="microphone"` with Hang Up action), upgraded `CallAudioModule.kt` (thread-safe lock, audio focus abandon + listener, headset/Bluetooth priority on API 31+, looping ringtone respecting `ringerMode`, proximity screen-off wake lock, `invalidate()` cleanup), added `ACCESS_NETWORK_STATE`, `BLUETOOTH_CONNECT`, `WAKE_LOCK`, `FOREGROUND_SERVICE_MICROPHONE`, `USE_FULL_SCREEN_INTENT` (no `READ_CONTACTS` — in-app VoIP does not use phonebook), added `ActiveCallBanner.tsx`, fixed stale `'ended'` auto-close, `IncomingCallScreen` accept/decline race, `gestureEnabled: false`, dynamic JWT sockets, post-`await` `callId` guards, ICE-restart SDP dedup, and `resetForLogout()`.
-* **Verification**: `tsc --noEmit` exit `0`; full Jest **83/83 suites (293/293 tests) PASS**. Currently published: [v1.0.48](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.48) (ARM64 `44.73 MB` / x86_64 `49.23 MB` / Universal `130.83 MB`); pushing to `main` builds the next signed beta APK set.
+* **Verification**: `tsc --noEmit` exit `0`; full Jest **83/83 suites (293/293 tests) PASS**. Published: [v1.0.49](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.49) (run `50742995620` **success**, `e53f2cd`, ARM64 `44.71 MB` / x86_64 `49.22 MB` / Universal `130.81 MB`) · Paired Companion: [v1.0.103](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.103) (run `50743017463` **success**, `44d109a`) · Azure deploys: Customer `50742969401`, Companion `50742977870` (**success**).
