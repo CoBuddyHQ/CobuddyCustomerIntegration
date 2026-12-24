@@ -8,17 +8,17 @@
 
 The **CoBuddy Customer Mobile App** is the flagship cross-platform mobile application for customers seeking vetted, trusted companions for social activities, dining, events, city tours, and lifestyle experiences. Built on modern **React Native** and **TypeScript**, the app features real-time companion discovery, secure multi-step booking lifecycles, KYC identity verification, in-app chat, payment processing, and safety emergency dispatch.
 
-### Signed Android beta [v1.0.51](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.51)
+### Signed Android beta [v1.0.52](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.52)
 
-[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.51/CoBuddy-Customer_v1.0.51-arm64-v8a.apk) (44.73 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.105](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.105)
+[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.52/CoBuddy-Customer_v1.0.52-arm64-v8a.apk) (44.72 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.106](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.106)
 
 For a 64-bit ARM phone, choose **arm64-v8a**. Choose **x86_64** for an x86_64 emulator. Use **Universal** for 32-bit devices or if you are unsure. Install one APK per app.
 
 | Android device | Download and checksum |
 |:--|:--|
-| 64-bit ARM phone (`arm64-v8a`) | [Download 44.73 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.51/CoBuddy-Customer_v1.0.51-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.51/CoBuddy-Customer_v1.0.51-arm64-v8a.apk.sha256) |
-| x86_64 emulator | [Download 49.23 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.51/CoBuddy-Customer_v1.0.51-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.51/CoBuddy-Customer_v1.0.51-x86_64.apk.sha256) |
-| Universal | [Download 130.83 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.51/CoBuddy-Customer-v1.0.51.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.51/CoBuddy-Customer-v1.0.51.apk.sha256) |
+| 64-bit ARM phone (`arm64-v8a`) | [Download 44.72 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.52/CoBuddy-Customer_v1.0.52-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.52/CoBuddy-Customer_v1.0.52-arm64-v8a.apk.sha256) |
+| x86_64 emulator | [Download 49.23 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.52/CoBuddy-Customer_v1.0.52-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.52/CoBuddy-Customer_v1.0.52-x86_64.apk.sha256) |
+| Universal | [Download 130.83 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.52/CoBuddy-Customer-v1.0.52.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.52/CoBuddy-Customer-v1.0.52.apk.sha256) |
 
 ---
 
@@ -406,8 +406,8 @@ npx tsc --noEmit
 
 ---
 
-## 19. December 24, 2026 (Local / Unpushed) — Razorpay Test Mode Checkout & Bypass Removal
+## 19. December 24, 2026 (Batch 5) — Razorpay Test Mode Checkout & Bypass Removal
 
-* **Status**: Implemented & verified locally (**not pushed to `main` and no new APK published yet** — production remains at `v1.0.51` until valid Test Mode backend credentials and device QA are completed).
-* **`PaymentScreen.tsx` & `AddMoneyScreen.tsx`**: Added prominent **`TEST MODE – NO REAL CHARGE`** banner, removed `handleDemoPay` / `handleDemoTopup` / `confirmBookingPayment` / `simulated_signature` direct bypasses, displayed supported **UPI / Credit & Debit Card / Net Banking** methods with official Razorpay test values, added **Test Mode QR Demo Notice Modal** (`DEMO ONLY – NO REAL DEBIT`), paise-accurate price-drift check, **Cancel Attempt** (`markOrderFailed`), **Retry Pay**, **Check Payment Status**, **Reopen Checkout**, `paymentId`/method receipt display, and `cobuddy://payment/result` deep-link handler (`AndroidManifest.xml`).
-* **Verification**: `tsc --noEmit` (`0`), payment Jest (**6/6 suites incl. `_worktrees`, 28/28 tests PASS**). Live Sandbox Checkout on Android emulator/phone awaits valid Razorpay Test Mode keys in local backend `.env` (existing local key pair returns `401 Authentication failed`), Docker/DB startup, and a connected device/emulator.
+* **Published**: [v1.0.52](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.52) (run `51619659265` **success**, `03aecd0`, ARM64 `44.72 MB` / x86_64 `49.23 MB` / Universal `130.83 MB`) · Paired Companion: [v1.0.106](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.106) (run `51619672184` **success**, `cc28d57`) · Azure deploys: Customer `51620590339` (`d91bac6`), Companion `51620858805` (`a47527e`).
+* **`PaymentScreen.tsx` & `AddMoneyScreen.tsx`**: Added prominent **`TEST MODE – NO REAL CHARGE`** banner, removed direct `Demo Pay` / `Demo Top-up` / `simulated_signature` bypasses, displayed supported **UPI / Card / Net Banking** methods with official Razorpay test values, added **Test Mode QR Demo Notice Modal** (`DEMO ONLY – NO REAL DEBIT`), paise-accurate price-drift check, **Cancel Attempt** (`markOrderFailed`), **Retry Pay**, **Check Payment Status**, **Reopen Checkout**, `paymentId`/method receipt display, and `cobuddy://payment/result` deep-link handler (`AndroidManifest.xml`).
+* **Verification**: `tsc --noEmit` (`0`), payment Jest **6/6 suites (28/28 tests) PASS**, CI build **success**.
