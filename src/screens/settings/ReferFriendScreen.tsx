@@ -53,7 +53,7 @@ export const ReferFriendScreen = () => {
           <Text style={styles.shareSubtext}>{t('tapBelowToShareA', 'Tap below to share a direct download link with your friends via WhatsApp, SMS, or any social app.')}</Text>
           
           <TouchableOpacity style={styles.shareBtn} onPress={handleShare} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('a11yShareInviteLink', 'Share Invite Link')}>
-            <Icon name="share-variant" size={20} color={_tc.background} />
+            <Icon name="share-variant" size={20} color={_tc.onPrimary} />
             <Text style={styles.shareBtnText}>{t('shareBtn', 'Share Invite Link')}</Text>
           </TouchableOpacity>
         </View>
@@ -108,7 +108,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           shareSubtext: { fontSize: 14, color: _tc.textSecondary, textAlign: 'center', lineHeight: 22, marginBottom: 24 },
           
           shareBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: _tc.primary, borderRadius: 16, paddingVertical: 16, paddingHorizontal: 24, gap: 12, width: '100%' },
-          shareBtnText: { fontSize: 16, fontWeight: 'bold', color: _tc.background },
+          shareBtnText: { fontSize: 16, fontWeight: 'bold', color: _tc.onPrimary },
 
           sectionTitle: { fontSize: 14, fontWeight: 'bold', color: _tc.textPrimary, letterSpacing: 1.5, marginBottom: 20 },
           

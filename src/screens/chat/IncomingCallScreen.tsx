@@ -108,11 +108,11 @@ export const IncomingCallScreen = () => {
       <View style={styles.bottomSection}>
         <View style={styles.actionRow}>
           <TouchableOpacity style={styles.declineBtn} disabled={isAccepting} onPress={handleDecline} accessibilityRole="button" accessibilityLabel={t('a11yPhoneHangup', 'Phone Hangup')}>
-            <Icon name="phone-hangup" size={32} color={_tc.background} />
+            <Icon name="phone-hangup" size={32} color={_tc.onPrimary} />
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.acceptBtn} disabled={isAccepting} onPress={handleAccept} accessibilityRole="button" accessibilityLabel={t('a11yCall', 'Call')}>
-            <Icon name="phone" size={32} color={_tc.background} />
+            <Icon name="phone" size={32} color={_tc.onPrimary} />
           </TouchableOpacity>
         </View>
         <Text style={styles.secureNotice}>

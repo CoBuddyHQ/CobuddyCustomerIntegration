@@ -1,6 +1,8 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
-import { theme } from '../../theme';
+import { useThemeColors, useThemedStyles, type ThemeColors } from '../../theme/colors';
+import { spacing } from '../../theme/spacing';
+import { borders } from '../../theme/borders';
 
 interface GlassCardProps {
   children: React.ReactNode;
@@ -21,6 +23,8 @@ export const GlassCard = ({
   accessibilityRole,
   accessibilityLabel,
 }: GlassCardProps) => {
+  useThemeColors();
+  const styles = useThemedStyles(createStyles);
   return (
     <View
       style={[
@@ -39,36 +43,37 @@ export const GlassCard = ({
   );
 };
 
-const styles = StyleSheet.create({
-  base: {
-    backgroundColor: theme.colors.glassBg,
-    borderRadius: theme.borders.radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.hairline,
-    padding: theme.spacing.lg,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  elevated: {
-    backgroundColor: theme.colors.surfaceElevated,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 20,
-    elevation: 8,
-  },
-  outlined: {
-    backgroundColor: theme.colors.glassOutlinedBg,
-    borderColor: theme.colors.border,
-    borderWidth: 1,
-  },
-  glow: {
-    shadowColor: theme.colors.primary,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-});
+const createStyles = (tc: ThemeColors, isDark: boolean) =>
+  StyleSheet.create({
+    base: {
+      backgroundColor: tc.glassBg,
+      borderRadius: borders.radius.md,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tc.hairline,
+      padding: spacing.lg,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: isDark ? 0.2 : 0.08,
+      shadowRadius: 12,
+      elevation: isDark ? 4 : 2,
+    },
+    elevated: {
+      backgroundColor: tc.surfaceElevated,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: isDark ? 0.25 : 0.12,
+      shadowRadius: 20,
+      elevation: isDark ? 8 : 4,
+    },
+    outlined: {
+      backgroundColor: tc.glassOutlinedBg,
+      borderColor: tc.border,
+      borderWidth: 1,
+    },
+    glow: {
+      shadowColor: tc.primary,
+      shadowOffset: { width: 0, height: 0 },
+      shadowOpacity: 0.2,
+      shadowRadius: 16,
+      elevation: 8,
+    },
+  });

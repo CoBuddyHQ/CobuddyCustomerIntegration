@@ -313,12 +313,12 @@ export const SupportTicketDetailScreen = () => {
                           <Icon
                             name="image-refresh"
                             size={22}
-                            color={isUser ? _tc.background : _tc.primary}
+                            color={isUser ? _tc.onPrimary : _tc.primary}
                           />
                           <Text
                             style={[
                               styles.imageErrorText,
-                              isUser && { color: _tc.background },
+                              isUser && { color: _tc.onPrimary },
                             ]}
                           >
                             Photo unavailable · Tap to retry
@@ -345,7 +345,7 @@ export const SupportTicketDetailScreen = () => {
                       <Text
                         style={[
                           styles.bubbleText,
-                          isUser && { color: _tc.background },
+                          isUser && { color: _tc.onPrimary },
                         ]}
                       >
                         {msg.text}
@@ -398,7 +398,7 @@ export const SupportTicketDetailScreen = () => {
               accessibilityRole="button"
               accessibilityLabel={t('a11ySend', 'Send')}
             >
-              <Icon name="send" size={20} color={_tc.background} />
+              <Icon name="send" size={20} color={_tc.onPrimary} />
             </TouchableOpacity>
           </View>
         ) : ticketId && isClosed ? (
@@ -497,7 +497,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             paddingVertical: 10,
             borderRadius: 12,
           },
-          retryBtnText: { color: _tc.background, fontWeight: '700' },
+          retryBtnText: { color: _tc.onPrimary, fontWeight: '700' },
 
           messageWrapper: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 8, width: '100%' },
           messageUser: { justifyContent: 'flex-end' },

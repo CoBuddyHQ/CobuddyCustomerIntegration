@@ -163,10 +163,10 @@ export const ProfileScreen = () => {
             {/* Top Right Actions */}
             <View style={styles.heroActions}>
               <TouchableOpacity style={styles.heroBtn} activeOpacity={0.7} onPress={handleShareProfile} accessibilityRole="button" accessibilityLabel={t('a11yShare', 'Share')}>
-                <Icon name="share-variant" size={16} color={_tc.background} />
+                <Icon name="share-variant" size={16} color={_tc.onPrimary} />
               </TouchableOpacity>
               <TouchableOpacity style={styles.heroBtn} activeOpacity={0.7} onPress={() => navigation.navigate('EditProfileScreen')} accessibilityRole="button" accessibilityLabel={t('a11yEdit', 'Edit')}>
-                <Icon name="pencil" size={16} color={_tc.background} />
+                <Icon name="pencil" size={16} color={_tc.onPrimary} />
               </TouchableOpacity>
             </View>
 
@@ -342,14 +342,14 @@ export const ProfileScreen = () => {
               color={
                 user.kycStatus === 'verified' ? _tc.primary :
                 user.kycStatus === 'pending' ? '#F59E0B' :
-                _tc.background
+                _tc.onPrimary
               } 
             />
             <Text style={[
               styles.kycBtnText,
               user.kycStatus === 'verified' && { color: _tc.primary },
               user.kycStatus === 'pending' && { color: '#F59E0B' },
-              (user.kycStatus === 'unverified' || user.kycStatus === 'rejected') && { color: _tc.background },
+              (user.kycStatus === 'unverified' || user.kycStatus === 'rejected') && { color: _tc.onPrimary },
             ]}>
               {user.kycStatus === 'verified' ? t('kycViewDetails', 'View Identity Details') :
                user.kycStatus === 'pending' ? t('kycCheckStatus', 'Verification Under Review') :
@@ -362,7 +362,7 @@ export const ProfileScreen = () => {
               color={
                 user.kycStatus === 'verified' ? _tc.primary :
                 user.kycStatus === 'pending' ? '#F59E0B' :
-                _tc.background
+                _tc.onPrimary
               } 
             />
           </TouchableOpacity>
@@ -458,7 +458,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             shadowColor: _tc.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5
           },
           bannerIconBox: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.1)', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
-          bannerTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.background, marginBottom: 2 },
+          bannerTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.onPrimary, marginBottom: 2 },
           bannerSubtitle: { fontSize: 12, color: 'rgba(20, 20, 15, 0.7)' },
 
           // Cinematic Hero Banner

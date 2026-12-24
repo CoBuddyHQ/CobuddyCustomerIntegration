@@ -132,7 +132,7 @@ export const AddPaymentMethodScreen = () => {
           accessibilityRole="button"
         >
           {isSaving ? (
-            <ActivityIndicator color={_tc.background} />
+            <ActivityIndicator color={_tc.onPrimary} />
           ) : (
             <Text style={styles.saveBtnText}>Save Payment Method</Text>
           )}
@@ -201,5 +201,5 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             alignItems: 'center',
           },
           saveBtnDisabled: { opacity: 0.5 },
-          saveBtnText: { color: _tc.background, fontSize: 16, fontWeight: '700' },
+          saveBtnText: { color: _tc.onPrimary, fontSize: 16, fontWeight: '700' },
         });

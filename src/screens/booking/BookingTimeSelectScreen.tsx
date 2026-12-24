@@ -466,7 +466,7 @@ export const BookingTimeSelectScreen = () => {
           <Icon
             name="arrow-right"
             size={20}
-            color={selectedTime && !loadingSlots ? _tc.background : 'rgba(255,255,255,0.4)'}
+            color={selectedTime && !loadingSlots ? _tc.onPrimary : 'rgba(255,255,255,0.4)'}
           />
         </TouchableOpacity>
       </View>
@@ -561,7 +561,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             borderRadius: 20,
           },
           retryText: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontWeight: '700',
             fontSize: 14,
           },
@@ -614,7 +614,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             color: _tc.textPrimary,
           },
           textSelected: {
-            color: _tc.background,
+            color: _tc.onPrimary,
           },
           timeGrid: {
             flexDirection: 'row',
@@ -694,7 +694,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             backgroundColor: _tc.subtleTint,
           },
           nextBtnText: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontSize: 17,
             fontWeight: 'bold',
             letterSpacing: 0.4,

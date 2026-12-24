@@ -283,7 +283,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           iconWrap: { width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginRight: 16 },
           permissionTextContent: { flex: 1, marginRight: 12 },
           permissionTitle: { fontSize: 16, fontWeight: '600', color: _tc.textPrimary, marginBottom: 4 },
-          requiredBadge: { fontSize: 9, fontWeight: 'bold', color: _tc.background, backgroundColor: _tc.textSecondary, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
+          requiredBadge: { fontSize: 9, fontWeight: 'bold', color: _tc.onPrimary, backgroundColor: _tc.textSecondary, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
           permissionDesc: { fontSize: 13, color: _tc.textSecondary, lineHeight: 18 },
 
           footerNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 32, opacity: 0.7 },

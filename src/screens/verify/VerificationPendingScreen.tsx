@@ -174,7 +174,7 @@ export const VerificationPendingScreen = () => {
 
         <TouchableOpacity style={styles.ctaBtn} onPress={handleGoToIdentity} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={isFromFlow ? t('actions.goBack', 'Go Back') : t('actions.continue', 'Continue')}>
           <Text style={styles.ctaBtnText}>{isFromFlow ? t('actions.goBack', 'Go Back') : t('actions.continueToApp', 'Continue to App')}</Text>
-          <Icon name={isFromFlow ? "arrow-left" : "arrow-right"} size={18} color={_tc.background} />
+          <Icon name={isFromFlow ? "arrow-left" : "arrow-right"} size={18} color={_tc.onPrimary} />
         </TouchableOpacity>
 
         <View style={styles.securityNote}>
@@ -288,7 +288,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             gap: 10, paddingVertical: 17, borderRadius: 100,
             backgroundColor: _tc.primary,
           },
-          ctaBtnText: {fontWeight: '600', fontSize: 16, color: _tc.background, letterSpacing: 0.3},
+          ctaBtnText: {fontWeight: '600', fontSize: 16, color: _tc.onPrimary, letterSpacing: 0.3},
 
           securityNote: {flexDirection: 'row', alignItems: 'flex-start', gap: 8, opacity: 0.6},
           securityText: {flex: 1, fontSize: 11, color: _tc.textSecondary, lineHeight: 16},

@@ -313,7 +313,7 @@ export const BookingDetailScreen = () => {
                 
                 {/* Center Dot */}
                 <View style={[styles.stepDot, isActive && styles.stepDotActive, isCurrent && styles.stepDotCurrent]}>
-                  {isActive && <Icon name="check" size={12} color={_tc.background} />}
+                  {isActive && <Icon name="check" size={12} color={_tc.onPrimary} />}
                 </View>
                 
                 {/* Right Line */}
@@ -346,7 +346,7 @@ export const BookingDetailScreen = () => {
             accessibilityRole="button" 
             accessibilityLabel="Enter Live Session"
           >
-            <Icon name="play-circle-outline" size={20} color={_tc.background} />
+            <Icon name="play-circle-outline" size={20} color={_tc.onPrimary} />
             <Text style={styles.primaryBtnText}>Enter Live Session</Text>
           </TouchableOpacity>
 
@@ -386,7 +386,7 @@ export const BookingDetailScreen = () => {
               accessibilityRole="button"
               accessibilityLabel={`Pay ${data.total}`}
             >
-              <Icon name="credit-card-outline" size={20} color={_tc.background} />
+              <Icon name="credit-card-outline" size={20} color={_tc.onPrimary} />
               <Text style={styles.primaryBtnText}>Pay Now ({data.total})</Text>
             </TouchableOpacity>
           )}
@@ -404,7 +404,7 @@ export const BookingDetailScreen = () => {
             accessibilityRole="button" 
             accessibilityLabel={t('a11yViewUpcomingMeetup', 'View Meetup & Check-in')}
           >
-            <Icon name="map-marker-check" size={20} color={_tc.background} />
+            <Icon name="map-marker-check" size={20} color={_tc.onPrimary} />
             <Text style={styles.primaryBtnText}>Meetup & Check-in</Text>
           </TouchableOpacity>
           )}
@@ -431,7 +431,7 @@ export const BookingDetailScreen = () => {
     if (isDeclined || data.status === 'Declined') {
       return (
         <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('DiscoverTab')} accessibilityRole="button" accessibilityLabel={t('a11yFindAnotherCompanion', 'Find Another Companion')}>
-          <Icon name="account-search" size={20} color={_tc.background} />
+          <Icon name="account-search" size={20} color={_tc.onPrimary} />
           <Text style={styles.primaryBtnText}>{t('findAnother', 'Find Another Companion')}</Text>
         </TouchableOpacity>
       );
@@ -469,7 +469,7 @@ export const BookingDetailScreen = () => {
             })} 
             accessibilityRole="button"
           >
-            <Icon name="swap-horizontal" size={20} color={_tc.background} />
+            <Icon name="swap-horizontal" size={20} color={_tc.onPrimary} />
             <Text style={styles.primaryBtnText}>Review Counter Offer</Text>
           </TouchableOpacity>
         </View>
@@ -479,7 +479,7 @@ export const BookingDetailScreen = () => {
     if (data.status === 'Cancelled' || isCancelled) {
       return (
         <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('DiscoverTab')} accessibilityRole="button">
-          <Icon name="account-search" size={20} color={_tc.background} />
+          <Icon name="account-search" size={20} color={_tc.onPrimary} />
           <Text style={styles.primaryBtnText}>Book Another Companion</Text>
         </TouchableOpacity>
       );
@@ -548,7 +548,7 @@ export const BookingDetailScreen = () => {
           {data.bookingRef ? `Booking ID: ${data.bookingRef}` : t('headerTitleFallback', 'Booking Details')}
         </Text>
         <TouchableOpacity style={styles.helpBtn} onPress={() => navigation.navigate('SafetySupportStack', { screen: 'SafetyHubScreen' })} accessibilityRole="button" accessibilityLabel={t('a11ySos', 'SOS')}>
-          <Icon name="shield-half-full" size={16} color={_tc.background} />
+          <Icon name="shield-half-full" size={16} color={_tc.onPrimary} />
           <Text style={styles.helpBtnText}>{t('sos', 'SOS')}</Text>
         </TouchableOpacity>
       </View>
@@ -621,7 +621,7 @@ export const BookingDetailScreen = () => {
               accessibilityRole="button"
               accessibilityLabel="Open Fullscreen Live Session & Controls"
             >
-              <Icon name="fullscreen" size={20} color={_tc.background} />
+              <Icon name="fullscreen" size={20} color={_tc.onPrimary} />
               <Text style={styles.primaryBtnText}>Open Fullscreen Session</Text>
             </TouchableOpacity>
           </View>
@@ -818,7 +818,7 @@ export const BookingDetailScreen = () => {
                   accessibilityRole="button"
                   style={{ marginTop: 10, alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: _tc.primary }}
                 >
-                  <Text style={{ color: _tc.background, fontWeight: '700', fontSize: 12 }}>
+                  <Text style={{ color: _tc.onPrimary, fontWeight: '700', fontSize: 12 }}>
                     {isRetryingRefund ? 'Retrying Refund...' : 'Retry Refund'}
                   </Text>
                 </TouchableOpacity>
@@ -829,7 +829,7 @@ export const BookingDetailScreen = () => {
 
         {/* Safety Tips */}
         <View style={styles.safetyCard}>
-          <Icon name="shield-check" size={24} color={_tc.background} />
+          <Icon name="shield-check" size={24} color={_tc.onPrimary} />
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={styles.safetyTitle}>{t('safetyTitle', 'Meetup Safety Guidelines')}</Text>
             <Text style={styles.safetyDesc}>{t('safetyDesc', 'Always meet in public spaces. Never share your exact home address. Use the SOS button in case of emergency.')}</Text>
@@ -862,7 +862,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           iconBtn: { padding: 8, backgroundColor: _tc.surface, borderRadius: 12, borderWidth: 1, borderColor: _tc.border, flexShrink: 0 },
           headerTitle: { flex: 1, textAlign: 'center', fontSize: 15, fontWeight: 'bold', color: _tc.textPrimary, letterSpacing: 0.4 },
           helpBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: _tc.error, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, gap: 4, flexShrink: 0 },
-          helpBtnText: { color: _tc.background, fontSize: 12, fontWeight: 'bold' },
+          helpBtnText: { color: _tc.onPrimary, fontSize: 12, fontWeight: 'bold' },
           
           scrollContent: { padding: 20, paddingBottom: 40, gap: 20 },
           
@@ -906,8 +906,8 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           paymentTotalValue: { flexShrink: 0, fontSize: 22, color: _tc.primary, fontWeight: '900' },
 
           safetyCard: { flexDirection: 'row', backgroundColor: _tc.primary, padding: 20, borderRadius: 16, alignItems: 'center' },
-          safetyTitle: { fontSize: 14, fontWeight: 'bold', color: _tc.background, marginBottom: 4 },
-          safetyDesc: { fontSize: 12, color: _tc.background, opacity: 0.9, lineHeight: 18 },
+          safetyTitle: { fontSize: 14, fontWeight: 'bold', color: _tc.onPrimary, marginBottom: 4 },
+          safetyDesc: { fontSize: 12, color: _tc.onPrimary, opacity: 0.9, lineHeight: 18 },
 
           bottomBar: { 
             padding: 20, 
@@ -936,7 +936,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           actionRow: { flexDirection: 'row', gap: 12 },
           actionCol: { gap: 12, width: '100%' },
           primaryBtn: { width: '100%', backgroundColor: _tc.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, shadowColor: _tc.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
-          primaryBtnText: { color: _tc.background, fontSize: 15, fontWeight: 'bold' },
+          primaryBtnText: { color: _tc.onPrimary, fontSize: 15, fontWeight: 'bold' },
           secondaryBtn: { width: '100%', height: 52, borderRadius: 26, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: _tc.border, backgroundColor: _tc.surface },
           secondaryBtnText: { color: _tc.textPrimary, fontSize: 15, fontWeight: '600' },
           ghostBtn: { width: '100%', height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },

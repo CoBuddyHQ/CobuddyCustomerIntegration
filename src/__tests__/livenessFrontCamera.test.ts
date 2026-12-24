@@ -3,8 +3,10 @@ import { launchCamera } from 'react-native-image-picker';
 import { captureFrontSelfie } from '../utils/mediaPicker';
 import {
   LIVENESS_CHALLENGE_META,
+  createLivenessChallengeState,
   evaluateFrameQuality,
   resolveBackendLivenessOutcome,
+  stepLivenessChallenge,
 } from '../utils/livenessGuide';
 
 jest.mock('react-native-image-picker', () => ({
@@ -84,5 +86,72 @@ describe('Customer front-camera selfie & liveness guidance', () => {
     expect(resolveBackendLivenessOutcome({ status: 'verified', isLive: true, livenessCheck: { configured: false } })).toBe('manual_review_required');
     expect(resolveBackendLivenessOutcome({ status: 'retake_required', isLive: false })).toBe('retake_required');
     expect(resolveBackendLivenessOutcome({ status: 'verified', isLive: true, isSandbox: false })).toBe('verified');
+  });
+
+  it('advances randomized challenges strictly from real ML Kit frames (left/right/up/blink/hold) and triggers single auto-capture', () => {
+    const base = {
+      faceCount: 1,
+      faceRatio: 0.42,
+      brightness: 130,
+      sharpness: 0.65,
+      centerX: 0.5,
+      centerY: 0.5,
+      yaw: 0,
+      pitch: 0,
+      roll: 0,
+      leftEyeOpen: 0.9,
+      rightEyeOpen: 0.9,
+    };
+    let s = createLivenessChallengeState(['look_straight', 'turn_left', 'turn_right', 'look_up', 'blink', 'hold_center']);
+
+    // Multiple faces resets progress tone to error and never advances
+    const multi = stepLivenessChallenge(s, { ...base, faceCount: 2 });
+    expect(multi.state.tone).toBe('error');
+    expect(multi.state.currentIndex).toBe(0);
+    expect(multi.shouldCapture).toBe(false);
+
+    // 3 straight frames advance look_straight -> turn_left
+    for (let i = 0; i < 3; i++) {
+      s = stepLivenessChallenge(s, base).state;
+    }
+    expect(s.currentIndex).toBe(1);
+
+    // Wrong direction (negative yaw) does NOT advance turn_left
+    s = stepLivenessChallenge(s, { ...base, yaw: -20 }).state;
+    expect(s.currentIndex).toBe(1);
+    // ML Kit positive yaw = user turns head LEFT -> 2 frames advance turn_left -> turn_right
+    s = stepLivenessChallenge(s, { ...base, yaw: 20 }).state;
+    s = stepLivenessChallenge(s, { ...base, yaw: 22 }).state;
+    expect(s.currentIndex).toBe(2);
+
+    // Negative yaw = user turns head RIGHT
+    s = stepLivenessChallenge(s, { ...base, yaw: -18 }).state;
+    s = stepLivenessChallenge(s, { ...base, yaw: -20 }).state;
+    expect(s.currentIndex).toBe(3);
+
+    // Positive pitch = looking slightly upward
+    s = stepLivenessChallenge(s, { ...base, pitch: 14 }).state;
+    s = stepLivenessChallenge(s, { ...base, pitch: 15 }).state;
+    expect(s.currentIndex).toBe(4);
+
+    // Blink requires open -> closed -> open transition
+    s = stepLivenessChallenge(s, { ...base, leftEyeOpen: 0.85, rightEyeOpen: 0.85 }).state;
+    expect(s.blinkPhase).toBe('eyes_open');
+    s = stepLivenessChallenge(s, { ...base, leftEyeOpen: 0.12, rightEyeOpen: 0.15 }).state;
+    expect(s.blinkPhase).toBe('eyes_closed');
+    s = stepLivenessChallenge(s, { ...base, leftEyeOpen: 0.88, rightEyeOpen: 0.86 }).state;
+    expect(s.currentIndex).toBe(5);
+
+    // Hold center requires 4 steady frames before single auto-capture
+    let capture = false;
+    for (let i = 0; i < 4; i++) {
+      const step = stepLivenessChallenge(s, base);
+      s = step.state;
+      capture = step.shouldCapture;
+      if (i < 3) expect(capture).toBe(false);
+    }
+    expect(capture).toBe(true);
+    expect(s.completed).toBe(true);
+    expect(s.progress).toBe(1);
   });
 });

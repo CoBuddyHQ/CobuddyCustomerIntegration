@@ -42,7 +42,7 @@ export const SkeletonLoader = ({
 
   const backgroundColor = animatedValue.interpolate({
     inputRange: [0, 1],
-    outputRange: [_tc.surface, 'rgba(212, 175, 55, 0.1)'], // Pulses slightly with a golden hint over surface
+    outputRange: [_tc.skeletonBase, _tc.skeletonHighlight],
   });
 
   return (

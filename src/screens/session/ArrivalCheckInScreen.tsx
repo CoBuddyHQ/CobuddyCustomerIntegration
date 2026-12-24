@@ -216,7 +216,7 @@ export const ArrivalCheckInScreen = () => {
               disabled={isLocating} accessibilityRole="button" accessibilityLabel={t('a11yCheckIn', 'Check in at the venue')}
             >
               {isLocating ? (
-                <ActivityIndicator color={_tc.background} />
+                <ActivityIndicator color={_tc.onPrimary} />
               ) : (
                 <Text style={styles.primaryBtnText}>{t('checkInBtn', 'I\'m at the Venue (Check-In)')}</Text>
               )}
@@ -365,5 +365,5 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
 
           bottomBar: { padding: 20, paddingBottom: 32, backgroundColor: _tc.surface, borderTopWidth: 1, borderTopColor: _tc.border },
           primaryBtn: { width: '100%', backgroundColor: _tc.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-          primaryBtnText: { color: _tc.background, fontSize: 15, fontWeight: 'bold' },
+          primaryBtnText: { color: _tc.onPrimary, fontSize: 15, fontWeight: 'bold' },
         });

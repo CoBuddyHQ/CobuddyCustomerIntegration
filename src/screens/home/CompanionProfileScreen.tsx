@@ -585,7 +585,7 @@ export const CompanionProfileScreen = ({
                 </Text>
                 {profile.trustScore !== null && (
                   <View style={styles.trustBadge}>
-                    <Icon name="shield-check" size={15} color={_tc.background} />
+                    <Icon name="shield-check" size={15} color={_tc.onPrimary} />
                     <Text style={styles.trustScore}>{profile.trustScore}</Text>
                   </View>
                 )}
@@ -814,7 +814,7 @@ export const CompanionProfileScreen = ({
                           <Icon
                             name={service.icon}
                             size={19}
-                            color={isSelected ? _tc.background : _tc.primary}
+                            color={isSelected ? _tc.onPrimary : _tc.primary}
                           />
                         </View>
                         <View style={styles.pricingTextCol}>
@@ -1424,7 +1424,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             borderRadius: 16,
           },
           trustScore: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontWeight: 'bold',
             fontSize: 13,
             marginLeft: 4,
@@ -2007,7 +2007,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             elevation: 0,
           },
           requestBtnText: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontSize: 16,
             fontWeight: '800',
             letterSpacing: 0.3,

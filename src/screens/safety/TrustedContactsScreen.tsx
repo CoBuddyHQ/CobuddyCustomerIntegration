@@ -404,7 +404,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             borderRadius: 16,
           },
           retryButton: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 18, backgroundColor: _tc.primary },
-          retryButtonText: { color: _tc.background, fontWeight: '700' },
+          retryButtonText: { color: _tc.onPrimary, fontWeight: '700' },
         });
 
 const _create_sheet = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({

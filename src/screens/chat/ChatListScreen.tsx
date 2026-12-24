@@ -139,7 +139,7 @@ export const ChatListScreen = () => {
               style={styles.startBtn}
               onPress={() => navigation.navigate('ConciergeChatScreen')}
               activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('a11yStartConversation', 'Start Conversation')}>
-              <Icon name="message-text" size={18} color={_tc.background} />
+              <Icon name="message-text" size={18} color={_tc.onPrimary} />
               <Text style={styles.startBtnText}>{t('startBtnText', 'Start Conversation')}</Text>
             </TouchableOpacity>
           </View>
@@ -396,7 +396,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             paddingHorizontal: 16,
             marginTop: 8,
           },
-          startBtnText: {fontSize: 14, color: _tc.background, fontWeight: 'bold', letterSpacing: 0.5},
+          startBtnText: {fontSize: 14, color: _tc.onPrimary, fontWeight: 'bold', letterSpacing: 0.5},
 
           // ── Active conversations ──
           convoHeader: {
@@ -459,7 +459,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             justifyContent: 'center', alignItems: 'center'
           },
           unreadText: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontSize: 10,
             fontWeight: 'bold',
           },

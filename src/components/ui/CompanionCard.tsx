@@ -209,7 +209,7 @@ export const CompanionCard: React.FC<CompanionCardProps> = React.memo(({
           accessibilityLabel={`${t('companionCard.viewProfile', 'View Profile')} for ${displayTitleName}`}
         >
           <Text style={styles.actionBtnText}>{t('companionCard.viewProfile', 'View Profile')}</Text>
-          <Icon name="arrow-right" size={16} color={_tc.background} />
+          <Icon name="arrow-right" size={16} color={_tc.onPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -370,6 +370,6 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           actionBtnText: {
             fontSize: 14,
             fontWeight: 'bold',
-            color: _tc.background,
+            color: _tc.onPrimary,
           },
         });

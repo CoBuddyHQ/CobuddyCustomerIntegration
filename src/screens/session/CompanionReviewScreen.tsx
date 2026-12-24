@@ -233,5 +233,5 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           footer: { padding: 16, backgroundColor: _tc.background, borderTopWidth: 1, borderTopColor: _tc.border },
           submitBtn: { backgroundColor: _tc.primary, height: 52, borderRadius: 26, justifyContent: 'center', alignItems: 'center' },
           submitBtnDisabled: { opacity: 0.5 },
-          submitBtnText: { color: _tc.background, fontSize: 16, fontWeight: 'bold' }
+          submitBtnText: { color: _tc.onPrimary, fontSize: 16, fontWeight: 'bold' }
         });

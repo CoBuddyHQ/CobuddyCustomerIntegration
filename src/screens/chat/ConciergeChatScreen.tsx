@@ -298,7 +298,7 @@ export const ConciergeChatScreen = () => {
               <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
             </TouchableOpacity>
             <View style={styles.avatarBox}>
-              <Icon name="shield-star" size={20} color={_tc.background} />
+              <Icon name="shield-star" size={20} color={_tc.onPrimary} />
             </View>
             <View style={{ marginLeft: 12 }}>
               <Text style={styles.headerTitle}>{t('headerTitle', 'CoBuddy Concierge')}</Text>
@@ -343,7 +343,7 @@ export const ConciergeChatScreen = () => {
             return (
               <View key={`${msg.id}-${idx}`} style={styles.messageRowBot}>
                 <View style={styles.botAvatarSm}>
-                  <Icon name="robot-outline" size={16} color={_tc.background} />
+                  <Icon name="robot-outline" size={16} color={_tc.onPrimary} />
                 </View>
                 <View style={styles.botBubble}>
                   {msg.senderName && (
@@ -384,8 +384,8 @@ export const ConciergeChatScreen = () => {
                         style={[styles.imageErrorBox, { backgroundColor: 'rgba(0,0,0,0.16)' }]}
                         onPress={() => setFailedImages((prev) => ({ ...prev, [imageKey]: false }))}
                       >
-                        <Icon name="image-broken-variant" size={24} color={_tc.background} />
-                        <Text style={[styles.imageErrorText, { color: _tc.background }]}>Tap to reload image</Text>
+                        <Icon name="image-broken-variant" size={24} color={_tc.onPrimary} />
+                        <Text style={[styles.imageErrorText, { color: _tc.onPrimary }]}>Tap to reload image</Text>
                       </TouchableOpacity>
                     ) : (
                       <TouchableOpacity activeOpacity={0.9} onPress={() => setPreviewImageUrl(msg.attachmentUrl!)}>
@@ -495,7 +495,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           
           messageRowUser: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 16, maxWidth: '85%', alignSelf: 'flex-end' },
           userBubble: { backgroundColor: _tc.primary, padding: 12, borderRadius: 16, borderBottomRightRadius: 4 },
-          userText: { color: _tc.background, fontSize: 14, lineHeight: 20, fontWeight: '500' },
+          userText: { color: _tc.onPrimary, fontSize: 14, lineHeight: 20, fontWeight: '500' },
 
           msgTime: { color: _tc.textSecondary, fontSize: 10, marginTop: 4, alignSelf: 'flex-end' },
           attachmentImage: { width: 200, height: 150, borderRadius: 12, marginBottom: 6 },

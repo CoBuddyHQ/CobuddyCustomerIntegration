@@ -206,7 +206,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             alignItems: 'center',
           },
           primaryButtonText: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontSize: 16,
             fontWeight: 'bold',
           },

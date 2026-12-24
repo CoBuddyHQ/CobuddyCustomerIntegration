@@ -62,7 +62,7 @@ export const KYCIntroScreen = () => {
           activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('a11yStartVerification', 'Start Verification')}
         >
           <Text style={styles.nextBtnText}>{t('startVerify', 'Start Verification')}</Text>
-          <Icon name="arrow-right" size={20} color={_tc.background} />
+          <Icon name="arrow-right" size={20} color={_tc.onPrimary} />
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -151,7 +151,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             gap: 8,
           },
           nextBtnText: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontSize: 17,
             fontWeight: 'bold',
             letterSpacing: 0.5,

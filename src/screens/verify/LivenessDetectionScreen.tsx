@@ -19,12 +19,16 @@ import { RootStackParamList } from '../../types/navigation';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { FlowTracker } from '../../services/flowTracker';
 import * as kycApi from '../../services/api/kyc.api';
-import { captureFrontSelfie } from '../../utils/mediaPicker';
+import { NativeModules } from 'react-native';
 import {
   resolveBackendLivenessOutcome,
   type LivenessChallengeId,
 } from '../../utils/livenessGuide';
 import { LivenessOverlay } from '../../components/kyc/LivenessOverlay';
+import {
+  LiveSelfieCameraModal,
+  type LiveSelfieCaptureAsset,
+} from '../../components/kyc/LiveSelfieCameraModal';
 import { extractErrorDetails } from '../../utils/errorHandler';
 import { useThemeColors, useThemedStyles, type ThemeColors } from '../../theme/colors';
 
@@ -52,6 +56,8 @@ export const LivenessDetectionScreen = () => {
   const [message, setMessage] = useState<string>('');
   const [isSandbox, setIsSandbox] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [cameraModalVisible, setCameraModalVisible] = useState(false);
+  const [activeSession, setActiveSession] = useState<{ sessionId: string; nonce: string } | null>(null);
 
   useEffect(() => {
     FlowTracker.saveActiveScreen('LivenessDetectionScreen');
@@ -67,43 +73,10 @@ export const LivenessDetectionScreen = () => {
       if (Array.isArray(session.challenges) && session.challenges.length > 0) {
         setChallenges(session.challenges);
       }
+      setActiveSession({ sessionId: session.sessionId, nonce: session.nonce });
       setStepIdx(0);
       setStatus('guiding');
-
-      const capture = await captureFrontSelfie({ quality: 0.9 });
-      if (capture.cancelled) {
-        setStatus('idle');
-        return;
-      }
-      if (!capture.asset?.uri) {
-        setStatus('retake');
-        setMessage(
-          capture.error ||
-            'Front-facing camera is unavailable. Rear camera fallback is disabled.',
-        );
-        return;
-      }
-
-      setSelfieUri(capture.asset.uri);
-      setStatus('submitting');
-      setStepIdx(Math.max((session.challenges?.length || 1) - 1, 0));
-
-      const res = await kycApi.verifyLivenessSelfie({
-        localUri: capture.asset.uri,
-        sessionId: session.sessionId,
-        nonce: session.nonce,
-        consentAccepted: true,
-      });
-      const outcome = resolveBackendLivenessOutcome(res);
-      setIsSandbox(Boolean(res.isSandbox));
-      setMessage(res.message);
-      setStatus(
-        outcome === 'verified'
-          ? 'verified'
-          : outcome === 'retake_required'
-            ? 'retake'
-            : 'manual_review',
-      );
+      setCameraModalVisible(true);
     } catch (err) {
       const details = extractErrorDetails(err);
       setStatus('retake');
@@ -113,6 +86,55 @@ export const LivenessDetectionScreen = () => {
       setBusy(false);
     }
   }, [busy, consentAccepted]);
+
+  const handleCameraCancel = useCallback(() => {
+    setCameraModalVisible(false);
+    setActiveSession(null);
+    setStatus('idle');
+  }, []);
+
+  const handleCameraCaptured = useCallback(
+    async (asset: LiveSelfieCaptureAsset) => {
+      setCameraModalVisible(false);
+      if (!activeSession) {
+        setStatus('retake');
+        setMessage('Liveness session expired. Please retry.');
+        return;
+      }
+      setBusy(true);
+      setSelfieUri(asset.uri);
+      setStatus('submitting');
+      setStepIdx(Math.max(challenges.length - 1, 0));
+      try {
+        const res = await kycApi.verifyLivenessSelfie({
+          localUri: asset.uri,
+          sessionId: activeSession.sessionId,
+          nonce: activeSession.nonce,
+          consentAccepted: true,
+        });
+        const outcome = resolveBackendLivenessOutcome(res);
+        setIsSandbox(Boolean(res.isSandbox));
+        setMessage(res.message);
+        setStatus(
+          outcome === 'verified'
+            ? 'verified'
+            : outcome === 'retake_required'
+              ? 'retake'
+              : 'manual_review',
+        );
+      } catch (err) {
+        const details = extractErrorDetails(err);
+        setStatus('retake');
+        setMessage(details.displayText);
+        Alert.alert('Liveness Check Failed', details.displayText);
+      } finally {
+        setActiveSession(null);
+        setBusy(false);
+        void NativeModules.CoBuddyLivenessCamera?.deleteTempFile?.(asset.uri).catch(() => {});
+      }
+    },
+    [activeSession, challenges.length],
+  );
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -199,7 +221,7 @@ export const LivenessDetectionScreen = () => {
             accessibilityRole="button"
           >
             {busy ? (
-              <ActivityIndicator color={_tc.background} />
+              <ActivityIndicator color={_tc.onPrimary} />
             ) : (
               <Text style={styles.primaryBtnText}>
                 {status === 'retake' ? 'Retry Front-Camera Check' : consentAccepted ? 'Start Liveness Check' : 'Accept Consent to Start'}
@@ -208,6 +230,14 @@ export const LivenessDetectionScreen = () => {
           </TouchableOpacity>
         )}
       </ScrollView>
+
+      <LiveSelfieCameraModal
+        visible={cameraModalVisible}
+        challenges={challenges}
+        isSandbox={isSandbox}
+        onCancel={handleCameraCancel}
+        onCaptured={(asset) => void handleCameraCaptured(asset)}
+      />
     </SafeAreaView>
   );
 };
@@ -222,17 +252,17 @@ const _create_styles = (_tc: ThemeColors) =>
     content: { padding: 20, alignItems: 'center', gap: 14, paddingBottom: 36 },
     title: { color: _tc.textPrimary, fontSize: 23, fontWeight: '700', textAlign: 'center' },
     subtitle: { color: _tc.textSecondary, fontSize: 13, lineHeight: 19, textAlign: 'center' },
-    sandboxBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(245,158,11,0.14)', borderWidth: 1, borderColor: 'rgba(245,158,11,0.35)' },
+    sandboxBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: _tc.warningSubtle, borderWidth: 1, borderColor: _tc.warning },
     sandboxText: { fontSize: 11, fontWeight: '700', color: _tc.warning },
     consentBox: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: _tc.border, backgroundColor: _tc.surface, width: '100%' },
-    consentBoxActive: { borderColor: _tc.primary, backgroundColor: 'rgba(212,175,55,0.08)' },
+    consentBoxActive: { borderColor: _tc.primary, backgroundColor: _tc.primarySubtle },
     consentText: { flex: 1, fontSize: 12, lineHeight: 17, color: _tc.textSecondary },
     msgCard: { width: '100%', padding: 12, borderRadius: 12, borderWidth: 1 },
-    msgOk: { borderColor: _tc.success, backgroundColor: 'rgba(16,185,129,0.12)' },
-    msgWarn: { borderColor: _tc.warning, backgroundColor: 'rgba(245,158,11,0.12)' },
-    msgErr: { borderColor: _tc.error, backgroundColor: 'rgba(239,68,68,0.12)' },
+    msgOk: { borderColor: _tc.success, backgroundColor: _tc.successSubtle },
+    msgWarn: { borderColor: _tc.warning, backgroundColor: _tc.warningSubtle },
+    msgErr: { borderColor: _tc.error, backgroundColor: _tc.errorSubtle },
     msgText: { color: _tc.textPrimary, fontSize: 12, lineHeight: 17 },
     settingsLink: { color: _tc.primary, fontSize: 13, fontWeight: '700' },
     primaryBtn: { width: '100%', paddingVertical: 15, borderRadius: 100, backgroundColor: _tc.primary, alignItems: 'center', justifyContent: 'center' },
-    primaryBtnText: { color: _tc.background, fontSize: 15, fontWeight: '700' },
+    primaryBtnText: { color: _tc.onPrimary, fontSize: 15, fontWeight: '700' },
   });

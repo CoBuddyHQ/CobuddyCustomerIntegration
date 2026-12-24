@@ -419,7 +419,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           },
           actionCol: { gap: 12, width: '100%' },
           primaryBtn: { width: '100%', height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: _tc.primary, shadowColor: _tc.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
-          primaryBtnText: { color: _tc.background, fontSize: 15, fontWeight: 'bold' },
+          primaryBtnText: { color: _tc.onPrimary, fontSize: 15, fontWeight: 'bold' },
           ghostBtn: { width: '100%', height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
           ghostBtnText: { color: _tc.error, fontSize: 15, fontWeight: '600' },
 

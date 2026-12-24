@@ -62,7 +62,7 @@ export const NetworkErrorScreen = () => {
           disabled={isRetrying} accessibilityRole="button" accessibilityLabel={t('a11yRetryConnection', 'Retry connection')}
         >
           {isRetrying ? (
-            <ActivityIndicator color={_tc.background} />
+            <ActivityIndicator color={_tc.onPrimary} />
           ) : (
             <Text style={styles.primaryButtonText}>{t('retryBtn', 'Try Again')}</Text>
           )}
@@ -118,7 +118,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             alignItems: 'center',
           },
           primaryButtonText: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontSize: 16,
             fontWeight: 'bold',
           },

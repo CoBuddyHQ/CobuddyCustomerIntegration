@@ -20,12 +20,16 @@ import { RootStackParamList } from '../../types/navigation';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { FlowTracker } from '../../services/flowTracker';
 import * as kycApi from '../../services/api/kyc.api';
-import { captureFrontSelfie } from '../../utils/mediaPicker';
 import {
   resolveBackendLivenessOutcome,
   type LivenessChallengeId,
 } from '../../utils/livenessGuide';
 import { LivenessOverlay } from '../../components/kyc/LivenessOverlay';
+import {
+  LiveSelfieCameraModal,
+  type LiveSelfieCaptureAsset,
+} from '../../components/kyc/LiveSelfieCameraModal';
+import { NativeModules } from 'react-native';
 import { extractErrorDetails } from '../../utils/errorHandler';
 import { useThemeColors, useThemedStyles, type ThemeColors } from '../../theme/colors';
 
@@ -54,6 +58,7 @@ export const SelfieCaptureScreen = () => {
   const [status, setStatus] = useState<'idle' | 'guiding' | 'submitting' | 'manual_review' | 'verified' | 'retake'>('idle');
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [isCapturing, setIsCapturing] = useState(false);
+  const [cameraModalVisible, setCameraModalVisible] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const submitLockRef = useRef(false);
 
@@ -85,22 +90,8 @@ export const SelfieCaptureScreen = () => {
       }
       setStatus('guiding');
 
-      // Strictly open front-facing camera — rear camera fallback is disabled.
-      const capture = await captureFrontSelfie({ quality: 0.9 });
-      if (capture.cancelled) {
-        setStatus('idle');
-        return;
-      }
-      if (!capture.asset?.uri) {
-        setCameraError(
-          capture.error ||
-            'Front-facing camera is unavailable. Rear camera fallback is disabled for identity verification.',
-        );
-        setStatus('retake');
-        return;
-      }
-      setSelfieUri(capture.asset.uri);
-      setStepIdx(Math.max((session.challenges?.length || 1) - 1, 0));
+      // Open custom in-app front-facing camera with live ML Kit liveness guidance.
+      setCameraModalVisible(true);
     } catch (err) {
       setCameraError(extractErrorDetails(err).displayText);
       setStatus('retake');
@@ -109,7 +100,26 @@ export const SelfieCaptureScreen = () => {
     }
   }, [consentAccepted, isCapturing]);
 
+  const handleCameraCaptured = useCallback(
+    (asset: LiveSelfieCaptureAsset) => {
+      setCameraModalVisible(false);
+      setCameraError(null);
+      setSelfieUri(asset.uri);
+      setStepIdx(Math.max(challenges.length - 1, 0));
+      setStatus('idle');
+    },
+    [challenges.length],
+  );
+
+  const handleCameraCancel = useCallback(() => {
+    setCameraModalVisible(false);
+    setStatus('idle');
+  }, []);
+
   const handleRetake = useCallback(() => {
+    if (selfieUri) {
+      void NativeModules.CoBuddyLivenessCamera?.deleteTempFile?.(selfieUri).catch(() => {});
+    }
     setCameraError(null);
     setStatusMessage('');
     setSelfieUri(null);
@@ -117,7 +127,7 @@ export const SelfieCaptureScreen = () => {
     setNonce(null);
     setStepIdx(0);
     setStatus('idle');
-  }, []);
+  }, [selfieUri]);
 
   const handleSubmit = useCallback(async () => {
     if (!selfieUri || submitLockRef.current || !consentAccepted) return;
@@ -239,7 +249,7 @@ export const SelfieCaptureScreen = () => {
         ) : null}
 
         <Text style={styles.honestyNote}>
-          Real-time face landmark/anti-spoofing analysis requires an approved server provider. Capturing a single still photo alone queues your selfie for manual review until provider verification passes.
+          Real-time face landmarks guide your head movement and centering inside the app. Final anti-spoofing and ID-photo matching run strictly on the server via an approved provider or manual review.
         </Text>
 
         <View style={styles.bottomBar}>
@@ -252,7 +262,7 @@ export const SelfieCaptureScreen = () => {
               <Text style={styles.confirmBtnText}>
                 {status === 'verified' ? 'Continue' : 'Continue (Review Pending)'}
               </Text>
-              <Icon name="arrow-right" size={20} color={_tc.background} />
+              <Icon name="arrow-right" size={20} color={_tc.onPrimary} />
             </TouchableOpacity>
           ) : selfieUri ? (
             <View style={styles.actionRow}>
@@ -273,11 +283,11 @@ export const SelfieCaptureScreen = () => {
                 accessibilityLabel={t('a11yConfirm', 'Submit Selfie')}
               >
                 {status === 'submitting' ? (
-                  <ActivityIndicator size="small" color={_tc.background} />
+                  <ActivityIndicator size="small" color={_tc.onPrimary} />
                 ) : (
                   <>
                     <Text style={styles.confirmBtnText}>Submit Selfie</Text>
-                    <Icon name="check" size={20} color={_tc.background} />
+                    <Icon name="check" size={20} color={_tc.onPrimary} />
                   </>
                 )}
               </TouchableOpacity>
@@ -291,10 +301,10 @@ export const SelfieCaptureScreen = () => {
               accessibilityLabel="Open front camera and capture selfie"
             >
               {isCapturing ? (
-                <ActivityIndicator size="small" color={_tc.background} />
+                <ActivityIndicator size="small" color={_tc.onPrimary} />
               ) : (
                 <>
-                  <Icon name="camera-front-variant" size={20} color={_tc.background} />
+                  <Icon name="camera-front-variant" size={20} color={_tc.onPrimary} />
                   <Text style={styles.confirmBtnText}>
                     {consentAccepted ? 'Open Front Camera' : 'Accept Consent to Start'}
                   </Text>
@@ -304,6 +314,14 @@ export const SelfieCaptureScreen = () => {
           )}
         </View>
       </ScrollView>
+
+      <LiveSelfieCameraModal
+        visible={cameraModalVisible}
+        challenges={challenges}
+        isSandbox={isSandboxMode}
+        onCancel={handleCameraCancel}
+        onCaptured={handleCameraCaptured}
+      />
     </SafeAreaView>
   );
 };
@@ -318,17 +336,17 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) =>
     scrollContent: { paddingHorizontal: 20, paddingTop: 6, alignItems: 'center', paddingBottom: 32, gap: 14 },
     title: { fontSize: 22, fontWeight: 'bold', color: _tc.textPrimary, textAlign: 'center' },
     subtitle: { fontSize: 13, color: _tc.textSecondary, lineHeight: 19, textAlign: 'center', paddingHorizontal: 8 },
-    sandboxBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(245,158,11,0.14)', borderWidth: 1, borderColor: 'rgba(245,158,11,0.35)' },
+    sandboxBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: _tc.warningSubtle, borderWidth: 1, borderColor: _tc.warning },
     sandboxText: { fontSize: 11, fontWeight: '700', color: _tc.warning },
     consentBox: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: _tc.border, backgroundColor: _tc.surface, width: '100%' },
-    consentBoxActive: { borderColor: _tc.primary, backgroundColor: 'rgba(212,175,55,0.08)' },
+    consentBoxActive: { borderColor: _tc.primary, backgroundColor: _tc.primarySubtle },
     consentText: { flex: 1, fontSize: 12, lineHeight: 17, color: _tc.textSecondary },
     statusBanner: { width: '100%', padding: 12, borderRadius: 12, borderWidth: 1 },
-    statusSuccess: { borderColor: _tc.success, backgroundColor: 'rgba(16,185,129,0.12)' },
-    statusPending: { borderColor: _tc.warning, backgroundColor: 'rgba(245,158,11,0.12)' },
-    statusError: { borderColor: _tc.error, backgroundColor: 'rgba(239,68,68,0.12)' },
+    statusSuccess: { borderColor: _tc.success, backgroundColor: _tc.successSubtle },
+    statusPending: { borderColor: _tc.warning, backgroundColor: _tc.warningSubtle },
+    statusError: { borderColor: _tc.error, backgroundColor: _tc.errorSubtle },
     statusBannerText: { fontSize: 12, lineHeight: 17, color: _tc.textPrimary, fontWeight: '600' },
-    errorBox: { width: '100%', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: _tc.error, backgroundColor: 'rgba(239,68,68,0.12)' },
+    errorBox: { width: '100%', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: _tc.error, backgroundColor: _tc.errorSubtle },
     errorText: { color: _tc.error, fontSize: 12, lineHeight: 17 },
     settingsLink: { color: _tc.primary, fontSize: 13, fontWeight: '700' },
     honestyNote: { fontSize: 11, lineHeight: 16, color: _tc.textSecondary, textAlign: 'center', opacity: 0.85 },
@@ -337,5 +355,5 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) =>
     retakeBtn: { flex: 1, paddingVertical: 15, borderRadius: 100, borderWidth: 1, borderColor: _tc.border, alignItems: 'center', justifyContent: 'center' },
     retakeBtnText: { color: _tc.textPrimary, fontSize: 15, fontWeight: '600' },
     confirmBtn: { width: '100%', flexDirection: 'row', paddingVertical: 15, borderRadius: 100, backgroundColor: _tc.primary, alignItems: 'center', justifyContent: 'center', gap: 8 },
-    confirmBtnText: { color: _tc.background, fontSize: 15, fontWeight: '700' },
+    confirmBtnText: { color: _tc.onPrimary, fontSize: 15, fontWeight: '700' },
   });

@@ -254,7 +254,7 @@ export const HomeDashboardScreen = () => {
                 <View style={styles.activeCardTop}>
                   <View style={styles.badgeRow}>
                     <View style={styles.badgeSolid}>
-                      <Icon name="check" size={12} color={_tc.background} />
+                      <Icon name="check" size={12} color={_tc.onPrimary} />
                       <Text style={styles.badgeSolidText}>{t('upcoming.status', 'Confirmed')}</Text>
                     </View>
                   </View>
@@ -269,7 +269,7 @@ export const HomeDashboardScreen = () => {
                   accessibilityRole="button" 
                   accessibilityLabel={t('a11yArrowRight', 'View Booking')}
                 >
-                  <Icon name="arrow-right" size={20} color={_tc.background} />
+                  <Icon name="arrow-right" size={20} color={_tc.onPrimary} />
                 </TouchableOpacity>
               </View>
             </View>
@@ -535,7 +535,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             zIndex: 1,
           },
           countBadgeText: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontSize: 10,
             fontWeight: 'bold',
           },
@@ -703,7 +703,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           badgeSolidText: {
             fontSize: 12,
             fontWeight: 'bold',
-            color: _tc.background,
+            color: _tc.onPrimary,
           },
           activeMeetupTitle: {
             fontSize: 22,

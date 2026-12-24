@@ -208,9 +208,9 @@ export const NotificationPermissionScreen = () => {
           disabled={isSubmitting}
           activeOpacity={0.88} accessibilityRole="button" accessibilityLabel={t('notification.a11yEnable', 'Enable notifications')}>
           {isSubmitting ? (
-            <ActivityIndicator size="small" color={_tc.background} />
+            <ActivityIndicator size="small" color={_tc.onPrimary} />
           ) : (
-            <Icon name="bell-ring-outline" size={20} color={_tc.background} />
+            <Icon name="bell-ring-outline" size={20} color={_tc.onPrimary} />
           )}
           <Text style={styles.ctaPrimaryText}>
             {isSubmitting ? 'Configuring Notifications...' : t('notification.btn_allow', 'Allow Notifications')}
@@ -324,7 +324,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             shadowColor: _tc.primary, shadowOffset: { width: 0, height: 4 },
             shadowOpacity: 0.3, shadowRadius: 12, elevation: 6,
           },
-          ctaPrimaryText: { fontSize: 16, color: _tc.background, fontWeight: 'bold' },
+          ctaPrimaryText: { fontSize: 16, color: _tc.onPrimary, fontWeight: 'bold' },
           ctaSecondary: { alignItems: 'center', paddingVertical: 10 },
           ctaSecondaryText: { fontSize: 15, color: _tc.textSecondary, fontWeight: '600' },
         });

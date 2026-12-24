@@ -87,7 +87,7 @@ export const PolicyViolationNoticeScreen = () => {
           accessibilityLabel={t('a11yIUnderstand', 'Acknowledge & Continue')}
         >
           {ackSubmitting ? (
-            <ActivityIndicator color={_tc.background} />
+            <ActivityIndicator color={_tc.onPrimary} />
           ) : (
             <Text style={styles.primaryButtonText}>
               {policyViolation && !policyViolation.acknowledged ? 'Acknowledge & Continue' : t('understandBtn', 'Close')}
@@ -198,7 +198,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             alignItems: 'center',
           },
           primaryButtonText: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontSize: 16,
             fontWeight: 'bold',
           },

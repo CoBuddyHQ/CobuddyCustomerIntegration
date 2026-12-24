@@ -73,14 +73,14 @@ export const PostSessionFeedbackScreen = () => {
             style={[styles.sentimentBtn, sentiment === 'down' && styles.sentimentBtnDown]}
             onPress={() => { setSentiment('down'); setSelectedTags([]); }} accessibilityRole="button" accessibilityLabel={sentiment === 'down' ? t('a11ySentimentDownSelected', 'Thumbs down, selected') : t('a11ySentimentDown', 'Thumbs down')}
           >
-            <Icon name={sentiment === 'down' ? 'thumb-down' : 'thumb-down-outline'} size={40} color={sentiment === 'down' ? _tc.background : _tc.error} />
+            <Icon name={sentiment === 'down' ? 'thumb-down' : 'thumb-down-outline'} size={40} color={sentiment === 'down' ? _tc.onPrimary : _tc.error} />
           </TouchableOpacity>
           
           <TouchableOpacity 
             style={[styles.sentimentBtn, sentiment === 'up' && styles.sentimentBtnUp]}
             onPress={() => { setSentiment('up'); setSelectedTags([]); }} accessibilityRole="button" accessibilityLabel={sentiment === 'up' ? t('a11ySentimentUpSelected', 'Thumbs up, selected') : t('a11ySentimentUp', 'Thumbs up')}
           >
-            <Icon name={sentiment === 'up' ? 'thumb-up' : 'thumb-up-outline'} size={40} color={sentiment === 'up' ? _tc.background : _tc.primary} />
+            <Icon name={sentiment === 'up' ? 'thumb-up' : 'thumb-up-outline'} size={40} color={sentiment === 'up' ? _tc.onPrimary : _tc.primary} />
           </TouchableOpacity>
         </View>
 
@@ -146,6 +146,6 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
 
           bottomBar: { padding: 20, paddingBottom: 32, backgroundColor: _tc.surface, borderTopWidth: 1, borderTopColor: _tc.border },
           primaryBtn: { width: '100%', backgroundColor: _tc.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-          primaryBtnText: { color: _tc.background, fontSize: 15, fontWeight: 'bold' },
+          primaryBtnText: { color: _tc.onPrimary, fontSize: 15, fontWeight: 'bold' },
           submitError: { color: _tc.error, fontSize: 13, textAlign: 'center', marginBottom: 10 },
         });

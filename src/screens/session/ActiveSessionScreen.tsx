@@ -834,7 +834,7 @@ export const ActiveSessionScreen = () => {
           accessibilityRole="button" 
           accessibilityLabel={t('a11ySosEmergency', 'SOS / EMERGENCY')}
         >
-          <Icon name="shield-half-full" size={18} color={_tc.background} />
+          <Icon name="shield-half-full" size={18} color={_tc.onPrimary} />
           <Text style={styles.sosBtnText}>{t('sosEmergency', 'SOS / EMERGENCY')}</Text>
         </TouchableOpacity>)}
       </View>
@@ -1088,7 +1088,7 @@ export const ActiveSessionScreen = () => {
         {/* Action Controls */}
         <View style={styles.actionGrid}>
           <TouchableOpacity style={styles.actionBtnPrimary} onPress={() => setExtendModalVisible(true)} accessibilityRole="button" accessibilityLabel={t('a11yAdd', 'Add')}>
-            <Icon name="clock-plus-outline" size={24} color={_tc.background} />
+            <Icon name="clock-plus-outline" size={24} color={_tc.onPrimary} />
             <Text style={styles.actionBtnPrimaryText}>{t('extendSession', 'Extend Session')}</Text>
             <Text style={styles.actionBtnPrimarySub}>{t('addMoreTime', 'Add more time')}</Text>
           </TouchableOpacity>
@@ -1365,7 +1365,7 @@ export const ActiveSessionScreen = () => {
             accessibilityLabel={t('a11yCompleteReview', 'Complete & Review Meetup')}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Icon name="check-decagram" size={20} color={_tc.background} />
+              <Icon name="check-decagram" size={20} color={_tc.onPrimary} />
               <Text style={styles.primaryBtnText}>{t('completeAndReview', 'Complete & Review Meetup')}</Text>
             </View>
           </TouchableOpacity>
@@ -1377,7 +1377,7 @@ export const ActiveSessionScreen = () => {
             accessibilityLabel={t('a11yExtendMeetupTime', 'Extend Meetup Time')}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Icon name="clock-plus-outline" size={20} color={_tc.background} />
+              <Icon name="clock-plus-outline" size={20} color={_tc.onPrimary} />
               <Text style={styles.primaryBtnText}>{t('extendMeetupTime', 'Extend Meetup Time')}</Text>
             </View>
           </TouchableOpacity>
@@ -1400,7 +1400,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           timeoutText: { color: _tc.warning, fontSize: 12, fontWeight: 'bold', letterSpacing: 1 },
           
           sosBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: _tc.error, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, gap: 6, shadowColor: _tc.error, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
-          sosBtnText: { color: _tc.background, fontSize: 13, fontWeight: '900', letterSpacing: 0.5 },
+          sosBtnText: { color: _tc.onPrimary, fontSize: 13, fontWeight: '900', letterSpacing: 0.5 },
           
           content: { padding: 20, gap: 24, paddingBottom: 40 },
           
@@ -1429,8 +1429,8 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
 
           actionGrid: { flexDirection: 'row', gap: 16 },
           actionBtnPrimary: { flex: 1, backgroundColor: _tc.primary, padding: 20, borderRadius: 20, alignItems: 'center', gap: 8 },
-          actionBtnPrimaryText: { fontSize: 15, fontWeight: 'bold', color: _tc.background },
-          actionBtnPrimarySub: { fontSize: 11, color: _tc.background, opacity: 0.8 },
+          actionBtnPrimaryText: { fontSize: 15, fontWeight: 'bold', color: _tc.onPrimary },
+          actionBtnPrimarySub: { fontSize: 11, color: _tc.onPrimary, opacity: 0.8 },
           
           actionBtnSecondary: { flex: 1, backgroundColor: 'rgba(239, 68, 68, 0.05)', borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.2)', padding: 20, borderRadius: 20, alignItems: 'center', gap: 8 },
           actionBtnSecondaryText: { fontSize: 15, fontWeight: 'bold', color: _tc.error },
@@ -1455,5 +1455,5 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
 
           bottomBar: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16, backgroundColor: _tc.surface, borderTopWidth: 1, borderTopColor: _tc.border },
           primaryBtn: { width: '100%', backgroundColor: _tc.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-          primaryBtnText: { color: _tc.background, fontSize: 15, fontWeight: 'bold' },
+          primaryBtnText: { color: _tc.onPrimary, fontSize: 15, fontWeight: 'bold' },
         });

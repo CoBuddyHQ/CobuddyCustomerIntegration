@@ -335,6 +335,6 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           submitBtnText: {
             fontSize: 16,
             fontWeight: 'bold',
-            color: _tc.background,
+            color: _tc.onPrimary,
           },
         });

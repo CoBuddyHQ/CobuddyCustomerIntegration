@@ -45,6 +45,38 @@ function resolveDocIcon(code: string): string {
   return 'card-bulleted-outline';
 }
 
+function formatDigiLockerError(err: unknown): { text: string; unavailable: boolean } {
+  const details = extractErrorDetails(err);
+  const rawPayloadMsg =
+    (err as any)?.response?.data?.message ??
+    (err as any)?.response?.data?.error ??
+    '';
+  const payloadMsg = Array.isArray(rawPayloadMsg) ? rawPayloadMsg.join(' ') : String(rawPayloadMsg || '');
+  const combinedMsg = `${payloadMsg} ${details.message || ''}`.trim();
+  const shortRef = details.requestId ? details.requestId.slice(0, 8) : '';
+  const refSuffix = shortRef ? ` (Ref ${shortRef})` : '';
+
+  if (/not configured/i.test(combinedMsg)) {
+    return {
+      text: `DigiLocker is not configured on this server yet. Please use Upload Photo for now.${refSuffix}`,
+      unavailable: true,
+    };
+  }
+  if (details.statusCode === 503 || /digilocker.*unavailable|provider.*unavailable/i.test(combinedMsg)) {
+    return {
+      text: `DigiLocker is temporarily unavailable on this server. Please retry or use Upload Photo.${refSuffix}`,
+      unavailable: true,
+    };
+  }
+  if (details.statusCode > 0) {
+    return {
+      text: `${details.message} (HTTP ${details.statusCode}${shortRef ? ` · Ref ${shortRef}` : ''})`,
+      unavailable: false,
+    };
+  }
+  return { text: details.message, unavailable: false };
+}
+
 export const DocumentVerificationScreen = () => {
     const { colors: _tc, isDark: _isDark } = useThemeColors();
     const styles = useThemedStyles(_create_styles);
@@ -128,6 +160,7 @@ export const DocumentVerificationScreen = () => {
   const [dlDocType, setDlDocType] = useState<'AADHAAR' | 'PAN' | 'DRIVING_LICENSE' | null>(null);
   const [dlMessage, setDlMessage] = useState<string | null>(null);
   const [dlError, setDlError] = useState<string | null>(null);
+  const [dlProviderUnavailable, setDlProviderUnavailable] = useState(false);
   const [dlLoading, setDlLoading] = useState(false);
   const dlOpenedRef = useRef(false);
 
@@ -158,13 +191,16 @@ export const DocumentVerificationScreen = () => {
     if (dlLoading) return;
     setDlLoading(true);
     setDlError(null);
+    setDlProviderUnavailable(false);
     try {
       const res = await kycApi.getDigiLockerStatus(overrideId ?? dlVerificationId ?? undefined);
       if (res?.status && res.status !== 'NOT_STARTED') {
         applyDigiLocker(res);
       }
     } catch (err: any) {
-      setDlError(extractErrorDetails(err).displayText);
+      const formatted = formatDigiLockerError(err);
+      setDlError(formatted.text);
+      setDlProviderUnavailable(formatted.unavailable);
     } finally {
       setDlLoading(false);
     }
@@ -195,6 +231,7 @@ export const DocumentVerificationScreen = () => {
   const handleStartDigiLocker = async () => {
     if (dlLoading) return;
     setDlError(null);
+    setDlProviderUnavailable(false);
     if (!dlConsent) {
       setDlError('Please give consent before starting DigiLocker verification.');
       return;
@@ -210,7 +247,9 @@ export const DocumentVerificationScreen = () => {
         await Linking.openURL(res.url);
       }
     } catch (err: any) {
-      setDlError(extractErrorDetails(err).displayText);
+      const formatted = formatDigiLockerError(err);
+      setDlError(formatted.text);
+      setDlProviderUnavailable(formatted.unavailable);
     } finally {
       setDlLoading(false);
     }
@@ -386,7 +425,7 @@ export const DocumentVerificationScreen = () => {
                       <Icon
                         name="shield-check-outline"
                         size={16}
-                        color={verifyMode === 'digilocker' ? _tc.background : _tc.textSecondary}
+                        color={verifyMode === 'digilocker' ? _tc.onPrimary : _tc.textSecondary}
                       />
                       <Text style={[styles.modeTabText, verifyMode === 'digilocker' && styles.modeTabTextActive]}>
                         DigiLocker
@@ -396,13 +435,13 @@ export const DocumentVerificationScreen = () => {
                       accessibilityRole="tab"
                       accessibilityState={{ selected: verifyMode === 'upload' }}
                       style={[styles.modeTab, verifyMode === 'upload' && styles.modeTabActive]}
-                      onPress={() => { setVerifyMode('upload'); setDlError(null); }}
+                      onPress={() => { setVerifyMode('upload'); setDlError(null); setDlProviderUnavailable(false); }}
                       activeOpacity={0.85}
                     >
                       <Icon
                         name="camera-outline"
                         size={16}
-                        color={verifyMode === 'upload' ? _tc.background : _tc.textSecondary}
+                        color={verifyMode === 'upload' ? _tc.onPrimary : _tc.textSecondary}
                       />
                       <Text style={[styles.modeTabText, verifyMode === 'upload' && styles.modeTabTextActive]}>
                         Upload Photo
@@ -469,6 +508,7 @@ export const DocumentVerificationScreen = () => {
                       onPress={() => {
                         setDlConsent((v) => !v);
                         setDlError(null);
+                        setDlProviderUnavailable(false);
                       }}
                       disabled={dlLoading}
                     >
@@ -507,8 +547,27 @@ export const DocumentVerificationScreen = () => {
                 ) : null}
 
                 {dlError ? (
-                  <View style={[styles.dlBanner, styles.dlBannerError]}>
-                    <Text style={[styles.dlBannerText, { color: _tc.error }]}>{dlError}</Text>
+                  <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.dlBanner, styles.dlBannerError, styles.dlBannerColumn]}>
+                    <View style={styles.dlBannerErrorRow}>
+                      <Icon name="cloud-off-outline" size={18} color={_tc.error} />
+                      <Text style={[styles.dlBannerText, { color: _tc.error }]}>{dlError}</Text>
+                    </View>
+                    {dlProviderUnavailable ? (
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel="Switch to Upload Photo"
+                        style={styles.dlFallbackBtn}
+                        onPress={() => {
+                          setVerifyMode('upload');
+                          setDlError(null);
+                          setDlProviderUnavailable(false);
+                        }}
+                        activeOpacity={0.85}
+                      >
+                        <Icon name="camera-outline" size={15} color={_tc.primary} />
+                        <Text style={styles.dlFallbackBtnText}>Switch to Upload Photo</Text>
+                      </TouchableOpacity>
+                    ) : null}
                   </View>
                 ) : null}
 
@@ -544,9 +603,9 @@ export const DocumentVerificationScreen = () => {
                   accessibilityRole="button"
                 >
                   {dlLoading ? (
-                    <ActivityIndicator size="small" color={_tc.background} />
+                    <ActivityIndicator size="small" color={_tc.onPrimary} />
                   ) : (
-                    <Text style={styles.ctaBtnText}>
+                    <Text style={styles.ctaBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
                       {isCurrentDlVerified
                         ? currentDlStatus === 'VERIFIED'
                           ? 'Continue'
@@ -686,9 +745,9 @@ export const DocumentVerificationScreen = () => {
                         accessibilityLabel={`Submit ${activeDoc.label} photo for Admin review`}
                       >
                         {isSubmitting ? (
-                          <ActivityIndicator size="small" color={_tc.background} />
+                          <ActivityIndicator size="small" color={_tc.onPrimary} />
                         ) : (
-                          <Text style={styles.ctaBtnText}>Submit {activeDoc.label} for Review</Text>
+                          <Text style={styles.ctaBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>Submit {activeDoc.label} for Review</Text>
                         )}
                       </TouchableOpacity>
                     </View>
@@ -744,6 +803,8 @@ export const DocumentVerificationScreen = () => {
                       setFrontUri(null);
                       setBackUri(null);
                       setDlConsent(false);
+                      setDlError(null);
+                      setDlProviderUnavailable(false);
                       setSubmitError(null);
                     }
                   }}
@@ -875,11 +936,12 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             justifyContent: 'center',
             gap: 10,
             paddingVertical: 17,
+            paddingHorizontal: 20,
             borderRadius: 100,
             backgroundColor: _tc.primary,
           },
           ctaBtnDisabled: { opacity: 0.5, backgroundColor: _tc.border },
-          ctaBtnText: { fontWeight: '600', fontSize: 16, color: _tc.background, letterSpacing: 0.3 },
+          ctaBtnText: { fontWeight: '700', fontSize: 16, color: _tc.onPrimary, letterSpacing: 0.3 },
           securityNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, opacity: 0.6 },
           securityText: {
             flex: 1,
@@ -911,7 +973,34 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           },
           dlBannerError: {
             borderColor: _tc.error,
-            backgroundColor: 'rgba(239, 68, 68, 0.12)',
+            backgroundColor: _tc.errorSubtle,
+          },
+          dlBannerColumn: {
+            flexDirection: 'column',
+            gap: 10,
+          },
+          dlBannerErrorRow: {
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: 8,
+          },
+          dlFallbackBtn: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            alignSelf: 'flex-start',
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            borderRadius: 999,
+            borderWidth: 1,
+            borderColor: _tc.primary,
+            backgroundColor: _tc.surface,
+          },
+          dlFallbackBtnText: {
+            fontSize: 12,
+            fontWeight: '700',
+            color: _tc.primary,
           },
           dlBannerText: { flex: 1, fontSize: 12, color: _tc.textPrimary, lineHeight: 18 },
           dlLinkBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 8 },
@@ -1018,7 +1107,8 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             color: _tc.textSecondary,
           },
           modeTabTextActive: {
-            color: _tc.background,
+            color: _tc.onPrimary,
+            fontWeight: '700',
           },
           uploadFieldLabel: {
             fontSize: 10,

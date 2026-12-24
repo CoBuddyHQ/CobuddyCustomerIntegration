@@ -97,7 +97,7 @@ export const SpokenLanguagesScreen = () => {
                             <Text style={styles.langNative}>{lang.native}</Text>
                         </View>
                         <View style={[styles.checkbox, isSelected && styles.checkboxActive]}>
-                            {isSelected && <Icon name="check" size={16} color={_tc.background} />}
+                            {isSelected && <Icon name="check" size={16} color={_tc.onPrimary} />}
                         </View>
                     </TouchableOpacity>
                 );
@@ -214,6 +214,6 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           saveBtnText: {
             fontSize: 16,
             fontWeight: 'bold',
-            color: _tc.background,
+            color: _tc.onPrimary,
           },
         });

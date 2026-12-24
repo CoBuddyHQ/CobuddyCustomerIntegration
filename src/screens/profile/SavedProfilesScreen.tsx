@@ -303,7 +303,7 @@ export const SavedProfilesScreen = () => {
           accessibilityRole="button"
           accessibilityLabel={t('a11yMoreOptions', 'More options')}
         >
-          <Icon name="dots-horizontal" size={20} color={_tc.background} />
+          <Icon name="dots-horizontal" size={20} color={_tc.onPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -326,7 +326,7 @@ export const SavedProfilesScreen = () => {
           <>
             <View style={styles.statsRow}>
               <View style={styles.ratingBox}>
-                <Icon name="star" size={14} color={_tc.background} />
+                <Icon name="star" size={14} color={_tc.onPrimary} />
                 <Text style={styles.ratingText}>{item.ratingLabel}</Text>
               </View>
               <Text style={styles.reviewsText}>
@@ -516,7 +516,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             shadowRadius: 8,
             elevation: 5,
           },
-          exploreBtnText: { color: _tc.background, fontSize: 15, fontWeight: 'bold' },
+          exploreBtnText: { color: _tc.onPrimary, fontSize: 15, fontWeight: 'bold' },
 
           card: {
             backgroundColor: _tc.surface,
@@ -574,7 +574,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             borderRadius: 6,
             marginRight: 6,
           },
-          ratingText: { fontSize: 12, fontWeight: 'bold', color: _tc.background, marginLeft: 2 },
+          ratingText: { fontSize: 12, fontWeight: 'bold', color: _tc.onPrimary, marginLeft: 2 },
           reviewsText: { fontSize: 12, color: _tc.textSecondary, marginRight: 8 },
           dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: _tc.textSecondary, marginRight: 8 },
           locationText: { fontSize: 12, color: _tc.textSecondary, flex: 1, marginLeft: 4 },

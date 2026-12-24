@@ -364,7 +364,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           venueContainer: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, paddingRight: 10 },
           venueText: { fontSize: 12, color: _tc.textSecondary, flexShrink: 1 },
           priceContainer: { backgroundColor: _tc.primary, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-          priceValue: { fontSize: 14, color: _tc.background, fontWeight: 'bold' },
+          priceValue: { fontSize: 14, color: _tc.onPrimary, fontWeight: 'bold' },
 
           emptyState: { alignItems: 'center', justifyContent: 'center', paddingTop: 28, paddingBottom: 32 },
           emptyIconGlow: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(212, 175, 55, 0.05)', justifyContent: 'center', alignItems: 'center', marginBottom: 16 },
@@ -372,5 +372,5 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           emptyTitle: { fontSize: 20, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 10 },
           emptyDesc: { fontSize: 14, color: _tc.textSecondary, textAlign: 'center', marginBottom: 22, paddingHorizontal: 24, lineHeight: 20 },
           primaryBtn: { backgroundColor: _tc.primary, paddingHorizontal: 32, paddingVertical: 16, borderRadius: 30, shadowColor: _tc.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
-          primaryBtnText: { color: _tc.background, fontSize: 16, fontWeight: 'bold' },
+          primaryBtnText: { color: _tc.onPrimary, fontSize: 16, fontWeight: 'bold' },
         });

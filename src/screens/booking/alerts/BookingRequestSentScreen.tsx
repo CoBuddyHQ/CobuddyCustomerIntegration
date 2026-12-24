@@ -177,7 +177,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           
           bottomBar: { padding: 24, paddingBottom: 40, gap: 12 },
           primaryBtn: { backgroundColor: _tc.primary, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-          primaryBtnText: { color: _tc.background, fontSize: 16, fontWeight: 'bold' },
+          primaryBtnText: { color: _tc.onPrimary, fontSize: 16, fontWeight: 'bold' },
           secondaryBtn: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: _tc.border },
           secondaryBtnText: { color: _tc.textPrimary, fontSize: 16, fontWeight: '600' },
         });

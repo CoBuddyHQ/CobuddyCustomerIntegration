@@ -255,7 +255,7 @@ export const BookingVenueSelectScreen = () => {
           accessibilityLabel={t('a11ySelectDate', 'Select date')}
         >
           <Text style={styles.nextBtnText}>{t('btn.selectDate', 'Select Date & Time')}</Text>
-          <Icon name="arrow-right" size={20} color={_tc.background} />
+          <Icon name="arrow-right" size={20} color={_tc.onPrimary} />
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -455,6 +455,6 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           nextBtnText: {
             fontSize: 16,
             fontWeight: 'bold',
-            color: _tc.background,
+            color: _tc.onPrimary,
           },
         });

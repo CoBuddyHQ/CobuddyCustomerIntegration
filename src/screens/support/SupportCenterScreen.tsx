@@ -164,7 +164,7 @@ export const SupportCenterScreen = () => {
         activeOpacity={0.8}
         onPress={() => navigation.navigate('CreateSupportTicketScreen')} accessibilityRole="button" accessibilityLabel={t('a11yNewTicket', 'New Ticket')}
       >
-        <Icon name="plus" size={24} color={_tc.background} />
+        <Icon name="plus" size={24} color={_tc.onPrimary} />
         <Text style={styles.fabText}>{t('newTicket', 'New Ticket')}</Text>
       </TouchableOpacity>
 
@@ -207,5 +207,5 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           emptySub: { fontSize: 14, color: _tc.textSecondary, textAlign: 'center', paddingHorizontal: 40, lineHeight: 20 },
 
           fab: { position: 'absolute', bottom: 24, right: 24, backgroundColor: _tc.primary, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 14, borderRadius: 28, gap: 8, shadowColor: _tc.primary, shadowOffset: {width: 0, height: 4}, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
-          fabText: { fontSize: 15, fontWeight: 'bold', color: _tc.background }
+          fabText: { fontSize: 15, fontWeight: 'bold', color: _tc.onPrimary }
         });

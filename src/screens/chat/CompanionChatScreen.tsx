@@ -530,7 +530,7 @@ export const CompanionChatScreen = () => {
                 style={[styles.bubble, isMe ? styles.bubbleMe : styles.bubbleThem, msg.failed && { opacity: 0.8 }]}
               >
                 {msg.isDeleted ? (
-                  <Text style={[styles.bubbleText, { fontStyle: 'italic', opacity: 0.72 }, isMe && { color: _tc.background }]}>
+                  <Text style={[styles.bubbleText, { fontStyle: 'italic', opacity: 0.72 }, isMe && { color: _tc.onPrimary }]}>
                     This message was unsent
                   </Text>
                 ) : (
@@ -546,8 +546,8 @@ export const CompanionChatScreen = () => {
                       accessibilityRole="button"
                       accessibilityLabel="Retry loading image"
                     >
-                      <Icon name="image-refresh" size={24} color={isMe ? _tc.background : _tc.primary} />
-                      <Text style={[styles.imageErrorText, isMe && { color: _tc.background }]}>
+                      <Icon name="image-refresh" size={24} color={isMe ? _tc.onPrimary : _tc.primary} />
+                      <Text style={[styles.imageErrorText, isMe && { color: _tc.onPrimary }]}>
                         Photo failed to load · Tap to retry
                       </Text>
                     </TouchableOpacity>
@@ -576,7 +576,7 @@ export const CompanionChatScreen = () => {
                   )
                 ) : null}
                 {displayText ? (
-                  <Text style={[styles.bubbleText, isMe && { color: _tc.background }]}>{displayText}</Text>
+                  <Text style={[styles.bubbleText, isMe && { color: _tc.onPrimary }]}>{displayText}</Text>
                 ) : null}
                   </>
                 )}

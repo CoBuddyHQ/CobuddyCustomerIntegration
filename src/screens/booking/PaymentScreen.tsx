@@ -672,7 +672,7 @@ export const PaymentScreen: React.FC = () => {
               accessibilityRole="button"
               style={{ marginTop: 10, alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: _tc.success }}
             >
-              <Text style={{ color: _tc.background, fontWeight: '700', fontSize: 12 }}>Back to Booking</Text>
+              <Text style={{ color: _tc.onPrimary, fontWeight: '700', fontSize: 12 }}>Back to Booking</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -688,7 +688,7 @@ export const PaymentScreen: React.FC = () => {
               accessibilityRole="button"
               style={{ marginTop: 10, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: _tc.primary }}
             >
-              <Text style={{ color: _tc.background, fontWeight: '700', fontSize: 12 }}>Refresh Status</Text>
+              <Text style={{ color: _tc.onPrimary, fontWeight: '700', fontSize: 12 }}>Refresh Status</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -707,7 +707,7 @@ export const PaymentScreen: React.FC = () => {
                 accessibilityRole="button"
                 style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: _tc.primary }}
               >
-                <Text style={{ color: _tc.background, fontWeight: '700', fontSize: 12 }}>Check Payment Status</Text>
+                <Text style={{ color: _tc.onPrimary, fontWeight: '700', fontSize: 12 }}>Check Payment Status</Text>
               </TouchableOpacity>
               {activeCheckoutUrl && !PAYMENT_TEST_MODE ? (
                 <TouchableOpacity
@@ -780,10 +780,10 @@ export const PaymentScreen: React.FC = () => {
             accessibilityLabel={`Pay Now ${formatBookingAmount(totalAmount)}`}
           >
             {isProcessing ? (
-              <ActivityIndicator color={_tc.background} size="small" />
+              <ActivityIndicator color={_tc.onPrimary} size="small" />
             ) : (
               <>
-                <Icon name="credit-card-outline" size={18} color={_tc.background} />
+                <Icon name="credit-card-outline" size={18} color={_tc.onPrimary} />
                 <Text style={styles.payButtonText}>
                   {paymentSuccess
                     ? 'Paid'
@@ -978,7 +978,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
     elevation: 5,
   },
   payButtonDisabled: { opacity: 0.6 },
-  payButtonText: { fontSize: 15, fontWeight: 'bold', color: _tc.background },
+  payButtonText: { fontSize: 15, fontWeight: 'bold', color: _tc.onPrimary },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.65)',
@@ -1011,5 +1011,5 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
     paddingVertical: 11,
     borderRadius: 999,
   },
-  modalCloseText: { color: _tc.background, fontWeight: '700', fontSize: 14 },
+  modalCloseText: { color: _tc.onPrimary, fontWeight: '700', fontSize: 14 },
 });

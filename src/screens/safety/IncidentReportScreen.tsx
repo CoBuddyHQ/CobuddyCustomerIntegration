@@ -226,7 +226,7 @@ export const IncidentReportScreen = () => {
                       accessibilityRole="button" 
                       accessibilityLabel={t('a11yRemoveEvidence', 'Remove evidence')}
                     >
-                      <Icon name="close" size={12} color={_tc.background} />
+                      <Icon name="close" size={12} color={_tc.onPrimary} />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -272,7 +272,7 @@ export const IncidentReportScreen = () => {
           disabled={isSubmitting || isUploadingEvidence}
           activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('a11ySubmitConfidentialReport', 'Submit Confidential Report')}
         >
-          <Icon name="alert-octagon" size={20} color={_tc.background} />
+          <Icon name="alert-octagon" size={20} color={_tc.onPrimary} />
           <Text style={styles.submitBtnText}>{t('submitBtn', 'Submit Confidential Report')}</Text>
         </TouchableOpacity>
       </View>
@@ -312,5 +312,5 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           footer: { padding: 20, paddingBottom: 32, backgroundColor: _tc.background, borderTopWidth: 1, borderTopColor: _tc.border },
           submitBtn: { flexDirection: 'row', backgroundColor: _tc.error, height: 52, borderRadius: 26, justifyContent: 'center', alignItems: 'center', gap: 8 },
           submitBtnDisabled: { opacity: 0.5 },
-          submitBtnText: { color: _tc.background, fontSize: 16, fontWeight: 'bold' }
+          submitBtnText: { color: _tc.onPrimary, fontSize: 16, fontWeight: 'bold' }
         });

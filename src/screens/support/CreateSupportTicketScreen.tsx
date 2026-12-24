@@ -129,7 +129,7 @@ export const CreateSupportTicketScreen = () => {
                 </Text>
                 {selectedCategory === cat.id && (
                   <View style={styles.checkBadge}>
-                    <Icon name="check" size={14} color={_tc.background} />
+                    <Icon name="check" size={14} color={_tc.onPrimary} />
                   </View>
                 )}
               </TouchableOpacity>
@@ -225,5 +225,5 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           footer: { padding: 20, paddingBottom: 32, borderTopWidth: 1, borderTopColor: _tc.border, backgroundColor: _tc.background },
           submitBtn: { backgroundColor: _tc.primary, paddingVertical: 16, borderRadius: 16, alignItems: 'center' },
           submitBtnDisabled: { opacity: 0.5 },
-          submitBtnText: { fontSize: 16, fontWeight: 'bold', color: _tc.background }
+          submitBtnText: { fontSize: 16, fontWeight: 'bold', color: _tc.onPrimary }
         });

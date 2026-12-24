@@ -276,7 +276,7 @@ export const BookingCounterOfferScreen = ({ route }: { route: any }) => {
       <View style={styles.bottomBar}>
         <View style={styles.bottomBarHandle} />
         <TouchableOpacity style={[styles.primaryBtn, (!canRespond || isProcessing) && styles.disabledBtn]} onPress={handleAccept} disabled={!canRespond || isProcessing} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={t('a11yAcceptNewOffer', 'Accept New Offer')}>
-          <Icon name="check-circle" size={20} color={_tc.background} />
+          <Icon name="check-circle" size={20} color={_tc.onPrimary} />
           <Text style={styles.primaryBtnText}>{isProcessing ? 'Please wait…' : t('primaryBtnText', 'Accept New Offer')}</Text>
         </TouchableOpacity>
         
@@ -360,7 +360,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           },
           primaryBtn: { backgroundColor: _tc.warning, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, shadowColor: _tc.warning, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
           disabledBtn: { opacity: 0.5 },
-          primaryBtnText: { color: _tc.background, fontSize: 16, fontWeight: 'bold' },
+          primaryBtnText: { color: _tc.onPrimary, fontSize: 16, fontWeight: 'bold' },
           
           splitBtns: { flexDirection: 'row', gap: 12 },
           secondaryBtn: { flex: 1, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: _tc.border, backgroundColor: _tc.surface },

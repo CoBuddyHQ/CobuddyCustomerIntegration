@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { theme } from '../../theme';
+import { useThemeColors, useThemedStyles, type ThemeColors } from '../../theme/colors';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -18,7 +18,9 @@ import { queryClient } from '../../services/serverState/queryClient';
 const getReceiptEmailKey = (userId?: string | null) =>
   userId ? `@cobuddy_customer_receipt_email_${userId}` : null;
 
-export const AccountSettingsScreen = () => { 
+export const AccountSettingsScreen = () => {
+  const { colors: _tc, isDark: _isDark } = useThemeColors();
+  const styles = useThemedStyles(createStyles); 
   const { t } = useTranslation('settings.accountSettings');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -186,11 +188,11 @@ export const AccountSettingsScreen = () => {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor={theme.colors.background} />
+      <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
-          <Icon name="arrow-left" size={24} color={theme.colors.textPrimary} />
+          <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Account Settings')}</Text>
         <View style={styles.backBtn} />
@@ -204,8 +206,8 @@ export const AccountSettingsScreen = () => {
             <Text style={styles.sectionTitle}>{t('coreIdentity', 'CORE IDENTITY (PRIVATE)')}</Text>
             <View style={styles.card}>
               <View style={[styles.infoBanner, !isKycVerified && styles.infoBannerPending]}>
-                <Icon name={isKycVerified ? "shield-check" : "shield-alert-outline"} size={16} color={isKycVerified ? theme.colors.success : theme.colors.warning} />
-                <Text style={[styles.infoBannerText, !isKycVerified && { color: theme.colors.warning }]}>
+                <Icon name={isKycVerified ? "shield-check" : "shield-alert-outline"} size={16} color={isKycVerified ? _tc.success : _tc.warning} />
+                <Text style={[styles.infoBannerText, !isKycVerified && { color: _tc.warning }]}>
                   {isKycVerified ? t('identityVerified', 'Identity verified via KYC. Tap fields to manage or contact support.') : t('identityPending', 'Identity not yet verified via KYC. Tap fields to edit.')}
                 </Text>
               </View>
@@ -214,7 +216,7 @@ export const AccountSettingsScreen = () => {
                 <Text style={styles.inputLabel}>{t('legalName', 'Legal Name')}</Text>
                 <TouchableOpacity style={styles.lockedInput} activeOpacity={0.7} onPress={handleNamePress} accessibilityRole="button" accessibilityLabel={displayName}>
                   <Text style={styles.lockedText}>{displayName}</Text>
-                  <Icon name={isKycVerified ? "pencil-lock" : "pencil"} size={18} color={isKycVerified ? theme.colors.textSecondary : theme.colors.primary} />
+                  <Icon name={isKycVerified ? "pencil-lock" : "pencil"} size={18} color={isKycVerified ? _tc.textSecondary : _tc.primary} />
                 </TouchableOpacity>
                 <Text style={styles.helperText}>{t('matchesGovId', 'Matches your Government ID.')}</Text>
               </View>
@@ -225,7 +227,7 @@ export const AccountSettingsScreen = () => {
                 <Text style={styles.inputLabel}>{t('dob', 'Date of Birth')}</Text>
                 <TouchableOpacity style={styles.lockedInput} activeOpacity={0.7} onPress={handleDobPress} accessibilityRole="button" accessibilityLabel={displayDob}>
                   <Text style={styles.lockedText}>{displayDob}</Text>
-                  <Icon name={isKycVerified ? "lock" : "calendar-month"} size={18} color={isKycVerified ? theme.colors.textSecondary : theme.colors.primary} />
+                  <Icon name={isKycVerified ? "lock" : "calendar-month"} size={18} color={isKycVerified ? _tc.textSecondary : _tc.primary} />
                 </TouchableOpacity>
               </View>
               
@@ -235,7 +237,7 @@ export const AccountSettingsScreen = () => {
                 <Text style={styles.inputLabel}>{t('genderIdentity', 'Gender Identity')}</Text>
                 <TouchableOpacity style={styles.lockedInput} activeOpacity={0.7} onPress={handleGenderPress} accessibilityRole="button" accessibilityLabel={displayGender}>
                   <Text style={styles.lockedText}>{displayGender}</Text>
-                  <Icon name="chevron-down" size={18} color={theme.colors.primary} />
+                  <Icon name="chevron-down" size={18} color={_tc.primary} />
                 </TouchableOpacity>
               </View>
             </View>
@@ -250,9 +252,9 @@ export const AccountSettingsScreen = () => {
                 <TouchableOpacity style={styles.lockedInput} activeOpacity={0.7} onPress={handlePhoneUpdate} accessibilityRole="button" accessibilityLabel={displayPhone}>
                   <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
                     <Text style={styles.lockedText}>{displayPhone}</Text>
-                    <Icon name="check-decagram" size={16} color={theme.colors.primary} />
+                    <Icon name="check-decagram" size={16} color={_tc.primary} />
                   </View>
-                  <Icon name="pencil" size={18} color={theme.colors.primary} />
+                  <Icon name="pencil" size={18} color={_tc.primary} />
                 </TouchableOpacity>
                 <Text style={styles.helperText}>{t('verifiedOtp', 'Verified. Change requires OTP.')}</Text>
               </View>
@@ -267,7 +269,7 @@ export const AccountSettingsScreen = () => {
                     value={email}
                     onChangeText={setEmail}
                     placeholder={t('placeholder.nameExampleCom', 'name@example.com')}
-                    placeholderTextColor={theme.colors.textSecondary}
+                    placeholderTextColor={_tc.textSecondary}
                     keyboardType="email-address"
                     autoCapitalize="none"
                   />
@@ -286,13 +288,13 @@ export const AccountSettingsScreen = () => {
             <View style={styles.card}>
               <TouchableOpacity style={styles.downloadRow} activeOpacity={0.7} onPress={handleDataRequest} accessibilityRole="button" accessibilityLabel={t('a11yRequestDataDownload', 'Request your data download')}>
                 <View style={styles.iconBox}>
-                  <Icon name="download-box-outline" size={24} color={theme.colors.textPrimary} />
+                  <Icon name="download-box-outline" size={24} color={_tc.textPrimary} />
                 </View>
                 <View style={{flex: 1, marginLeft: 16}}>
                   <Text style={styles.downloadTitle}>{t('downloadInfo', 'Download Account Info')}</Text>
                   <Text style={styles.downloadSub}>{t('downloadSub', 'Request a copy of your CoBuddy data')}</Text>
                 </View>
-                <Icon name="chevron-right" size={20} color={theme.colors.textSecondary} />
+                <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
               </TouchableOpacity>
             </View>
           </View>
@@ -312,7 +314,7 @@ export const AccountSettingsScreen = () => {
                 onPress={() => handleSelectGender(g)}
               >
                 <Text style={[styles.genderOptionText, displayGender === g && styles.genderOptionTextActive]}>{g}</Text>
-                {displayGender === g && <Icon name="check" size={18} color={theme.colors.primary} />}
+                {displayGender === g && <Icon name="check" size={18} color={_tc.primary} />}
               </TouchableOpacity>
             ))}
           </View>
@@ -322,48 +324,48 @@ export const AccountSettingsScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+const createStyles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: _tc.background },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 60, borderBottomWidth: 1, borderBottomColor: _tc.border },
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'flex-start' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
+  headerTitle: { fontSize: 18, fontWeight: 'bold', color: _tc.textPrimary },
   
   scrollContent: { padding: 16, paddingBottom: 40 },
   
   section: { marginBottom: 32 },
-  sectionTitle: { fontSize: 11, fontWeight: 'bold', color: theme.colors.textSecondary, letterSpacing: 1, marginBottom: 12, marginLeft: 8 },
-  card: { backgroundColor: theme.colors.surface, borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border, padding: 20 },
+  sectionTitle: { fontSize: 11, fontWeight: 'bold', color: _tc.textSecondary, letterSpacing: 1, marginBottom: 12, marginLeft: 8 },
+  card: { backgroundColor: _tc.surface, borderRadius: 20, borderWidth: 1, borderColor: _tc.border, padding: 20 },
   
   infoBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(16, 185, 129, 0.05)', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.2)', marginBottom: 20, gap: 8 },
   infoBannerPending: { backgroundColor: 'rgba(245, 158, 11, 0.05)', borderColor: 'rgba(245, 158, 11, 0.2)' },
-  infoBannerText: { fontSize: 12, color: theme.colors.success, flex: 1 },
+  infoBannerText: { fontSize: 12, color: _tc.success, flex: 1 },
 
   inputBlock: { marginBottom: 4 },
-  inputLabel: { fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 8 },
-  lockedInput: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'rgba(255,255,255,0.02)', borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 16, paddingVertical: 14 },
-  lockedText: { fontSize: 15, color: theme.colors.textPrimary, fontWeight: '500' },
-  helperText: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 8 },
+  inputLabel: { fontSize: 13, fontWeight: '600', color: _tc.textPrimary, marginBottom: 8 },
+  lockedInput: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: _tc.subtleTint, borderRadius: 12, borderWidth: 1, borderColor: _tc.border, paddingHorizontal: 16, paddingVertical: 14 },
+  lockedText: { fontSize: 15, color: _tc.textPrimary, fontWeight: '500' },
+  helperText: { fontSize: 11, color: _tc.textSecondary, marginTop: 8 },
   
-  divider: { height: 1, backgroundColor: theme.colors.border, marginVertical: 20 },
+  divider: { height: 1, backgroundColor: _tc.border, marginVertical: 20 },
   
-  input: { flex: 1, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 16, paddingVertical: 12, fontSize: 15, color: theme.colors.textPrimary },
+  input: { flex: 1, backgroundColor: _tc.subtleTint, borderRadius: 12, borderWidth: 1, borderColor: _tc.border, paddingHorizontal: 16, paddingVertical: 12, fontSize: 15, color: _tc.textPrimary },
   saveBtn: { backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(212, 175, 55, 0.3)' },
-  saveBtnText: { color: theme.colors.primary, fontWeight: 'bold', fontSize: 14 },
+  saveBtnText: { color: _tc.primary, fontWeight: 'bold', fontSize: 14 },
 
-  linkedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  linkedText: { fontSize: 15, color: theme.colors.textPrimary, fontWeight: '500' },
+  linkedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: _tc.border },
+  linkedText: { fontSize: 15, color: _tc.textPrimary, fontWeight: '500' },
   linkStatus: { fontSize: 13, fontWeight: '600' },
 
   downloadRow: { flexDirection: 'row', alignItems: 'center' },
-  iconBox: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.05)', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border },
-  downloadTitle: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 2 },
-  downloadSub: { fontSize: 12, color: theme.colors.textSecondary },
+  iconBox: { width: 44, height: 44, borderRadius: 12, backgroundColor: _tc.subtleTint, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: _tc.border },
+  downloadTitle: { fontSize: 15, fontWeight: '600', color: _tc.textPrimary, marginBottom: 2 },
+  downloadSub: { fontSize: 12, color: _tc.textSecondary },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 },
-  modalCard: { width: '100%', backgroundColor: theme.colors.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: theme.colors.border },
-  modalTitle: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 16, textAlign: 'center' },
-  genderOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 16, borderRadius: 12, marginBottom: 8, backgroundColor: 'rgba(255,255,255,0.03)' },
-  genderOptionActive: { backgroundColor: 'rgba(212,175,55,0.15)', borderWidth: 1, borderColor: theme.colors.primary },
-  genderOptionText: { fontSize: 15, color: theme.colors.textPrimary },
-  genderOptionTextActive: { color: theme.colors.primary, fontWeight: 'bold' }
+  modalCard: { width: '100%', backgroundColor: _tc.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: _tc.border },
+  modalTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 16, textAlign: 'center' },
+  genderOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 16, borderRadius: 12, marginBottom: 8, backgroundColor: _tc.subtleTint },
+  genderOptionActive: { backgroundColor: 'rgba(212,175,55,0.15)', borderWidth: 1, borderColor: _tc.primary },
+  genderOptionText: { fontSize: 15, color: _tc.textPrimary },
+  genderOptionTextActive: { color: _tc.primary, fontWeight: 'bold' }
 });

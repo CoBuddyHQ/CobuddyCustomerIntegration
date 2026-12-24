@@ -132,7 +132,7 @@ export const VerificationRejectedScreen = () => {
         </View>
 
         <TouchableOpacity style={styles.ctaBtn} onPress={handleRetry} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={t('a11yRetryVerification', 'Retry Verification')}>
-          <Icon name="refresh" size={18} color={_tc.background} />
+          <Icon name="refresh" size={18} color={_tc.onPrimary} />
           <Text style={styles.ctaBtnText}>{t('retryBtn', 'Retry Verification')}</Text>
         </TouchableOpacity>
 
@@ -247,7 +247,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             gap: 10, paddingVertical: 17, borderRadius: 100,
             backgroundColor: _tc.error,
           },
-          ctaBtnText: {fontWeight: '600', fontSize: 16, color: _tc.background, letterSpacing: 0.3},
+          ctaBtnText: {fontWeight: '600', fontSize: 16, color: _tc.onPrimary, letterSpacing: 0.3},
 
           securityNote: {flexDirection: 'row', alignItems: 'flex-start', gap: 8, opacity: 0.6},
           securityText: {flex: 1, fontSize: 11, color: _tc.textSecondary, lineHeight: 16},

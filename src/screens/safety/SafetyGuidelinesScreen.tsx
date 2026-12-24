@@ -41,7 +41,7 @@ export const SafetyGuidelinesScreen = () => {
         
         <View style={styles.heroBanner}>
           <View style={styles.heroIconWrap}>
-            <Icon name="shield-check" size={48} color={_tc.background} />
+            <Icon name="shield-check" size={48} color={_tc.onPrimary} />
           </View>
           <Text style={styles.heroTitle}>{t('heroTitle', 'Your Safety is our Priority')}</Text>
           <Text style={styles.heroDesc}>{t('weveBuiltCobuddyToBe', 'We\'ve built CoBuddy to be a safe community, but personal safety starts with you. Please follow these essential guidelines.')}</Text>
@@ -66,7 +66,7 @@ export const SafetyGuidelinesScreen = () => {
           activeOpacity={0.8}
           onPress={() => { const nav = navigation as unknown as { navigate: (route: string, params?: unknown) => void }; nav.navigate('MainTabNavigator', { screen: 'ChatTab', params: { screen: 'ConciergeChatScreen', initial: false } }); }} accessibilityRole="button" accessibilityLabel={t('a11yContactTrustSafetyTeam', 'Contact Trust & Safety Team')}
         >
-          <Icon name="headset" size={20} color={_tc.background} />
+          <Icon name="headset" size={20} color={_tc.onPrimary} />
           <Text style={styles.contactBtnText}>{t('contactBtn', 'Contact Trust & Safety Team')}</Text>
         </TouchableOpacity>
 
@@ -85,7 +85,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           
           heroBanner: { backgroundColor: _tc.primary, borderRadius: 20, padding: 24, alignItems: 'center', marginBottom: 24 },
           heroIconWrap: { width: 80, height: 80, borderRadius: 40, backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center', marginBottom: 16 },
-          heroTitle: { fontSize: 22, fontWeight: 'bold', color: _tc.background, marginBottom: 8, textAlign: 'center' },
+          heroTitle: { fontSize: 22, fontWeight: 'bold', color: _tc.onPrimary, marginBottom: 8, textAlign: 'center' },
           heroDesc: { fontSize: 14, color: 'rgba(20,20,15,0.8)', textAlign: 'center', lineHeight: 22 },
 
           listContainer: { gap: 16, marginBottom: 32 },
@@ -96,5 +96,5 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           ruleDesc: { fontSize: 14, color: _tc.textSecondary, lineHeight: 22 },
 
           contactBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: _tc.primary, paddingVertical: 16, borderRadius: 16, gap: 8 },
-          contactBtnText: { fontSize: 15, fontWeight: 'bold', color: _tc.background }
+          contactBtnText: { fontSize: 15, fontWeight: 'bold', color: _tc.onPrimary }
         });

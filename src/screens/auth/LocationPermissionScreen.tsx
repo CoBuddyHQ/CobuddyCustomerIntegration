@@ -193,7 +193,7 @@ export const LocationPermissionScreen = () => {
           onPress={handleAllowLocation}
           disabled={isSubmitting}
           activeOpacity={0.88} accessibilityRole="button" accessibilityLabel={t('location.a11yAllowLocation', 'Allow location access')}>
-          <Icon name="crosshairs-gps" size={20} color={_tc.background} />
+          <Icon name="crosshairs-gps" size={20} color={_tc.onPrimary} />
           <Text style={styles.ctaPrimaryText}>
             {isSubmitting ? 'Requesting Location...' : t('location.btn_allow', 'Allow Location Access')}
           </Text>
@@ -290,7 +290,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             shadowColor: _tc.primary, shadowOffset: { width: 0, height: 4 },
             shadowOpacity: 0.3, shadowRadius: 12, elevation: 6,
           },
-          ctaPrimaryText: { fontSize: 16, color: _tc.background, fontWeight: 'bold' },
+          ctaPrimaryText: { fontSize: 16, color: _tc.onPrimary, fontWeight: 'bold' },
           ctaSecondary: { alignItems: 'center', paddingVertical: 10 },
           ctaSecondaryText: { fontSize: 15, color: _tc.textSecondary, fontWeight: '600' },
         });

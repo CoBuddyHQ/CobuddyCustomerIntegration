@@ -461,7 +461,7 @@ export const BookingSummaryScreen = () => {
             accessibilityRole="button"
             accessibilityLabel={kycNotice.cta}
           >
-            <Icon name={kycNotice.icon} size={20} color={_tc.background} />
+            <Icon name={kycNotice.icon} size={20} color={_tc.onPrimary} />
             <Text
               style={styles.nextBtnText}
               numberOfLines={1}
@@ -470,7 +470,7 @@ export const BookingSummaryScreen = () => {
             >
               {kycNotice.cta}
             </Text>
-            <Icon name="arrow-right" size={20} color={_tc.background} />
+            <Icon name="arrow-right" size={20} color={_tc.onPrimary} />
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
@@ -489,7 +489,7 @@ export const BookingSummaryScreen = () => {
             >
               {isSubmitting ? 'Sending...' : t('nextBtnText', 'Send Request')}
             </Text>
-            <Icon name="send-outline" size={20} color={_tc.background} />
+            <Icon name="send-outline" size={20} color={_tc.onPrimary} />
           </TouchableOpacity>
         )}
       </View>
@@ -790,7 +790,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             backgroundColor: _tc.subtleTint,
           },
           nextBtnText: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontSize: 16,
             fontWeight: 'bold',
             letterSpacing: 0.3,

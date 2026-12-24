@@ -167,5 +167,5 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           input: { flex: 1, height: 52, color: _tc.textPrimary, fontSize: 16 },
           footer: { padding: 20, paddingBottom: 32, backgroundColor: _tc.background, borderTopWidth: 1, borderTopColor: _tc.border },
           submitBtn: { backgroundColor: _tc.primary, height: 52, borderRadius: 26, justifyContent: 'center', alignItems: 'center' },
-          submitBtnText: { color: _tc.background, fontSize: 16, fontWeight: 'bold' }
+          submitBtnText: { color: _tc.onPrimary, fontSize: 16, fontWeight: 'bold' }
         });

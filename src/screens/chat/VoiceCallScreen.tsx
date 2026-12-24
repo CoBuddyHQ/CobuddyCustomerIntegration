@@ -151,8 +151,8 @@ export const VoiceCallScreen = () => {
             accessibilityRole="button"
             accessibilityLabel={t('a11yMute', 'Mute')}
           >
-            <Icon name={isMuted ? 'microphone-off' : 'microphone'} size={24} color={isMuted ? _tc.background : _tc.textPrimary} />
-            <Text style={[styles.controlLabel, isMuted && { color: _tc.background }]}>{t('controlMute', 'Mute')}</Text>
+            <Icon name={isMuted ? 'microphone-off' : 'microphone'} size={24} color={isMuted ? _tc.onPrimary : _tc.textPrimary} />
+            <Text style={[styles.controlLabel, isMuted && { color: _tc.onPrimary }]}>{t('controlMute', 'Mute')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -171,8 +171,8 @@ export const VoiceCallScreen = () => {
             accessibilityRole="button"
             accessibilityLabel={t('a11ySpeaker', 'Speaker')}
           >
-            <Icon name={isSpeaker ? 'volume-high' : 'phone-in-talk'} size={24} color={isSpeaker ? _tc.background : _tc.textPrimary} />
-            <Text style={[styles.controlLabel, isSpeaker && { color: _tc.background }]}>
+            <Icon name={isSpeaker ? 'volume-high' : 'phone-in-talk'} size={24} color={isSpeaker ? _tc.onPrimary : _tc.textPrimary} />
+            <Text style={[styles.controlLabel, isSpeaker && { color: _tc.onPrimary }]}>
               {isSpeaker ? 'Speaker' : 'Earpiece'}
             </Text>
           </TouchableOpacity>

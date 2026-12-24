@@ -55,7 +55,7 @@ function SlideVisual({ visual }: { visual: Slide['visual'] }) {
           <View style={visualStyles.shieldIconWrap}>
             <Icon name="shield-check-outline" size={80} color={_tc.primary} />
             <View style={visualStyles.shieldBadge}>
-              <Icon name="star" size={12} color={_tc.background} />
+              <Icon name="star" size={12} color={_tc.onPrimary} />
             </View>
           </View>
         </View>

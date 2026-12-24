@@ -259,7 +259,7 @@ export const LegalConsentScreen = () => {
                 accessibilityState={{ checked: active }}
                 accessibilityLabel={c.label}>
                 <View style={[styles.checkbox, active && styles.checkboxChecked]}>
-                  {active && <Icon name="check" size={16} color={_tc.background} />}
+                  {active && <Icon name="check" size={16} color={_tc.onPrimary} />}
                 </View>
                 <Text style={[styles.consentLabel, active && styles.consentLabelActive]}>
                   {c.label}

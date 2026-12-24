@@ -102,7 +102,7 @@ export const DeactivateAccountScreen = () => {
       <View style={styles.footer}>
           <TouchableOpacity style={[styles.actionBtn, isDeactivating && { opacity: 0.6 }]} activeOpacity={0.8} disabled={isDeactivating} onPress={handleDeactivate} accessibilityRole="button" accessibilityLabel={t('a11yDeactivateMyAccount', 'Deactivate My Account')}>
               {isDeactivating ? (
-                <ActivityIndicator color={_tc.background} />
+                <ActivityIndicator color={_tc.onPrimary} />
               ) : (
                 <Text style={styles.actionBtnText}>{t('deactivateBtn', 'Deactivate My Account')}</Text>
               )}

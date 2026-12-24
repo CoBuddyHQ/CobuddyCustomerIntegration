@@ -149,7 +149,7 @@ export const ResumeSessionBanner: React.FC = () => {
       </View>
       <View style={styles.ctaPill}>
         <Text style={styles.ctaText}>{awaitingCode ? 'Show code' : 'Resume'}</Text>
-        <Icon name="arrow-right" size={14} color={_tc.background} />
+        <Icon name="arrow-right" size={14} color={_tc.onPrimary} />
       </View>
     </TouchableOpacity>
   );
@@ -211,7 +211,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             borderRadius: 12,
           },
           ctaText: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontSize: 12,
             fontWeight: '700',
           },

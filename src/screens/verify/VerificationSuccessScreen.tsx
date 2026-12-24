@@ -85,7 +85,7 @@ export const VerificationSuccessScreen = () => {
           activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={isFromFlow ? t('actions.continue', 'Continue') : t('actions.startExploring', 'Start Exploring')}
         >
           <Text style={styles.btnText}>{isFromFlow ? t('actions.continue', 'Continue') : t('actions.startExploring', 'Start Exploring')}</Text>
-          <Icon name={isFromFlow ? "check" : "arrow-right"} size={20} color={_tc.background} />
+          <Icon name={isFromFlow ? "check" : "arrow-right"} size={20} color={_tc.onPrimary} />
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -167,7 +167,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             gap: 10,
           },
           btnText: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontSize: 17,
             fontWeight: 'bold',
             letterSpacing: 0.5,

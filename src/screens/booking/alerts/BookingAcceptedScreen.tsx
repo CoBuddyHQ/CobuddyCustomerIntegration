@@ -196,12 +196,12 @@ export const BookingAcceptedScreen = ({ route }: { route: any }) => {
             accessibilityRole="button"
             accessibilityLabel={`Pay Now ${bookingData.amount}`}
           >
-            <Icon name="credit-card-outline" size={20} color={_tc.background} />
+            <Icon name="credit-card-outline" size={20} color={_tc.onPrimary} />
             <Text style={styles.primaryBtnText}>Pay Now ({bookingData.amount})</Text>
           </TouchableOpacity>
         ) : (
           <TouchableOpacity style={styles.primaryBtn} onPress={handleMessage} disabled={!bookingData.companionId} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={t('a11yChat', 'Chat')}>
-            <Icon name="chat" size={20} color={_tc.background} />
+            <Icon name="chat" size={20} color={_tc.onPrimary} />
             <Text style={styles.primaryBtnText}>{t('messageCompanion', 'Message {{name}}', { name: bookingData.companionName })}</Text>
           </TouchableOpacity>
         )}
@@ -263,7 +263,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             marginTop: -8
           },
           primaryBtn: { backgroundColor: _tc.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, shadowColor: _tc.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
-          primaryBtnText: { color: _tc.background, fontSize: 16, fontWeight: 'bold' },
+          primaryBtnText: { color: _tc.onPrimary, fontSize: 16, fontWeight: 'bold' },
           secondaryBtn: { height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: _tc.primary, backgroundColor: 'rgba(212, 175, 55, 0.05)' },
           secondaryBtnText: { color: _tc.primary, fontSize: 16, fontWeight: 'bold' },
         });

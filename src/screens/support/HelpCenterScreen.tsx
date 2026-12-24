@@ -133,7 +133,7 @@ export const HelpCenterScreen = () => {
                             }} accessibilityRole="button" accessibilityLabel={cat.title}
                         >
                             <View style={[styles.iconCircle, isSelected && styles.iconCircleActive]}>
-                                <Icon name={cat.icon} size={24} color={isSelected ? _tc.background : _tc.primary} />
+                                <Icon name={cat.icon} size={24} color={isSelected ? _tc.onPrimary : _tc.primary} />
                             </View>
                             <Text style={[styles.gridTitle, isSelected && styles.gridTitleActive]}>{cat.title}</Text>
                         </TouchableOpacity>
@@ -187,7 +187,7 @@ export const HelpCenterScreen = () => {
                     activeOpacity={0.8}
                     onPress={() => { const nav = navigation as unknown as { navigate: (route: string, params?: unknown) => void }; nav.navigate('MainTabNavigator', { screen: 'ChatTab', params: { screen: 'ConciergeChatScreen', initial: false } }); }} accessibilityRole="button" accessibilityLabel={t('a11yChatNow', 'Chat Now')}
                 >
-                    <Icon name="message-text-outline" size={20} color={_tc.background} />
+                    <Icon name="message-text-outline" size={20} color={_tc.onPrimary} />
                     <Text style={styles.chatBtnText}>{t('chatNow', 'Chat Now')}</Text>
                 </TouchableOpacity>
             </View>
@@ -236,5 +236,5 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           contactTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 4 },
           contactSub: { fontSize: 13, color: _tc.textSecondary, lineHeight: 18 },
           chatBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: _tc.primary, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 20, gap: 6 },
-          chatBtnText: { fontSize: 14, fontWeight: 'bold', color: _tc.background }
+          chatBtnText: { fontSize: 14, fontWeight: 'bold', color: _tc.onPrimary }
         });

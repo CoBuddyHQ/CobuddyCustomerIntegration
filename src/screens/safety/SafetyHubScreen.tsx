@@ -282,7 +282,7 @@ export const SafetyHubScreen = () => {
                     }
                 >
                     <View style={[styles.sosButtonInner, isSOSActive && styles.sosButtonInnerActive]}>
-                        <Icon name={isSOSActive ? "shield-check" : "shield-alert"} size={42} color={_tc.background} />
+                        <Icon name={isSOSActive ? "shield-check" : "shield-alert"} size={42} color={_tc.onPrimary} />
                         <Text style={styles.sosButtonText}>
                           {isSendingSos ? 'SENDING' : isHolding ? `${remainingSeconds.toFixed(1)}s` : isSOSActive ? t('sosBtnSafe', 'SAFE') : t('sosBtn', 'SOS')}
                         </Text>
@@ -510,7 +510,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
               borderWidth: 2, borderColor: _tc.hairline, 
               justifyContent: 'center', alignItems: 'center' 
           },
-          sosButtonText: { fontSize: 24, fontWeight: '900', color: _tc.background, marginTop: 4, letterSpacing: 2 },
+          sosButtonText: { fontSize: 24, fontWeight: '900', color: _tc.onPrimary, marginTop: 4, letterSpacing: 2 },
           sosSubtitle: { fontSize: 13, color: _tc.textSecondary, marginTop: 28, letterSpacing: 0.5, fontWeight: '500' },
 
           sectionHeader: { marginBottom: 12, marginTop: 16, paddingLeft: 4 },

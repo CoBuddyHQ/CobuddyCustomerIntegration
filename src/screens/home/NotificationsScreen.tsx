@@ -471,7 +471,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             color: _tc.textSecondary,
           },
           categoryChipTextActive: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontWeight: 'bold',
           },
 

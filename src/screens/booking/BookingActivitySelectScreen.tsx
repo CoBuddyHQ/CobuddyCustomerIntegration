@@ -179,7 +179,7 @@ export const BookingActivitySelectScreen = () => {
                   <Icon 
                     name={activity.icon || 'star'} 
                     size={24} 
-                    color={isSelected ? _tc.background : _tc.primary} 
+                    color={isSelected ? _tc.onPrimary : _tc.primary} 
                   />
                 </View>
                 
@@ -216,7 +216,7 @@ export const BookingActivitySelectScreen = () => {
           <Icon 
             name="arrow-right" 
             size={20} 
-            color={selectedActivityId ? _tc.background : 'rgba(255,255,255,0.4)'} 
+            color={selectedActivityId ? _tc.onPrimary : 'rgba(255,255,255,0.4)'} 
           />
         </TouchableOpacity>
       </View>
@@ -294,7 +294,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             borderRadius: 18,
             backgroundColor: _tc.primary,
           },
-          retryText: { color: _tc.background, fontWeight: '700' },
+          retryText: { color: _tc.onPrimary, fontWeight: '700' },
           card: {
             flexDirection: 'row',
             alignItems: 'center',
@@ -360,7 +360,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             backgroundColor: _tc.subtleTint,
           },
           nextBtnText: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontSize: 17,
             fontWeight: 'bold',
             letterSpacing: 0.5,

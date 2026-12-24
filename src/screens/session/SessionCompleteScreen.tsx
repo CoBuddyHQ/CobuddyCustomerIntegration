@@ -117,7 +117,7 @@ export const SessionCompleteScreen = () => {
             accessibilityRole="button"
             accessibilityLabel="Rate & Review Companion"
           >
-            <Icon name="star" size={20} color={_tc.background} style={{ marginRight: 8 }} />
+            <Icon name="star" size={20} color={_tc.onPrimary} style={{ marginRight: 8 }} />
             <Text style={styles.primaryBtnText}>Rate & Review Companion</Text>
           </TouchableOpacity>
 
@@ -170,7 +170,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
 
           footer: { width: '100%', marginTop: 30, paddingBottom: 10 },
           primaryBtn: { width: '100%', backgroundColor: _tc.primary, height: 54, borderRadius: 27, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', shadowColor: _tc.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
-          primaryBtnText: { color: _tc.background, fontSize: 16, fontWeight: 'bold' },
+          primaryBtnText: { color: _tc.onPrimary, fontSize: 16, fontWeight: 'bold' },
           secondaryBtn: { width: '100%', backgroundColor: 'transparent', height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: _tc.border, marginTop: 12 },
           secondaryBtnText: { color: _tc.textPrimary, fontSize: 15, fontWeight: '600' },
         });

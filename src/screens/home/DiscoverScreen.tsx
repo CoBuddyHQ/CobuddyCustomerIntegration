@@ -520,7 +520,7 @@ export const DiscoverScreen = () => {
             <Icon 
               name="tune-variant" 
               size={22} 
-              color={activeFilterCount > 0 ? _tc.background : _tc.textSecondary} 
+              color={activeFilterCount > 0 ? _tc.onPrimary : _tc.textSecondary} 
             />
             {activeFilterCount > 0 && (
               <View style={styles.filterBadge}>
@@ -930,7 +930,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           },
           activeChipClearAllText: {
             fontSize: 12,
-            color: '#FF6B6B',
+            color: _tc.error,
             fontWeight: '600',
           },
           searchContainer: {
@@ -980,7 +980,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             fontWeight: '500',
           },
           filterPillTextActive: {
-            color: _tc.background,
+            color: _tc.onPrimary,
             fontWeight: 'bold',
           },
           infoBar: {
@@ -1122,7 +1122,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           modalApplyBtnText: {
             fontSize: 16,
             fontWeight: 'bold',
-            color: _tc.background,
+            color: _tc.onPrimary,
           },
           
           // Custom Slider Styles

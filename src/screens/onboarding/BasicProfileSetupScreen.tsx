@@ -227,7 +227,7 @@ export const BasicProfileSetupScreen = () => {
                       <Icon name="camera-outline" size={30} color={_tc.textSecondary} />
                     </View>
                     <View style={styles.photoAddBadge}>
-                      <Icon name="plus" size={16} color={_tc.background} />
+                      <Icon name="plus" size={16} color={_tc.onPrimary} />
                     </View>
                   </>
                 ) : (

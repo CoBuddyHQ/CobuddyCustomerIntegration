@@ -270,7 +270,7 @@ export const ChatInputBar: React.FC<ChatInputBarProps> = ({ onSend }) => {
             </View>
           ) : inputText.trim().length > 0 ? (
             <TouchableOpacity style={styles.sendBtn} onPress={() => handleSend(inputText)} accessibilityRole="button" accessibilityLabel={t('a11ySendMessage', 'Send message')}>
-              <Icon name="send" size={20} color={_tc.background} />
+              <Icon name="send" size={20} color={_tc.onPrimary} />
             </TouchableOpacity>
           ) : (
             <TouchableOpacity 
@@ -367,7 +367,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             borderRadius: 12,
             backgroundColor: _tc.primary,
           },
-          retryPillText: { fontSize: 11, fontWeight: '700', color: _tc.background },
+          retryPillText: { fontSize: 11, fontWeight: '700', color: _tc.onPrimary },
           inputContainer: { 
             flexDirection: 'row', alignItems: 'center', 
             paddingHorizontal: 8, paddingVertical: 10, 
