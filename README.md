@@ -403,3 +403,11 @@ npx tsc --noEmit
 
 * **Removed Video Calling**: Set `ENABLE_VIDEO_CALL: false`, removed `FOREGROUND_SERVICE_CAMERA` and `camera` FGS type from `AndroidManifest.xml`/`CallForegroundService.kt`, removed `<RTCView>` / camera toggle / flip / audio→video upgrade modal from `VoiceCallScreen.tsx`, removed Video Call button from `CompanionChatScreen.tsx`, and simplified `customerCallManager.ts` + `ActiveCallBanner.tsx` to voice-only while retaining **all audio calling fixes and notification `Return`/`Hang Up` actions**.
 * **Published**: [v1.0.51](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.51) (run `50755154072` **success**, `0d4f8f5`, ARM64 `44.73 MB` / x86_64 `49.23 MB` / Universal `130.83 MB`) · Paired Companion: [v1.0.105](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.105) (run `50755164094` **success**, `40b7d9d`) · Azure deploys: Customer `50755133894`, Companion `50755142639` (**success**).
+
+---
+
+## 19. December 24, 2026 (Local / Unpushed) — Razorpay Test Mode Checkout & Bypass Removal
+
+* **Status**: Implemented & verified locally (**not pushed to `main` and no new APK published yet** — production remains at `v1.0.51` until valid Test Mode backend credentials and device QA are completed).
+* **`PaymentScreen.tsx` & `AddMoneyScreen.tsx`**: Added prominent **`TEST MODE – NO REAL CHARGE`** banner, removed `handleDemoPay` / `handleDemoTopup` / `confirmBookingPayment` / `simulated_signature` direct bypasses, displayed supported **UPI / Credit & Debit Card / Net Banking** methods with official Razorpay test values, added **Test Mode QR Demo Notice Modal** (`DEMO ONLY – NO REAL DEBIT`), paise-accurate price-drift check, **Cancel Attempt** (`markOrderFailed`), **Retry Pay**, **Check Payment Status**, **Reopen Checkout**, `paymentId`/method receipt display, and `cobuddy://payment/result` deep-link handler (`AndroidManifest.xml`).
+* **Verification**: `tsc --noEmit` (`0`), payment Jest (**6/6 suites incl. `_worktrees`, 28/28 tests PASS**). Live Sandbox Checkout on Android emulator/phone awaits valid Razorpay Test Mode keys in local backend `.env` (existing local key pair returns `401 Authentication failed`), Docker/DB startup, and a connected device/emulator.

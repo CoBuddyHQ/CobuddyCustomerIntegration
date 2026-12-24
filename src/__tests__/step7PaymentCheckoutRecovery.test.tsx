@@ -117,7 +117,7 @@ describe('Step 7: PaymentScreen real checkout, double-tap guard & reopen recover
     expect(extractText(tree.toJSON())).toContain('CB-9X2M4K7P');
 
     const payBtn = tree.root.find(
-      (n) => typeof n.props?.onPress === 'function' && /Pay\s+₹/i.test(String(n.props.accessibilityLabel || '')),
+      (n) => typeof n.props?.onPress === 'function' && /Pay Now\s+₹/i.test(String(n.props.accessibilityLabel || '')),
     );
 
     // Double-tap concurrently — must only execute createBookingOrder ONCE
@@ -194,54 +194,39 @@ describe('Step 7: PaymentScreen real checkout, double-tap guard & reopen recover
     });
   });
 
-  it('completes staging demo payment via confirmBookingPayment without double-submission', async () => {
+  it('shows TEST MODE – NO REAL CHARGE banner, disables Demo Pay bypass, opens QR demo notice, and cancels pending attempts cleanly', async () => {
     adminValues.configLoaded = true;
-    adminValues.features.simulatedPayments = true;
-    const getBookingSpy = jest
-      .spyOn(bookingApi, 'getBooking')
-      .mockResolvedValueOnce({
-        id: 'bk-pay-1',
-        bookingRef: 'CB-DEMO1234',
-        companionId: 'comp-1',
-        companionName: 'QA Buddy',
-        activityName: 'Coffee',
-        status: 'accepted',
-        paymentStatus: 'pending',
-        totalAmount: 1000,
-        pricing: { durationHours: 1, baseRate: 800, baseTotal: 800, platformFee: 80, taxAmount: 120, totalAmount: 1000 },
-      } as any)
-      .mockResolvedValueOnce({
-        id: 'bk-pay-1',
-        bookingRef: 'CB-DEMO1234',
-        companionId: 'comp-1',
-        companionName: 'QA Buddy',
-        activityName: 'Coffee',
-        status: 'accepted',
-        paymentStatus: 'pending',
-        totalAmount: 1000,
-        pricing: { durationHours: 1, baseRate: 800, baseTotal: 800, platformFee: 80, taxAmount: 120, totalAmount: 1000 },
-      } as any)
-      .mockResolvedValueOnce({
-        id: 'bk-pay-1',
-        bookingRef: 'CB-DEMO1234',
-        companionId: 'comp-1',
-        companionName: 'QA Buddy',
-        activityName: 'Coffee',
-        status: 'confirmed',
-        paymentStatus: 'completed',
-        totalAmount: 1000,
-        pricing: { durationHours: 1, baseRate: 800, baseTotal: 800, platformFee: 80, taxAmount: 120, totalAmount: 1000 },
-      } as any);
+    (adminValues as any).paymentMode = 'test';
+    (adminValues.features as any).testModePayments = true;
+    adminValues.features.simulatedPayments = false;
 
-    jest
-      .spyOn(paymentApi, 'getLatestBookingOrder')
-      .mockResolvedValue({ bookingId: 'bk-pay-1', bookingStatus: 'accepted', paymentStatus: 'pending', totalAmount: 1000, order: null });
+    jest.spyOn(bookingApi, 'getBooking').mockResolvedValue({
+      id: 'bk-pay-1',
+      bookingRef: 'CB-TEST1234',
+      companionId: 'comp-1',
+      companionName: 'QA Buddy',
+      activityName: 'Coffee',
+      status: 'accepted',
+      paymentStatus: 'pending',
+      totalAmount: 1000,
+      pricing: { durationHours: 1, baseRate: 800, baseTotal: 800, platformFee: 80, taxAmount: 120, totalAmount: 1000 },
+    } as any);
 
-    const confirmSpy = jest.spyOn(paymentApi, 'confirmBookingPayment').mockResolvedValue({
-      success: true,
-      message: 'Booking confirmed via staging simulated payment bypass',
-      bookingStatus: 'confirmed',
+    jest.spyOn(paymentApi, 'getLatestBookingOrder').mockResolvedValue({
+      bookingId: 'bk-pay-1',
+      bookingStatus: 'accepted',
+      paymentStatus: 'pending',
+      paymentMode: 'test',
+      totalAmount: 1000,
+      order: { orderId: 'order_open_1', status: 'created', amount: 1000, currency: 'INR', isTestMode: true },
     });
+
+    const markFailedSpy = jest.spyOn(paymentApi, 'markOrderFailed').mockResolvedValue({
+      orderId: 'order_open_1',
+      status: 'failed',
+      failureReason: 'Cancelled by customer before completion',
+    });
+    const confirmBypassSpy = jest.spyOn(paymentApi, 'confirmBookingPayment');
 
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
@@ -249,21 +234,32 @@ describe('Step 7: PaymentScreen real checkout, double-tap guard & reopen recover
       await flushPromises();
     });
 
-    const demoBtn = tree.root.find(
-      (n) => typeof n.props?.onPress === 'function' && n.props.accessibilityLabel === 'Demo Pay (No Real Charge)',
-    );
+    const text = extractText(tree.toJSON());
+    expect(text).toContain('TEST MODE – NO REAL CHARGE');
+    expect(text).toContain('success@razorpay');
+    expect(text).toContain('4111 1111 1111 1111');
+    expect(text).not.toContain('Demo Pay (Staging');
+    expect(confirmBypassSpy).not.toHaveBeenCalled();
 
+    // Open QR demo notice modal
+    const qrBtn = tree.root.find(
+      (n) => typeof n.props?.onPress === 'function' && n.props.accessibilityLabel === 'View QR payment test notice',
+    );
     await act(async () => {
-      const p1 = demoBtn.props.onPress();
-      const p2 = demoBtn.props.onPress();
-      await Promise.all([p1, p2]);
+      qrBtn.props.onPress();
+    });
+    expect(extractText(tree.toJSON())).toContain('DEMO ONLY – NO REAL DEBIT');
+
+    // Cancel pending attempt -> calls markOrderFailed and surfaces Retry Pay
+    const cancelBtn = tree.root.find(
+      (n) => typeof n.props?.onPress === 'function' && extractText(n).includes('Cancel Attempt'),
+    );
+    await act(async () => {
+      await cancelBtn.props.onPress();
       await flushPromises();
     });
-
-    expect(confirmSpy).toHaveBeenCalledTimes(1);
-    expect(confirmSpy).toHaveBeenCalledWith('bk-pay-1');
-    expect(getBookingSpy).toHaveBeenCalledTimes(3);
-    expect(extractText(tree.toJSON())).toContain('Payment successful');
+    expect(markFailedSpy).toHaveBeenCalledWith('order_open_1', 'Cancelled by customer before completion');
+    expect(extractText(tree.toJSON())).toContain('Retry Pay');
 
     await act(async () => {
       tree.unmount();

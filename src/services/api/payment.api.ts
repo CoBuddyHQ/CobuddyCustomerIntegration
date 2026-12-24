@@ -14,6 +14,9 @@ export interface RazorpayOrder {
   description?: string;
   receipt?: string;
   reused?: boolean;
+  isTestMode?: boolean;
+  mode?: 'test' | 'live';
+  testModeLabel?: string | null;
   checkoutPath?: string;
 }
 
@@ -21,6 +24,7 @@ export interface LatestBookingOrderResponse {
   bookingId: string;
   bookingStatus: string;
   paymentStatus: string;
+  paymentMode?: 'test' | 'live' | string | null;
   totalAmount: number;
   order: {
     orderId: string;
@@ -29,6 +33,9 @@ export interface LatestBookingOrderResponse {
     status: string;
     amount: number;
     currency: string;
+    isTestMode?: boolean;
+    paymentMethod?: string | null;
+    failureReason?: string | null;
     createdAt?: string;
     updatedAt?: string;
   } | null;
@@ -103,8 +110,14 @@ export const getLatestBookingOrder = async (bookingId: string): Promise<LatestBo
   return res.data;
 };
 
-export const markOrderFailed = async (orderId: string): Promise<{ orderId: string; status: string }> => {
-  const res = await apiClient.post<{ orderId: string; status: string }>(`/payments/order/${orderId}/mark-failed`);
+export const markOrderFailed = async (
+  orderId: string,
+  reason?: string,
+): Promise<{ orderId: string; status: string; failureReason?: string }> => {
+  const res = await apiClient.post<{ orderId: string; status: string; failureReason?: string }>(
+    `/payments/order/${orderId}/mark-failed`,
+    reason ? { reason } : undefined,
+  );
   return res.data;
 };
 
