@@ -610,7 +610,7 @@ export const EditProfileScreen = () => {
                 textAlignVertical="top"
               />
               <Text style={styles.helperText}>
-                {form.bio.length}/300 characters
+                {form.bio.trim().length > 0 && form.bio.trim().length < 10 ? `Minimum 10 characters recommended (${10 - form.bio.trim().length} more) · ` : ''}{form.bio.length}/300 characters · {form.bio.trim() ? form.bio.trim().split(/\s+/).length : 0} words
               </Text>
             </View>
 

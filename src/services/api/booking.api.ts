@@ -41,6 +41,13 @@ export interface Booking {
   cancellationReason?: string;
   declineReason?: string;
   paymentStatus?: string;
+  paymentMode?: string | null;
+  creditPaidAmount?: number;
+  creditPaidBucket?: 'paid' | 'promo' | 'test' | null;
+  refundMethod?: 'original_payment' | 'cobuddy_credits' | null;
+  refundStatus?: 'none' | 'pending' | 'processing' | 'completed' | 'failed' | null;
+  refundAmount?: number;
+  refundId?: string | null;
   sessionPassCode?: string | null;
   counterOffer?: {
     proposedDate?: string;
@@ -97,8 +104,63 @@ export interface BookingPriceQuote {
   totalAmount: number;
 }
 
+export interface RefundQuoteMethod {
+  id: 'original_payment' | 'cobuddy_credits';
+  label: string;
+  description: string;
+  processingTime: string;
+  requiresConsent: boolean;
+  isTestMode: boolean;
+  enabled: boolean;
+  disabledReason: string | null;
+}
+
+export interface RefundQuote {
+  bookingId: string;
+  status: string;
+  paymentStatus: string;
+  paymentMode: string | null;
+  isPaid: boolean;
+  currency: string;
+  totalAmount: number;
+  hoursBeforeStart: number;
+  refundPercent: number;
+  policyApplied: string;
+  refundableAmount: number;
+  cancellationFee: number;
+  paidWithCredits: boolean;
+  creditPaidAmount: number;
+  creditPaidBucket: 'paid' | 'promo' | 'test' | null;
+  alreadyRefunded: boolean;
+  refundStatus: string;
+  refundMethod: 'original_payment' | 'cobuddy_credits' | null;
+  refundId: string | null;
+  creditRefundMode: 'live' | 'demo' | 'disabled';
+  defaultRefundMethod: 'original_payment' | 'cobuddy_credits';
+  availableMethods: RefundQuoteMethod[];
+}
+
 export interface CancelBookingRequest {
   reason: string;
+  refundMethod?: 'original_payment' | 'cobuddy_credits';
+  refundCreditConsent?: boolean;
+}
+
+export interface CancelBookingResponse extends Booking {
+  cancellationSummary?: {
+    hoursBeforeStart: number;
+    refundPercent: number;
+    refundAmount: number;
+    cancellationFee?: number;
+    refundMethod?: 'original_payment' | 'cobuddy_credits' | null;
+    refundStatus?: string;
+    refundId?: string | null;
+    refundRetryable?: boolean;
+    providerError?: string | null;
+    creditBucket?: 'paid' | 'promo' | 'test' | null;
+    isTestMode?: boolean;
+    policyApplied: string;
+  };
 }
 
 export interface ModifyBookingRequest {
@@ -229,9 +291,23 @@ export const getBooking = async (id: string): Promise<Booking> => {
   return res.data;
 };
 
+// ─── Get refund quote preview ─────────────────────────────────────────────────
+export const getRefundQuote = async (id: string): Promise<RefundQuote> => {
+  const res = await apiClient.get<RefundQuote>(`/bookings/${id}/refund-quote`);
+  return res.data;
+};
+
 // ─── Cancel booking ───────────────────────────────────────────────────────────
-export const cancelBooking = async (id: string, data: CancelBookingRequest): Promise<Booking> => {
-  const res = await apiClient.patch<Booking>(`/bookings/${id}/cancel`, data);
+export const cancelBooking = async (id: string, data: CancelBookingRequest): Promise<CancelBookingResponse> => {
+  const res = await apiClient.patch<CancelBookingResponse>(`/bookings/${id}/cancel`, data);
+  return res.data;
+};
+
+// ─── Retry pending provider refund ────────────────────────────────────────────
+export const retryBookingRefund = async (
+  id: string,
+): Promise<{ success: boolean; bookingId: string; refundId: string; refundStatus: string; refundAmount: number; isTestMode: boolean }> => {
+  const res = await apiClient.post(`/bookings/${encodeURIComponent(id)}/retry-refund`, {});
   return res.data;
 };
 

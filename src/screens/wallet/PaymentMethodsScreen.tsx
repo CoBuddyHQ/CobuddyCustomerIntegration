@@ -126,7 +126,7 @@ export const PaymentMethodsScreen = () => {
                 </View>
                 <View style={styles.securityMeta}>
                     <Text style={styles.securityTitle}>{t('secureTitle', 'Saved Payment Methods')}</Text>
-                    <Text style={styles.securitySub}>{t('secureDesc', 'Tap any saved method to make it your default, or add a card or UPI ID below.')}</Text>
+                    <Text style={styles.securitySub}>Saved cards and UPI handles are for booking payments only (bank linking and withdrawals are disabled). Full tokenization runs inside official Razorpay Checkout.</Text>
                 </View>
             </View>
         ) : null}

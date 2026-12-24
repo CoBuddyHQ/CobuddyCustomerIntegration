@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { buildGoogleMapsDirectionsUrl } from '../../utils/mapsDirections';
+import { LiveBookingMapCard } from '../../components/map/LiveBookingMapCard';
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar, ScrollView, Linking, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -78,10 +79,11 @@ export const SessionReminderScreen = () => {
             <Text style={styles.detailText}>{venue || t('venueNotSet', 'Venue TBD')}</Text>
           </View>
           
-          <View style={styles.mapPlaceholder}>
-            <Icon name="map-outline" size={40} color={_tc.textSecondary} />
-            <Text style={{color: _tc.textSecondary, marginTop: 8}}>{t('mapPlaceholder', 'Map View Placeholder')}</Text>
-          </View>
+          <LiveBookingMapCard
+  venueCoord={typeof (route.params as any)?.latitude === 'number' && typeof (route.params as any)?.longitude === 'number' ? { latitude: (route.params as any).latitude, longitude: (route.params as any).longitude } : null}
+  venueLabel={venue || t('venueNotSet', 'Venue TBD')}
+  height={190}
+/>
 
           <TouchableOpacity
             style={styles.secondaryBtn}

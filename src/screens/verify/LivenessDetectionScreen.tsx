@@ -1,87 +1,238 @@
-import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
+import React, { useEffect, useState, useCallback } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { theme } from '../../theme';
+import { RootStackParamList } from '../../types/navigation';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { FlowTracker } from '../../services/flowTracker';
-import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
+import * as kycApi from '../../services/api/kyc.api';
+import { captureFrontSelfie } from '../../utils/mediaPicker';
+import {
+  resolveBackendLivenessOutcome,
+  type LivenessChallengeId,
+} from '../../utils/livenessGuide';
+import { LivenessOverlay } from '../../components/kyc/LivenessOverlay';
+import { extractErrorDetails } from '../../utils/errorHandler';
+import { useThemeColors, useThemedStyles, type ThemeColors } from '../../theme/colors';
+
+const INITIAL_CHALLENGES: LivenessChallengeId[] = [
+  'look_straight',
+  'turn_left',
+  'turn_right',
+  'look_up',
+  'blink',
+  'hold_center',
+];
 
 export const LivenessDetectionScreen = () => {
-    const { colors: _tc, isDark: _isDark } = useThemeColors();
-    const styles = useThemedStyles(_create_styles);
+  const { colors: _tc, isDark: _isDark } = useThemeColors();
+  const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('verify.liveness');
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
+
+  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [challenges, setChallenges] = useState<LivenessChallengeId[]>(INITIAL_CHALLENGES);
+  const [stepIdx, setStepIdx] = useState(0);
+  const [selfieUri, setSelfieUri] = useState<string | null>(null);
+  const [status, setStatus] = useState<'idle' | 'guiding' | 'submitting' | 'manual_review' | 'verified' | 'retake'>('idle');
+  const [message, setMessage] = useState<string>('');
+  const [isSandbox, setIsSandbox] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     FlowTracker.saveActiveScreen('LivenessDetectionScreen');
   }, []);
 
+  const handleStart = useCallback(async () => {
+    if (!consentAccepted || busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const session = await kycApi.startLivenessSession(true);
+      setIsSandbox(Boolean(session.isSandbox));
+      if (Array.isArray(session.challenges) && session.challenges.length > 0) {
+        setChallenges(session.challenges);
+      }
+      setStepIdx(0);
+      setStatus('guiding');
+
+      const capture = await captureFrontSelfie({ quality: 0.9 });
+      if (capture.cancelled) {
+        setStatus('idle');
+        return;
+      }
+      if (!capture.asset?.uri) {
+        setStatus('retake');
+        setMessage(
+          capture.error ||
+            'Front-facing camera is unavailable. Rear camera fallback is disabled.',
+        );
+        return;
+      }
+
+      setSelfieUri(capture.asset.uri);
+      setStatus('submitting');
+      setStepIdx(Math.max((session.challenges?.length || 1) - 1, 0));
+
+      const res = await kycApi.verifyLivenessSelfie({
+        localUri: capture.asset.uri,
+        sessionId: session.sessionId,
+        nonce: session.nonce,
+        consentAccepted: true,
+      });
+      const outcome = resolveBackendLivenessOutcome(res);
+      setIsSandbox(Boolean(res.isSandbox));
+      setMessage(res.message);
+      setStatus(
+        outcome === 'verified'
+          ? 'verified'
+          : outcome === 'retake_required'
+            ? 'retake'
+            : 'manual_review',
+      );
+    } catch (err) {
+      const details = extractErrorDetails(err);
+      setStatus('retake');
+      setMessage(details.displayText);
+      Alert.alert('Liveness Check Failed', details.displayText);
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, consentAccepted]);
+
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
       <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => smartGoBack()}
-          accessibilityRole="button"
-          accessibilityLabel={t('a11yGoBack', 'Go back')}
-        >
+        <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
           <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('step3of3', 'Step 3 of 3')}</Text>
         <View style={styles.headerSpacer} />
       </View>
-      <View style={styles.content}>
-        <Icon name="camera-off" size={72} color={_tc.textSecondary} />
-        <Text style={styles.title}>{t('livenessCheck', 'Liveness Check')}</Text>
-        <Text style={styles.message}>
-          {t(
-            'liveness.unavailable',
-            'Liveness verification is unavailable in this app build. No video was captured or submitted.',
-          )}
+
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Text style={styles.title}>{t('livenessCheck', 'Active Liveness Check')}</Text>
+        <Text style={styles.subtitle}>
+          Bound to a single-use server verification session. Captures one front-camera selfie — never accepts gallery files, replays, or rear-camera captures.
         </Text>
-      </View>
+
+        {isSandbox ? (
+          <View style={styles.sandboxBadge}>
+            <Text style={styles.sandboxText}>SANDBOX / MANUAL REVIEW ONLY — Not production approved</Text>
+          </View>
+        ) : null}
+
+        <LivenessOverlay
+          challenges={challenges}
+          currentIndex={stepIdx}
+          previewUri={selfieUri}
+          status={status}
+          mirrorPreview
+          helperText={
+            status === 'manual_review'
+              ? 'Selfie received · Pending liveness review'
+              : status === 'verified'
+                ? 'Server confirmed liveness'
+                : status === 'retake'
+                  ? message || 'Retake required'
+                  : undefined
+          }
+        />
+
+        <TouchableOpacity
+          style={[styles.consentBox, consentAccepted && styles.consentBoxActive]}
+          onPress={() => setConsentAccepted((prev) => !prev)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: consentAccepted }}
+        >
+          <Icon
+            name={consentAccepted ? 'checkbox-marked' : 'checkbox-blank-outline'}
+            size={22}
+            color={consentAccepted ? _tc.primary : _tc.textSecondary}
+          />
+          <Text style={styles.consentText}>
+            I consent to a single encrypted front-camera selfie for server-verified liveness & anti-spoofing review. Age 18+ eligibility is calculated strictly from verified ID DOB.
+          </Text>
+        </TouchableOpacity>
+
+        {message ? (
+          <View style={[styles.msgCard, status === 'verified' ? styles.msgOk : status === 'retake' ? styles.msgErr : styles.msgWarn]}>
+            <Text style={styles.msgText}>{message}</Text>
+            {status === 'retake' ? (
+              <TouchableOpacity onPress={() => Linking.openSettings().catch(() => {})} accessibilityRole="button" style={{ marginTop: 6 }}>
+                <Text style={styles.settingsLink}>Open Camera Settings</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
+
+        {status === 'verified' || status === 'manual_review' ? (
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={() => navigation.navigate('VerificationProcessingScreen')}
+            accessibilityRole="button"
+          >
+            <Text style={styles.primaryBtnText}>
+              {status === 'verified' ? 'Continue' : 'Continue (Review Pending)'}
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={[styles.primaryBtn, (!consentAccepted || busy) && { opacity: 0.5 }]}
+            disabled={!consentAccepted || busy}
+            onPress={() => void handleStart()}
+            accessibilityRole="button"
+          >
+            {busy ? (
+              <ActivityIndicator color={_tc.background} />
+            ) : (
+              <Text style={styles.primaryBtnText}>
+                {status === 'retake' ? 'Retry Front-Camera Check' : consentAccepted ? 'Start Liveness Check' : 'Accept Consent to Start'}
+              </Text>
+            )}
+          </TouchableOpacity>
+        )}
+      </ScrollView>
     </SafeAreaView>
   );
 };
 
-const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
-          root: { flex: 1, backgroundColor: _tc.background },
-          header: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: 16,
-            paddingVertical: 12,
-          },
-          backBtn: { padding: 8 },
-          headerTitle: {
-            color: _tc.textSecondary,
-            fontSize: 14,
-            fontWeight: '600',
-            letterSpacing: 1,
-            textTransform: 'uppercase',
-          },
-          headerSpacer: { width: 40 },
-          content: {
-            flex: 1,
-            padding: 24,
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 20,
-          },
-          title: {
-            color: _tc.textPrimary,
-            fontSize: 26,
-            fontWeight: '700',
-            textAlign: 'center',
-          },
-          message: {
-            color: _tc.textSecondary,
-            fontSize: 16,
-            lineHeight: 24,
-            textAlign: 'center',
-          },
-        });
+const _create_styles = (_tc: ThemeColors) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: _tc.background },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12 },
+    backBtn: { padding: 8 },
+    headerTitle: { color: _tc.textSecondary, fontSize: 13, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase' },
+    headerSpacer: { width: 40 },
+    content: { padding: 20, alignItems: 'center', gap: 14, paddingBottom: 36 },
+    title: { color: _tc.textPrimary, fontSize: 23, fontWeight: '700', textAlign: 'center' },
+    subtitle: { color: _tc.textSecondary, fontSize: 13, lineHeight: 19, textAlign: 'center' },
+    sandboxBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(245,158,11,0.14)', borderWidth: 1, borderColor: 'rgba(245,158,11,0.35)' },
+    sandboxText: { fontSize: 11, fontWeight: '700', color: _tc.warning },
+    consentBox: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: _tc.border, backgroundColor: _tc.surface, width: '100%' },
+    consentBoxActive: { borderColor: _tc.primary, backgroundColor: 'rgba(212,175,55,0.08)' },
+    consentText: { flex: 1, fontSize: 12, lineHeight: 17, color: _tc.textSecondary },
+    msgCard: { width: '100%', padding: 12, borderRadius: 12, borderWidth: 1 },
+    msgOk: { borderColor: _tc.success, backgroundColor: 'rgba(16,185,129,0.12)' },
+    msgWarn: { borderColor: _tc.warning, backgroundColor: 'rgba(245,158,11,0.12)' },
+    msgErr: { borderColor: _tc.error, backgroundColor: 'rgba(239,68,68,0.12)' },
+    msgText: { color: _tc.textPrimary, fontSize: 12, lineHeight: 17 },
+    settingsLink: { color: _tc.primary, fontSize: 13, fontWeight: '700' },
+    primaryBtn: { width: '100%', paddingVertical: 15, borderRadius: 100, backgroundColor: _tc.primary, alignItems: 'center', justifyContent: 'center' },
+    primaryBtnText: { color: _tc.background, fontSize: 15, fontWeight: '700' },
+  });

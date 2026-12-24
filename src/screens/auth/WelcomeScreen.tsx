@@ -2,6 +2,7 @@ import React, { useRef, useEffect } from 'react';
 import {
   View,
   Text,
+  Image,
   StyleSheet,
   Animated,
   Dimensions,
@@ -57,7 +58,7 @@ export const WelcomeScreen = () => {
         {/* Hero */}
         <Animated.View style={[styles.hero, { opacity: heroOpacity, transform: [{ translateY: heroY }] }]}>
           <View style={styles.heroImageBox}>
-            <Icon name="account-group-outline" size={72} color={_tc.primary} style={styles.heroGlyph} />
+            <Image source={require('../../assets/images/welcome-hero.jpg')} style={styles.heroImage} resizeMode="cover" accessibilityLabel="KoBuddy verified social meetup illustration" />
             <View style={styles.heroOverlay} />
           </View>
 
@@ -117,21 +118,22 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           hero: { flex: 1, justifyContent: 'flex-end', paddingBottom: 20 },
           heroImageBox: {
             height: SCREEN_H * 0.36,
-            backgroundColor: _tc.surface,
+            backgroundColor: '#0B0E17',
             borderRadius: 24,
             borderWidth: 1,
-            borderColor: _tc.hairline,
+            borderColor: 'rgba(212,175,55,0.32)',
             alignItems: 'center',
             justifyContent: 'center',
             marginBottom: 24,
             overflow: 'hidden',
           },
+          heroImage: { width: '100%', height: '100%' },
           heroGlyph: { opacity: 0.18 },
           heroOverlay: {
             position: 'absolute',
             bottom: 0, left: 0, right: 0,
-            height: '60%',
-            backgroundColor: _tc.glassBg,
+            height: '18%',
+            backgroundColor: 'rgba(11,14,23,0.28)',
           },
           overline: {
             fontSize: 10,

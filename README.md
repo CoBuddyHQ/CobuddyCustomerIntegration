@@ -411,3 +411,51 @@ npx tsc --noEmit
 * **Published**: [v1.0.52](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.52) (run `51619659265` **success**, `03aecd0`, ARM64 `44.72 MB` / x86_64 `49.23 MB` / Universal `130.83 MB`) · Paired Companion: [v1.0.106](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.106) (run `51619672184` **success**, `cc28d57`) · Azure deploys: Customer `51620590339` (`d91bac6`), Companion `51620858805` (`a47527e`).
 * **`PaymentScreen.tsx` & `AddMoneyScreen.tsx`**: Added prominent **`TEST MODE – NO REAL CHARGE`** banner, removed direct `Demo Pay` / `Demo Top-up` / `simulated_signature` bypasses, displayed supported **UPI / Card / Net Banking** methods with official Razorpay test values, added **Test Mode QR Demo Notice Modal** (`DEMO ONLY – NO REAL DEBIT`), paise-accurate price-drift check, **Cancel Attempt** (`markOrderFailed`), **Retry Pay**, **Check Payment Status**, **Reopen Checkout**, `paymentId`/method receipt display, and `cobuddy://payment/result` deep-link handler (`AndroidManifest.xml`).
 * **Verification**: `tsc --noEmit` (`0`), payment Jest **6/6 suites (28/28 tests) PASS**, CI build **success**.
+
+---
+
+## 20. December 24, 2026 (Local / Unpushed) — Live Booking Map, Places Search & Safe Auto-Stop
+
+* **Server Proxy & Map Card (`src/services/api/maps.api.ts`, `src/components/map/LiveBookingMapCard.tsx`)**: Zero native Android SDK dependency (honest demo compatibility). Carto slippy map with venue pin, live assigned companion marker, route polyline, distance/ETA, zoom/recenter, loading/offline/permission-denied/stale/quota fallbacks, and official Google Maps URL navigation.
+* **Screens (`LocationSelectionScreen.tsx`, `SessionReminderScreen.tsx`, `ActiveSessionScreen.tsx`, `chatSocket.service.ts`, `authStore.ts`)**: Replaced fake `setTimeout` GPS mock with real `LocationModule` + Geocoding v4 reverse lookup + Places (New) autocomplete (graceful local fallback on 429/offline), wired `join_booking_location` room updates + cached route calc, and explicit `LocationModule.stopWatch()` on logout.
+* **Verification**: `tsc --noEmit` (`0`), Jest **4/4 suites (6/6 tests) PASS**. Kept **local / unpushed**.
+
+
+---
+
+## 21. December 24, 2026 (Local / Unpushed) — CoBuddy Credits (Booking-Only) & Choose Refund Method UI
+
+* **Withdrawals Removed (`MainTabNavigator.tsx`, `types/navigation/index.ts`, `wallet.api.ts`, `services/api/index.ts`, `config/adminValues.ts`)**: Removed `WithdrawMoneyScreen`, `WithdrawalMethodsScreen`, and `AddBankAccountScreen` files, routes, types, and client withdrawal API helpers; defaulted `features.withdrawalsEnabled = false`.
+* **CoBuddy Credits Wallet (`WalletScreen.tsx`, `AddMoneyScreen.tsx`, `TransactionHistoryScreen.tsx`, `TransactionDetailScreen.tsx`, `HelpCenterScreen.tsx`)**: Renamed wallet to **CoBuddy Credits** with **BOOKING-ONLY CREDITS** badge, separated **Paid / Promo / Test / Demo** buckets, removed Withdraw button, added `TEST / DEMO MODE — NO REAL CHARGE` top-up banner, labeled historical `'withdrawal'` rows read-only as `Legacy Withdrawal (Historical)`, and displayed credit bucket / mode tags.
+* **Choose Refund Method & Pay with Credits (`CancelBookingScreen.tsx`, `PaymentScreen.tsx`, `booking.api.ts`)**: Added `getRefundQuote` preview showing policy tier, amount paid, cancellation fee, refundable amount, processing time, **Original Payment Method (Default)**, and optional **Instant CoBuddy Credits** with explicit consent checkbox (`DEMO ONLY` in non-prod) plus final confirmation summary and server `refundStatus`/`refundId` result. Wired **Pay with CoBuddy Credits** on `PaymentScreen` with non-blocking credits fetch, separated `Paid` / `Promo` / `Test` buckets (hides `Test` on live bookings), insufficient-balance guard, and double-tap lock.
+* **Verification**: `tsc --noEmit` exit `0`; active-repo Jest **46/46 suites (166/166 tests) PASS** (`41/41` non-payment suites `146/146` + `5/5` targeted payment/credits suites `20/20`, including `customerCreditsAndRefunds.test.tsx` `4/4`). Kept **local / unpushed**; Companion Earnings withdrawal untouched.
+
+
+---
+
+## 22. December 24, 2026 (Local / Unpushed) — Audit Fixes: Refund Retry UI, Tip Checkout, Safety Share, Tokenization Copy & Jest Cleanup
+
+* **Refund Pending / Retry UI (`BookingDetailScreen.tsx`, `CancelBookingScreen.tsx`, `booking.api.ts`)**: Added Refund Status card with `Retry Refund` button (`POST /bookings/:id/retry-refund`) for `pending_retry` / `failed` refunds and honest `Booking Cancelled — Refund Pending` confirmation message.
+* **Razorpay Tip Checkout (`TipGratuityScreen.tsx`, `payment.api.ts`)**: Replaced unconfigured direct tip call with `createTipOrder()` → official Razorpay hosted checkout (`TEST MODE` disclosure) + `AppState` order-status verification on resume.
+* **Tokenization Honesty & Safety Actions (`AddPaymentMethodScreen.tsx`, `PaymentMethodsScreen.tsx`, `SafetyHubScreen.tsx`)**: Clarified cards/UPI are tokenized inside official Razorpay Checkout (no bank linking/withdrawals); replaced dead location alert with manual phone `Share.share()` Google Maps pin sharing + direct **Call 112 (Emergency Services)** dialer button (`tel:112`).
+* **Jest Cleanup (`jest.config.js`)**: Excluded `/_worktrees/` via `testPathIgnorePatterns` and `modulePathIgnorePatterns` — eliminating duplicate suite discovery and open-handle warnings (**46/46 active-repo suites, 166/166 tests PASS**). Kept **local / unpushed**.
+
+
+---
+
+## 23. December 24, 2026 (Local / Unpushed) — Front-Camera-Only Selfie Capture & Guided Liveness UI
+
+* **Front Camera Fix (`src/utils/mediaPicker.ts`)**: Added `captureFrontSelfie()` forcing `cameraType: 'front'`, `quality: 0.9`, `saveToPhotos: false`, `includeBase64: false`; shows explicit error instead of silently falling back to rear camera when front camera is unavailable; rejects HEIC.
+* **Guided Liveness Overlay (`src/utils/livenessGuide.ts`, `src/components/kyc/LivenessOverlay.tsx`, `SelfieCaptureScreen.tsx`, `LivenessDetectionScreen.tsx`, `kyc.api.ts`)**: Explicit biometric consent gate, animated oval face-outline overlay, all 6 accessible prompts, step progress, single high-quality front selfie bound to `/kyc/liveness/session` + `/kyc/liveness/verify`, honest states (`Under Review` / `Retake Required` / `Server Confirmed`), and sandbox separation.
+* **Verification**: `tsc --noEmit` exit `0`; Jest **2/2 suites (7/7 tests) PASS**; secret scan **0 hits**. Real Android ML Kit/anti-spoofing device pass remains **BLOCKED** pending native camera SDK & provider config. Kept **local / unpushed**.
+
+### Authoritative Session Extension Lifecycle & Cross-App Timer Sync
+
+- **Root Cause Fixed (Local, Pending Push/Release)**: Removed direct unverified `extendSession` bypasses and immediate local timer increments on both mobile apps. Fixed Customer `sessionClock.ts` double-counting `extensionMinutes` when `endsAt` is present.
+- **Approval + Payment-Gated Flow**: Customer requests quote (`POST /sessions/:id/extensions/quote`) → creates `PENDING` extension (`POST /sessions/:id/extensions`, timer unchanged) → Companion receives real-time `session:extension_requested` modal/notification with **Accept / Decline** + expiry countdown → Customer pays via verified **Razorpay Checkout** (`EXT:<extId>`) or isolated **CoBuddy Credits** bucket → Only upon verified settlement does one authoritative server `endsAt` timestamp update and broadcast (`session:updated` + `serverTime`) to Customer, Companion, and Admin (`EXTENDED` with updated `endTime`, `durationMins`, and amounts).
+- **Clock-Skew Sync & Recovery**: Both apps compute remaining time from `endsAt` + `serverTime` offset, recover open requests on `AppState` resume/reconnect/polling, and auto-expire open requests when a session ends or cancels.
+
+### Global 3-Mode Theme & Companion Identity Status
+
+- **Appearance (Light / Dark / System Default)**: Both Customer and Companion apps now persist a 3-mode theme preference (`light`, `dark`, `system`) across restarts and account sessions, reacting immediately to OS theme changes via `Appearance.addChangeListener`. Replaced hardcoded dark-only colors in `GitHubUpdatePrompt`, `LiveBookingMapCard` (plus dark/light CartoDB tiles), and Companion `ActiveSessionScreen`. Added optional `CoBuddySystemUi` Android system-bar sync (takes effect on rebuilt APKs).
+- **Companion Identity & KYC Status Screen**: `Profile > More > Identity Verification (KYC)` now opens a read-only `IdentityVerificationStatusScreen` backed by `kycSummary` in `GET /companion/kyc/status` — showing separate statuses for Aadhaar/Govt ID, Selfie/Liveness, PAN, Bank payout, and UPI payout, masked details only, sandbox/demo badge, rejection reason + resubmit, remaining steps, and retry on network errors (never auto-restarts KYC when verified).

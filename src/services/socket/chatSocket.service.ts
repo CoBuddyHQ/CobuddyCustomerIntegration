@@ -19,10 +19,24 @@ class ChatSocketService {
   private onCallSignalHandler: ((signal: any) => void) | null = null;
   private onConnectHandler: (() => void) | null = null;
   private onSessionRevokedHandler: ((payload: any) => void) | null = null;
+  private onBookingLocationHandler: ((payload: any) => void) | null = null;
+  private onBookingLocationStoppedHandler: ((payload: any) => void) | null = null;
+  private onSessionUpdatedHandler: ((payload: any) => void) | null = null;
+  private onSessionExtensionUpdatedHandler: ((payload: any) => void) | null = null;
+  private currentLocationBookingId: string | null = null;
   private seenMessageKeys = new Set<string>();
 
   setSessionRevokedHandler(handler: ((payload: any) => void) | null) {
     this.onSessionRevokedHandler = handler;
+  }
+
+  setSessionLifecycleHandlers(handlers: {
+    onSessionUpdated?: ((payload: any) => void) | null;
+    onExtensionUpdated?: ((payload: any) => void) | null;
+  }) {
+    this.onSessionUpdatedHandler = handlers.onSessionUpdated ?? null;
+    this.onSessionExtensionUpdatedHandler = handlers.onExtensionUpdated ?? null;
+    void this.ensureSocket();
   }
 
   isConnected(): boolean {
@@ -111,6 +125,18 @@ class ChatSocketService {
       this.lifecycleHandlers.onDeleted?.(payload);
     });
     this.socket.on('call_signal', handleCallSignal);
+    this.socket.on('booking_location_updated', (payload: any) => {
+      this.onBookingLocationHandler?.(payload);
+    });
+    this.socket.on('booking_location_stopped', (payload: any) => {
+      this.onBookingLocationStoppedHandler?.(payload);
+    });
+    this.socket.on('session:updated', (payload: any) => {
+      this.onSessionUpdatedHandler?.(payload);
+    });
+    this.socket.on('session:extension_updated', (payload: any) => {
+      this.onSessionExtensionUpdatedHandler?.(payload);
+    });
     return this.socket;
   }
 
@@ -166,18 +192,56 @@ class ChatSocketService {
     }
   }
 
+  async joinBookingLocation(
+    bookingId: string,
+    handlers: {
+      onUpdate: (payload: any) => void;
+      onStopped?: (payload: any) => void;
+    },
+  ) {
+    if (!bookingId) return;
+    if (this.currentLocationBookingId && this.currentLocationBookingId !== bookingId && this.socket) {
+      this.socket.emit('leave_booking_location', { bookingId: this.currentLocationBookingId });
+    }
+    this.currentLocationBookingId = bookingId;
+    this.onBookingLocationHandler = handlers.onUpdate;
+    this.onBookingLocationStoppedHandler = handlers.onStopped ?? null;
+    const sock = await this.ensureSocket();
+    if (sock?.connected) {
+      sock.emit('join_booking_location', { bookingId });
+    }
+  }
+
+  leaveBookingLocation(bookingId?: string) {
+    const id = bookingId || this.currentLocationBookingId;
+    if (id && this.socket?.connected) {
+      this.socket.emit('leave_booking_location', { bookingId: id });
+    }
+    if (!bookingId || bookingId === this.currentLocationBookingId) {
+      this.currentLocationBookingId = null;
+      this.onBookingLocationHandler = null;
+      this.onBookingLocationStoppedHandler = null;
+    }
+  }
+
   disconnectAll() {
     this.onCallSignalHandler = null;
     this.onMessageHandler = null;
+    this.onBookingLocationHandler = null;
+    this.onBookingLocationStoppedHandler = null;
     this.lifecycleHandlers = {};
     if (this.socket) {
       if (this.currentConversationId) {
         this.socket.emit('leave_conversation', { conversationId: this.currentConversationId });
       }
+      if (this.currentLocationBookingId) {
+        this.socket.emit('leave_booking_location', { bookingId: this.currentLocationBookingId });
+      }
       this.socket.disconnect();
       this.socket = null;
     }
     this.currentConversationId = null;
+    this.currentLocationBookingId = null;
   }
 }
 

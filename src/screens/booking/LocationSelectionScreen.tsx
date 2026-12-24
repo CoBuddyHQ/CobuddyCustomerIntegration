@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, TextInput, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, TextInput, Alert, ActivityIndicator, PermissionsAndroid, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
@@ -8,6 +8,8 @@ import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useAdminValues } from '../../config/adminValues';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
+import { mapsApi, type PlaceSuggestion } from '../../services/api/maps.api';
+import { getCurrentDeviceLocation } from '../../services/deviceLocation';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
@@ -21,6 +23,18 @@ export const LocationSelectionScreen = () => {
   const admin = useAdminValues();
   const [searchQuery, setSearchQuery] = useState('');
   const [isLocating, setIsLocating] = useState(false);
+  const [placeSuggestions, setPlaceSuggestions] = useState<PlaceSuggestion[]>([]);
+  const [quotaFallback, setQuotaFallback] = useState(false);
+  React.useEffect(() => {
+    const q = searchQuery.trim();
+    if (q.length < 3) { setPlaceSuggestions([]); return; }
+    const timer = setTimeout(() => {
+      mapsApi.autocompletePlaces({ query: q })
+        .then((res) => { setPlaceSuggestions(Array.isArray(res?.suggestions) ? res.suggestions : []); setQuotaFallback(false); })
+        .catch((err: any) => { setPlaceSuggestions([]); if (err?.response?.status === 429 || err?.quotaExhausted) setQuotaFallback(true); });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   React.useEffect(() => {
     syncRemoteConfigAndMasterData(true).catch(() => {});
@@ -50,29 +64,47 @@ export const LocationSelectionScreen = () => {
   const filteredMatches = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
-    return [...cityItems, ...areaItems].filter(
-      (item) =>
-        item.mainText.toLowerCase().includes(q) ||
-        item.subText.toLowerCase().includes(q),
-    );
-  }, [searchQuery, cityItems, areaItems]);
+    const places = placeSuggestions.map((item) => ({
+      id: `gp-${item.placeId}`,
+      mainText: item.title || item.description,
+      subText: item.subtitle || (quotaFallback ? 'Local match' : 'Google Places (Demo)'),
+      icon: 'map-marker-check-outline',
+    }));
+    const locals = [...cityItems, ...areaItems].filter((item) => item.mainText.toLowerCase().includes(q) || item.subText.toLowerCase().includes(q));
+    return [...places, ...locals];
+  }, [searchQuery, placeSuggestions, quotaFallback, cityItems, areaItems]);
 
-  const handleUseCurrentLocation = () => {
-      setIsLocating(true);
-      // Simulate GPS fetch
-      setTimeout(() => {
-          setIsLocating(false);
-          Alert.alert(t('alertTitleLocationFound', 'Location Found'), t('alertMsgDetectedBandraKurlaC', 'Detected: Bandra Kurla Complex, Mumbai.'), [
-              { text: t('useThisBtn', 'Use this'), onPress: () => {
-                  navigation.navigate({
-                      name: 'EditProfileScreen',
-                      params: { updatedCity: 'Mumbai, MH' },
-                      merge: true,
-                  });
-              }},
-              { text: t('cancelBtn', 'Cancel'), style: 'cancel' }
-          ]);
-      }, 1500);
+  const handleUseCurrentLocation = async () => {
+    setIsLocating(true);
+    try {
+      if (Platform.OS === 'android') {
+        const res = await PermissionsAndroid.requestMultiple([
+          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+          PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
+        ]);
+        const granted =
+          res[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] === PermissionsAndroid.RESULTS.GRANTED ||
+          res[PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION] === PermissionsAndroid.RESULTS.GRANTED;
+        if (!granted) {
+          Alert.alert(t('permissionDeniedTitle', 'Location Permission Required'), t('permissionDeniedMsg', 'Allow location access or select your city manually.'));
+          return;
+        }
+      }
+      const pos = await getCurrentDeviceLocation(8000);
+      let label = `${pos.latitude.toFixed(4)}, ${pos.longitude.toFixed(4)}`;
+      try {
+        const geo = await mapsApi.reverseGeocode(pos.latitude, pos.longitude);
+        if (geo?.found) { label = [geo.area, geo.city, geo.state].filter(Boolean).join(', ') || geo.address || label; }
+      } catch {}
+      Alert.alert(t('alertTitleLocationFound', 'Location Found'), `Detected: ${label}`, [
+        { text: t('useThisBtn', 'Use this'), onPress: () => navigation.navigate({ name: 'EditProfileScreen', params: { updatedCity: label }, merge: true }) },
+        { text: t('cancelBtn', 'Cancel'), style: 'cancel' },
+      ]);
+    } catch {
+      Alert.alert(t('locationUnavailableTitle', 'GPS Unavailable'), t('locationUnavailableMsg', 'Enable device GPS or select your city manually below.'));
+    } finally {
+      setIsLocating(false);
+    }
   };
 
   const handleSelectLocation = (location: string) => {

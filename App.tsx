@@ -15,7 +15,7 @@ import { customerPushService } from './src/services/notifications/pushNotificati
 import { useAuthStore } from './src/store/slices/authStore';
 import { useAppLockStore } from './src/store/slices/appLockStore';
 import { useThemeColors } from './src/theme/colors';
-import { useThemeStore } from './src/theme/themeStore';
+import { syncAndroidSystemBars, useThemeStore } from './src/theme/themeStore';
 import React from 'react';
 import { StatusBar } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -36,7 +36,10 @@ import './src/i18n';
 function App() {
   console.log('[CustomerApp] App rendering...');
   const isAuthenticated = useAuthStore((s) => Boolean(s.isAuthenticated));
-  const { colors, isDark } = useThemeColors();
+  const { colors, isDark, mode } = useThemeColors();
+  React.useEffect(() => {
+    syncAndroidSystemBars(mode);
+  }, [mode]);
   const navTheme = React.useMemo(
     () => ({
       ...(isDark ? DarkTheme : DefaultTheme),
@@ -87,7 +90,7 @@ function App() {
       <SafeAreaProvider>
         <StatusBar
           barStyle={isDark ? 'light-content' : 'dark-content'}
-          backgroundColor="transparent"
+          backgroundColor={colors.background}
           translucent
         />
         <NavigationContainer

@@ -20,7 +20,8 @@ import { useAdminValues } from '../../config/adminValues';
 import { SessionPreviewModal } from './testMode/SessionPreviewModal';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
-import { bookingApi, Booking as BookingApiType } from '../../services/api';
+import { bookingApi, walletApi, Booking as BookingApiType } from '../../services/api';
+import type { CreditBucket, WalletBalance } from '../../services/api/wallet.api';
 import {
   createBookingOrder,
   getLatestBookingOrder,
@@ -62,6 +63,8 @@ export const PaymentScreen: React.FC = () => {
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [showQrDemoModal, setShowQrDemoModal] = useState(false);
+  const [creditsWallet, setCreditsWallet] = useState<WalletBalance | null>(null);
+  const [selectedCreditBucket, setSelectedCreditBucket] = useState<CreditBucket>('paid');
   const payLockRef = useRef(false);
   const isMountedRef = useRef(true);
 
@@ -91,6 +94,17 @@ export const PaymentScreen: React.FC = () => {
         pendingKey ? AsyncStorage.getItem(pendingKey).catch(() => null) : Promise.resolve(null),
       ]);
       if (!isMountedRef.current) return;
+
+      if (!PAYMENT_TEST_MODE && String(fetchedBooking?.status || '').toLowerCase() === 'accepted') {
+        void walletApi
+          .getWalletBalance()
+          .then((wb) => {
+            if (isMountedRef.current && wb && typeof wb === 'object') {
+              setCreditsWallet(wb);
+            }
+          })
+          .catch(() => {});
+      }
 
       if (!fetchedBooking) {
         setLoadError(true);
@@ -256,6 +270,45 @@ export const PaymentScreen: React.FC = () => {
     }
   };
 
+  const handlePayWithCredits = async () => {
+    if (
+      PAYMENT_TEST_MODE ||
+      !bookingId ||
+      isProcessing ||
+      payLockRef.current ||
+      paymentSuccess ||
+      reconciliationPending ||
+      activeOrderId
+    ) {
+      return;
+    }
+    payLockRef.current = true;
+    setIsProcessing(true);
+    setPaymentError(null);
+    try {
+      const result = await walletApi.payBookingWithCredits(bookingId, selectedCreditBucket);
+      if (!isMountedRef.current) return;
+      if (result?.success) {
+        setActivePaymentMethod(`credits (${result.bucket})`);
+        setVerifiedPaymentId(result.transaction?.referenceId || result.transaction?.id || null);
+        if (result.isTestMode) setOrderIsTestMode(true);
+        if (pendingKey) await AsyncStorage.removeItem(pendingKey).catch(() => {});
+        await syncAuthoritativePaymentState(false);
+      }
+    } catch (err: any) {
+      if (isMountedRef.current) {
+        setPaymentError(
+          err?.response?.data?.message ||
+            err?.message ||
+            'Could not pay with CoBuddy Credits. Please check your bucket balance.',
+        );
+      }
+    } finally {
+      payLockRef.current = false;
+      if (isMountedRef.current) setIsProcessing(false);
+    }
+  };
+
   const handleCancelAttempt = async () => {
     if (!activeOrderId || isProcessing) return;
     setIsProcessing(true);
@@ -319,6 +372,28 @@ export const PaymentScreen: React.FC = () => {
   const timeSlot = booking?.time || 'Unavailable';
 
   const paymentState = normalizePaymentState(booking?.paymentStatus);
+
+  const paidBucketBal = Number(creditsWallet?.paidCredits ?? 0);
+  const promoBucketBal = Number(creditsWallet?.promoCredits ?? 0);
+  const testBucketBal = Number(creditsWallet?.testCredits ?? 0);
+  const canShowTestBucket = isTestModeUI && (booking as any)?.paymentMode !== 'live';
+  const creditBuckets: Array<{ id: CreditBucket; label: string; balance: number }> = [
+    { id: 'paid', label: 'Paid', balance: paidBucketBal },
+    { id: 'promo', label: 'Promo', balance: promoBucketBal },
+    ...(canShowTestBucket ? [{ id: 'test' as const, label: 'Test', balance: testBucketBal }] : []),
+  ];
+  const activeCreditBucketBalance =
+    creditBuckets.find((b) => b.id === selectedCreditBucket)?.balance ?? 0;
+  const hasAnyPositiveCredits = creditBuckets.some((b) => b.balance > 0);
+  const canPayWithSelectedCredits =
+    typeof totalAmount === 'number' &&
+    totalAmount > 0 &&
+    activeCreditBucketBalance >= totalAmount &&
+    String(booking?.status || '').toLowerCase() === 'accepted' &&
+    !paymentSuccess &&
+    !reconciliationPending &&
+    !activeOrderId &&
+    !isProcessing;
 
   const canPreview = PAYMENT_TEST_MODE && booking?.id === bookingId &&
     String(booking?.status).toLowerCase() === 'accepted' &&
@@ -452,6 +527,70 @@ export const PaymentScreen: React.FC = () => {
               <Icon name="qrcode-scan" size={18} color={_tc.warning} />
               <Text style={styles.qrDemoText}>
                 {isTestModeUI ? 'QR Scan Unavailable in Test Mode — View Demo Notice' : 'UPI QR available inside Checkout'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Pay with CoBuddy Credits (Booking-Only, Isolated Buckets) */}
+        {!PAYMENT_TEST_MODE && !paymentSuccess && !reconciliationPending && !activeOrderId && creditsWallet && hasAnyPositiveCredits && (
+          <View style={styles.card}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>Pay with CoBuddy Credits</Text>
+              <Text style={{ fontSize: 10, fontWeight: '700', color: _tc.primary }}>BOOKING-ONLY</Text>
+            </View>
+            <Text style={{ fontSize: 12, color: _tc.textSecondary, marginBottom: 12 }}>
+              Credits are non-withdrawable. Test credits apply only to isolated test bookings.
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+              {creditBuckets.map((bucket) => {
+                const selected = selectedCreditBucket === bucket.id;
+                return (
+                  <TouchableOpacity
+                    key={bucket.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    onPress={() => setSelectedCreditBucket(bucket.id)}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 10,
+                      paddingHorizontal: 8,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: selected ? _tc.primary : _tc.border,
+                      backgroundColor: selected ? 'rgba(212,175,55,0.12)' : _tc.subtleTint,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: bucket.id === 'test' ? _tc.warning : _tc.textSecondary }}>
+                      {bucket.label}
+                    </Text>
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: bucket.id === 'test' ? _tc.warning : _tc.textPrimary, marginTop: 2 }}>
+                      ₹{bucket.balance.toLocaleString('en-IN')}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`Pay with ${selectedCreditBucket} credits`}
+              disabled={!canPayWithSelectedCredits}
+              onPress={() => void handlePayWithCredits()}
+              style={{
+                borderRadius: 14,
+                paddingVertical: 12,
+                alignItems: 'center',
+                borderWidth: 1,
+                borderColor: canPayWithSelectedCredits ? _tc.primary : _tc.border,
+                backgroundColor: canPayWithSelectedCredits ? 'rgba(212,175,55,0.15)' : _tc.subtleTint,
+                opacity: canPayWithSelectedCredits ? 1 : 0.6,
+              }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '700', color: canPayWithSelectedCredits ? _tc.primary : _tc.textSecondary }}>
+                {canPayWithSelectedCredits
+                  ? `Pay ${formatBookingAmount(totalAmount)} with ${selectedCreditBucket.toUpperCase()} Credits`
+                  : `Insufficient ${selectedCreditBucket.toUpperCase()} credits (₹${activeCreditBucketBalance.toLocaleString('en-IN')} available)`}
               </Text>
             </TouchableOpacity>
           </View>

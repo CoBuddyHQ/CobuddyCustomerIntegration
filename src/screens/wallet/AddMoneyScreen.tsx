@@ -159,13 +159,20 @@ export const AddMoneyScreen = () => {
         <TouchableOpacity style={styles.backBtn} onPress={() => smartGoBack()} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
           <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t('headerTitle', 'Add Money')}</Text>
+        <Text style={styles.headerTitle}>Add CoBuddy Credits</Text>
         <View style={styles.backBtn} />
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: 'rgba(245, 158, 11, 0.12)', borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.35)', marginBottom: 16 }}>
+              <Icon name="flask-outline" size={18} color={_tc.warning} />
+              <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: _tc.warning }}>
+                TEST / DEMO MODE — NO REAL CHARGE · Booking-only credits cannot be withdrawn.
+              </Text>
+            </View>
+
             <View style={styles.balanceInfoBox}>
                 <Text style={styles.balanceInfoLabel}>{t('balanceLabel', 'CURRENT BALANCE')}</Text>
                 <Text style={styles.balanceInfoValue}>

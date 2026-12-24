@@ -83,7 +83,9 @@ export const TransactionDetailScreen = () => {
   const displayDate = tx.date || (createdDate ? createdDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Recent');
   const displayTime = tx.time || (createdDate ? createdDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—');
   const displayCategory = tx.category || tx.type || 'Wallet';
-  const displaySource = tx.paymentSource || anyTx.gateway || 'CoBuddy Wallet';
+  const displaySource = tx.paymentSource || anyTx.gateway || 'CoBuddy Credits';
+  const displayBucket = anyTx.creditBucket ? String(anyTx.creditBucket).toUpperCase() : null;
+  const displayModeLabel = anyTx.isTestMode ? 'TEST / DEMO (No Real Money)' : null;
   const displayCompanion = tx.companion || anyTx.booking?.companionName;
   const displayDuration = tx.duration || (anyTx.booking?.durationHours ? `${anyTx.booking.durationHours} hrs` : '—');
   const isPositive = tx.positive !== undefined ? tx.positive : ['credit', 'add_money', 'refund', 'cashback'].includes(String(tx.type || '').toLowerCase());
@@ -133,7 +135,7 @@ export const TransactionDetailScreen = () => {
                 <Icon name="information-outline" size={16} color={_tc.textSecondary} />
                 <View style={styles.verifiedMeta}>
                     <Text style={styles.verifiedTitle}>{t('verifiedTitle', 'Verified Transaction')}</Text>
-                    <Text style={styles.verifiedSub}>{t('verifiedSub', 'Recorded and verified in your CoBuddy Wallet transaction ledger.')}</Text>
+                    <Text style={styles.verifiedSub}>Recorded and verified in your booking-only CoBuddy Credits ledger.</Text>
                 </View>
             </View>
         </View>
@@ -146,6 +148,8 @@ export const TransactionDetailScreen = () => {
                 { icon: 'clock-outline', label: t('txDetail.time', 'Time'), value: displayTime },
                 { icon: 'tag-outline', label: t('txDetail.category', 'Category'), value: t(`categoryValues.${displayCategory}`, String(displayCategory)) },
                 { icon: 'credit-card-outline', label: t('txDetail.paymentSource', 'Payment Source'), value: displaySource },
+                ...(displayBucket ? [{ icon: 'layers-outline', label: 'Credit Bucket', value: displayBucket }] : []),
+                ...(displayModeLabel ? [{ icon: 'flask-outline', label: 'Mode', value: displayModeLabel }] : []),
             ].map((row, i, arr) => (
                 <View key={row.label} style={[styles.infoRow, i !== arr.length - 1 && styles.infoBorder]}>
                     <Icon name={row.icon} size={18} color={_tc.textSecondary} />

@@ -28,6 +28,14 @@ import { useAdminValues } from '../../config/adminValues';
 import { useAuthStore } from '../../store/slices/authStore';
 import { showApiError } from '../../utils/errorHandler';
 
+const normalizeGenderLabel = (value: string): string => {
+  const v = value.trim().toLowerCase();
+  if (v === 'man' || v === 'male') return 'Male';
+  if (v === 'woman' || v === 'female') return 'Female';
+  if (v === 'non-binary' || v === 'nonbinary') return 'Non-binary';
+  if (v === 'prefer not to say') return 'Prefer not to say';
+  return value;
+};
 const GENDER_OPTION_KEYS: Record<string, string> = {
   'Male': 'profile.genderOptions.man',
   'Female': 'profile.genderOptions.woman',
@@ -94,7 +102,16 @@ export const BasicProfileSetupScreen = () => {
     fetchExistingProfile();
   }, []);
   
-  const isValid = validateName(name) && validateDOB(dob) && gender !== '' && city.trim().length >= 3 && bio.trim().length >= 10;
+  const bioLen = bio.trim().length;
+  const bioWords = bio.trim() ? bio.trim().split(/\s+/).length : 0;
+  const MIN_BIO_CHARS = 10;
+  const missingItems: string[] = [];
+  if (!validateName(name)) missingItems.push('Full Name (min 2 chars)');
+  if (!validateDOB(dob)) missingItems.push('DOB (DD/MM/YYYY, 18+)');
+  if (!gender) missingItems.push('Gender');
+  if (city.trim().length < 3) missingItems.push('City (min 3 chars)');
+  if (bioLen < MIN_BIO_CHARS) missingItems.push(`Short Bio (${MIN_BIO_CHARS - bioLen} more chars)`);
+  const isValid = missingItems.length === 0;
 
   const handleContinue = async () => {
     let hasError = false;
@@ -286,7 +303,7 @@ export const BasicProfileSetupScreen = () => {
                   style={styles.underlineSelect}
                   onPress={() => setShowGender(s => !s)} accessibilityRole="button" accessibilityLabel={t('profile.a11yGenderDropdown', 'Toggle gender dropdown')}>
                   <Text style={gender ? styles.selectValue : styles.selectPlaceholder}>
-                    {gender || t('profile.placeholder_gender')}
+                    {gender ? t(GENDER_OPTION_KEYS[normalizeGenderLabel(gender)] || normalizeGenderLabel(gender), normalizeGenderLabel(gender)) : t('profile.placeholder_gender')}
                   </Text>
                   <Icon name="chevron-down" size={16} color={_tc.textSecondary} />
                 </TouchableOpacity>
@@ -296,9 +313,9 @@ export const BasicProfileSetupScreen = () => {
                       <TouchableOpacity
                         key={g}
                         style={styles.dropdownItem}
-                        onPress={() => { setGender(g); setShowGender(false); }} accessibilityRole="button" accessibilityLabel={t('profile.a11ySelectGender', 'Select gender')}>
+                        onPress={() => { setGender(normalizeGenderLabel(g)); setShowGender(false); }} accessibilityRole="button" accessibilityLabel={t('profile.a11ySelectGender', 'Select gender')}>
                         <Text style={[styles.dropdownText, g === gender && styles.dropdownTextActive]}>
-                          {t(GENDER_OPTION_KEYS[g] || g, g)}
+                          {t(GENDER_OPTION_KEYS[normalizeGenderLabel(g)] || g, normalizeGenderLabel(g))}
                         </Text>
                       </TouchableOpacity>
                     ))}
@@ -373,6 +390,14 @@ export const BasicProfileSetupScreen = () => {
                   maxLength={300}
                 />
               </View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+                <Text style={{ fontSize: 12, color: bioLen >= MIN_BIO_CHARS ? '#10B981' : '#F59E0B', flex: 1 }}>
+                  {bioLen >= MIN_BIO_CHARS
+                    ? `Looks good · ${bioWords} word${bioWords === 1 ? '' : 's'}`
+                    : `Minimum ${MIN_BIO_CHARS} characters required (${MIN_BIO_CHARS - bioLen} more to continue)`}
+                </Text>
+                <Text style={{ fontSize: 11, color: _tc.textSecondary, marginLeft: 8 }}>{bioLen}/300</Text>
+              </View>
               {bioError ? <Text style={styles.errorText}>{bioError}</Text> : null}
             </View>
           </View>
@@ -389,6 +414,11 @@ export const BasicProfileSetupScreen = () => {
         </ScrollView>
 
         <BottomActionBar>
+          {!isValid && (
+            <Text style={{ fontSize: 11, color: '#F59E0B', textAlign: 'center', marginBottom: 8 }}>
+              Required to continue: {missingItems.join(' · ')}
+            </Text>
+          )}
           <Button title={t('profile.btn_continue')} onPress={handleContinue} disabled={!isValid || isSaving} loading={isSaving} />
         </BottomActionBar>
 

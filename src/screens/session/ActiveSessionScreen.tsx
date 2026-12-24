@@ -22,12 +22,23 @@ import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSessionPreview } from '../booking/testMode/previewSession';
+import { mapsApi, type RoutePoint } from '../../services/api/maps.api';
+import { chatSocketService } from '../../services/socket/chatSocket.service';
+import { LiveBookingMapCard } from '../../components/map/LiveBookingMapCard';
 import { theme } from '../../theme';
-import { sessionApi as liveSessions } from '../../services/api';
+import { BASE_URL, sessionApi as liveSessions, walletApi } from '../../services/api';
 import { DeviceCoordinates, startDeviceLocationWatch } from '../../services/deviceLocation';
 import { isConfirmedTerminalSession } from '../../utils/sessionTerminalStatus';
-import { resolveSessionClock } from '../../utils/sessionClock';
-import type { Session } from '../../services/api/session.api';
+import {
+  computeRemainingSeconds,
+  computeServerOffsetMs,
+  resolveSessionClock,
+} from '../../utils/sessionClock';
+import type {
+  Session,
+  SessionExtension,
+  SessionExtensionQuote,
+} from '../../services/api/session.api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
@@ -47,9 +58,13 @@ export const ActiveSessionScreen = () => {
   const companionId = route.params?.companionId || sessionData?.companionId;
   const companionName = (route.params?.companionName && route.params.companionName !== 'Unavailable')
     ? route.params.companionName
-    : (sessionData?.companionName || sessionData?.booking?.companionName || 'Companion');
+    : (sessionData?.companionName || (sessionData as any)?.booking?.companionName || 'Companion');
   const [etiquetteVisible, setEtiquetteVisible] = useState(true);
   const [liveLocationConsent, setLiveLocationConsent] = useState(false);
+  const [companionLiveCoord, setCompanionLiveCoord] = useState<{ latitude: number; longitude: number; accuracy?: number | null; updatedAt?: string; isStale?: boolean } | null>(null);
+  const [bookingRoutePts, setBookingRoutePts] = useState<RoutePoint[]>([]);
+  const [bookingRouteMeta, setBookingRouteMeta] = useState<{ distance?: string | null; duration?: string | null; quotaExhausted?: boolean }>({});
+  const lastRouteOriginRef = useRef<{ lat: number; lng: number } | null>(null);
   const [liveLocationStatus, setLiveLocationStatus] = useState<'off' | 'connecting' | 'live' | 'stale' | 'unavailable'>('off');
   const [liveCoords, setLiveCoords] = useState<DeviceCoordinates | null>(null);
   const [liveLocationNote, setLiveLocationNote] = useState<string>('Location sharing is off.');
@@ -64,12 +79,12 @@ export const ActiveSessionScreen = () => {
       setLiveLocationConsent(false);
       setLiveLocationStatus('off');
       setLiveLocationNote('Location sharing stopped.');
-      const targetId = route.params?.sessionId || sessionData?.id || sessionData?.bookingId;
+      const targetId = route.params?.sessionId || sessionData?.id || (sessionData as any)?.bookingId;
       if (notifyServer && targetId) {
         await sessionApi.stopSessionLocation(targetId).catch(() => {});
       }
     },
-    [route.params?.sessionId, sessionData?.id, sessionData?.bookingId],
+    [route.params?.sessionId, sessionData?.id, (sessionData as any)?.bookingId],
   );
 
   useEffect(() => {
@@ -173,12 +188,36 @@ export const ActiveSessionScreen = () => {
   }, []);
   
   
+  useEffect(() => {
+    const bId = route.params?.bookingId || (sessionData as any)?.bookingId;
+    if (!bId || preview) return;
+    const vLat = Number((sessionData as any)?.venue?.latitude ?? (sessionData as any)?.venue?.lat ?? (sessionData as any)?.booking?.venue?.lat);
+    const vLng = Number((sessionData as any)?.venue?.longitude ?? (sessionData as any)?.venue?.lng ?? (sessionData as any)?.booking?.venue?.lng);
+    void chatSocketService.joinBookingLocation(bId, {
+      onUpdate: (loc: any) => {
+        if (typeof loc?.latitude !== 'number' || typeof loc?.longitude !== 'number') return;
+        setCompanionLiveCoord({ latitude: loc.latitude, longitude: loc.longitude, accuracy: loc.accuracy ?? null, updatedAt: loc.timestamp, isStale: false });
+        if (Number.isFinite(vLat) && Number.isFinite(vLng)) {
+          const prev = lastRouteOriginRef.current;
+          if (!prev || Math.hypot(loc.latitude - prev.lat, loc.longitude - prev.lng) > 0.0025) {
+            lastRouteOriginRef.current = { lat: loc.latitude, lng: loc.longitude };
+            mapsApi.computeRoute({ originLat: loc.latitude, originLng: loc.longitude, destLat: vLat, destLng: vLng, travelMode: 'DRIVE' })
+              .then((rt: any) => { if (rt?.found) { setBookingRoutePts(rt.points || []); setBookingRouteMeta({ distance: rt.distanceText, duration: rt.durationText }); } })
+              .catch((e: any) => { if (e?.response?.status === 429 || e?.quotaExhausted) setBookingRouteMeta({ quotaExhausted: true }); });
+          }
+        }
+      },
+      onStopped: () => { setCompanionLiveCoord(null); },
+    });
+    return () => { chatSocketService.leaveBookingLocation(bId); };
+  }, [route.params?.bookingId, (sessionData as any)?.bookingId, (sessionData as any)?.venue, preview]);
+
   const handleOpenChat = async () => {
-    let bId = route.params?.bookingId || sessionData?.bookingId;
+    let bId = route.params?.bookingId || (sessionData as any)?.bookingId;
     let cId = companionId || route.params?.companionId || sessionData?.companionId;
     let cName = companionName;
     if (!cName || cName === 'Unavailable') {
-      cName = sessionData?.companionName || sessionData?.booking?.companionName || 'Companion';
+      cName = sessionData?.companionName || (sessionData as any)?.booking?.companionName || 'Companion';
     }
 
     if (!bId || !cId) {
@@ -203,7 +242,7 @@ export const ActiveSessionScreen = () => {
     navigation.navigate('VoiceCallScreen', {
       companionName,
       companionId,
-      bookingId: route.params?.bookingId || sessionData?.bookingId,
+      bookingId: route.params?.bookingId || (sessionData as any)?.bookingId,
     });
   };
 
@@ -219,28 +258,255 @@ export const ActiveSessionScreen = () => {
   const [bookingDetailsModalVisible, setBookingDetailsModalVisible] = useState(false);
   const [timeoutModalVisible, setTimeoutModalVisible] = useState(false);
 
-  const handleConfirmExtension = async () => {
-    if (!sessionData?.id || isExtending) return;
-    setIsExtending(true);
+  // Authoritative Server Clock + Extension Request Lifecycle State
+  const serverOffsetMsRef = useRef(0);
+  const [activeExtension, setActiveExtension] = useState<SessionExtension | null>(null);
+  const [extQuote, setExtQuote] = useState<SessionExtensionQuote | null>(null);
+  const [extQuoteLoading, setExtQuoteLoading] = useState(false);
+  const [extActionLoading, setExtActionLoading] = useState<string | null>(null);
+  const [extCheckoutUrl, setExtCheckoutUrl] = useState<string | null>(null);
+  const [extCountdownSecs, setExtCountdownSecs] = useState(0);
+  const [extError, setExtError] = useState<string | null>(null);
+  const [walletCredits, setWalletCredits] = useState<{ testCredits: number; paidCredits: number } | null>(null);
+  const extRequestLockRef = useRef(false);
+
+  const resolveCheckoutUrl = (checkoutPath?: string | null): string | null => {
+    if (!checkoutPath || !checkoutPath.startsWith('/')) return null;
+    const base = BASE_URL.replace(/\/+$/, '');
+    return `${base}${checkoutPath}`;
+  };
+
+  const applyServerClockFromSession = React.useCallback((next: any) => {
+    if (!next) return;
+    if (next.serverTime) {
+      serverOffsetMsRef.current = computeServerOffsetMs(next.serverTime);
+    }
+    setSessionData((prev) => {
+      if (!prev) return next;
+      return {
+        ...prev,
+        ...next,
+        id: next.id || next.sessionId || prev.id,
+        bookingId: next.bookingId || prev.bookingId,
+      };
+    });
+    const clockNext = resolveSessionClock(next);
+    if (clockNext) {
+      setTotalSeconds(clockNext.durationSeconds);
+      setTimeLeft(computeRemainingSeconds(clockNext, serverOffsetMsRef.current));
+    }
+  }, []);
+
+  const refreshExtensions = React.useCallback(async () => {
+    const targetId = sessionData?.id || route.params?.sessionId;
+    if (preview || !targetId) return;
     try {
-      const updated = await sessionApi.extendSession(sessionData.id, selectedExtendMins);
-      const nextSession = updated || sessionData;
-      const clockNext = resolveSessionClock(nextSession);
-      setSessionData(nextSession);
-      if (clockNext) {
-        setTotalSeconds(clockNext.durationSeconds);
-        const elapsedSecs = Math.max(0, Math.floor((Date.now() - clockNext.startedAtMs) / 1000));
-        setTimeLeft(Math.max(0, clockNext.durationSeconds - elapsedSecs));
-      } else {
-        setTotalSeconds((prev) => prev + selectedExtendMins * 60);
-        setTimeLeft((prev) => prev + selectedExtendMins * 60);
+      const res = await liveSessions.getSessionExtensions(targetId);
+      if (res?.serverTime) {
+        serverOffsetMsRef.current = computeServerOffsetMs(res.serverTime);
       }
+      if (res?.session) {
+        applyServerClockFromSession(res.session);
+      }
+      setActiveExtension(res?.activeExtension ?? null);
+    } catch {
+      // Keep last confirmed state during transient errors
+    }
+  }, [preview, sessionData?.id, route.params?.sessionId, applyServerClockFromSession]);
+
+  const fetchExtensionQuote = React.useCallback(
+    async (mins: number) => {
+      const targetId = sessionData?.id || route.params?.sessionId;
+      if (preview || !targetId) return;
+      setExtQuoteLoading(true);
+      setExtError(null);
+      try {
+        const quote = await liveSessions.quoteSessionExtension(targetId, mins);
+        if (quote?.serverTime) {
+          serverOffsetMsRef.current = computeServerOffsetMs(quote.serverTime);
+        }
+        setExtQuote(quote);
+      } catch (e: any) {
+        setExtQuote(null);
+        setExtError(e?.response?.data?.message || e?.message || 'Unable to load extension quote.');
+      } finally {
+        setExtQuoteLoading(false);
+      }
+    },
+    [preview, sessionData?.id, route.params?.sessionId],
+  );
+
+  useEffect(() => {
+    if (!extendModalVisible || preview) return;
+    void fetchExtensionQuote(selectedExtendMins);
+  }, [extendModalVisible, selectedExtendMins, preview, fetchExtensionQuote]);
+
+  useEffect(() => {
+    if (preview || sessionLoadState !== 'ready' || !sessionData?.id) return;
+    void refreshExtensions();
+    walletApi
+      .getWalletBalance()
+      .then((w: any) => {
+        if (w) {
+          setWalletCredits({
+            testCredits: Number(w.testCredits ?? 0),
+            paidCredits: Number(w.paidCredits ?? 0),
+          });
+        }
+      })
+      .catch(() => {});
+
+    chatSocketService.setSessionLifecycleHandlers({
+      onSessionUpdated: (payload: any) => {
+        if (!payload) return;
+        if (
+          payload.sessionId === sessionData.id ||
+          payload.bookingId === sessionData.bookingId ||
+          (!payload.sessionId && !payload.bookingId)
+        ) {
+          applyServerClockFromSession(payload);
+        }
+      },
+      onExtensionUpdated: (payload: any) => {
+        const ext = payload?.extension;
+        if (payload?.session) {
+          applyServerClockFromSession(payload.session);
+        }
+        if (ext && (ext.sessionId === sessionData.id || ext.bookingId === sessionData.bookingId)) {
+          if (ext.status === 'PAID') {
+            setActiveExtension(null);
+            setExtCheckoutUrl(null);
+            Alert.alert('Session Extended!', `Added +${ext.extraMinutes} min. Both timers are now synced.`);
+          } else if (ext.status === 'CANCELLED') {
+            setActiveExtension(null);
+            setExtCheckoutUrl(null);
+          } else {
+            if (ext.status === 'DECLINED') setExtCheckoutUrl(null);
+            setActiveExtension(ext);
+          }
+        }
+      },
+    });
+
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshExtensions();
+    });
+    const poll = setInterval(() => {
+      if (AppState.currentState === 'active') void refreshExtensions();
+    }, 4500);
+
+    return () => {
+      appSub.remove();
+      clearInterval(poll);
+      chatSocketService.setSessionLifecycleHandlers({});
+    };
+  }, [preview, sessionLoadState, sessionData?.id, sessionData?.bookingId, refreshExtensions, applyServerClockFromSession]);
+
+  useEffect(() => {
+    if (!activeExtension?.expiresAt) {
+      setExtCountdownSecs(0);
+      return;
+    }
+    const tick = () => {
+      const expMs = new Date(activeExtension.expiresAt).getTime();
+      const serverNow = Date.now() + serverOffsetMsRef.current;
+      setExtCountdownSecs(
+        Number.isFinite(expMs) ? Math.max(0, Math.floor((expMs - serverNow) / 1000)) : 0,
+      );
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [activeExtension?.expiresAt]);
+
+  const handleConfirmExtension = async () => {
+    if (!sessionData?.id || isExtending || extRequestLockRef.current) return;
+    if (preview) {
       setExtendModalVisible(false);
-      Alert.alert('Session Extended', `Added +${selectedExtendMins} minutes to your active meetup.`);
+      Alert.alert('Test Preview', 'Preview mode does not send real extension requests or charges.');
+      return;
+    }
+    extRequestLockRef.current = true;
+    setIsExtending(true);
+    setExtError(null);
+    try {
+      const idempotencyKey = `ext_${sessionData.id}_${selectedExtendMins}_${Date.now()}`;
+      const res = await liveSessions.requestSessionExtension(
+        sessionData.id,
+        selectedExtendMins,
+        idempotencyKey,
+      );
+      if (res?.serverTime) {
+        serverOffsetMsRef.current = computeServerOffsetMs(res.serverTime);
+      }
+      // Never bump local timer on PENDING request; only update after verified server settlement.
+      setActiveExtension(res.extension);
+      setExtendModalVisible(false);
+      Alert.alert(
+        'Extension Request Sent',
+        `Waiting for ${companionName} to accept +${selectedExtendMins} min. Your timer has NOT changed yet.`,
+      );
     } catch (e: any) {
-      Alert.alert('Extension Failed', e?.response?.data?.message || e?.message || 'Unable to extend session right now.');
+      const msg = e?.response?.data?.message || e?.message || 'Unable to send extension request.';
+      setExtError(msg);
+      Alert.alert('Extension Request Failed', msg);
     } finally {
+      extRequestLockRef.current = false;
       setIsExtending(false);
+    }
+  };
+
+  const handleCancelExtension = async () => {
+    if (!sessionData?.id || !activeExtension?.id || extActionLoading) return;
+    setExtActionLoading('cancel');
+    try {
+      await liveSessions.cancelSessionExtension(sessionData.id, activeExtension.id);
+      setActiveExtension(null);
+      setExtCheckoutUrl(null);
+    } catch (e: any) {
+      Alert.alert('Unable to Cancel', e?.response?.data?.message || e?.message || 'Please retry.');
+      void refreshExtensions();
+    } finally {
+      setExtActionLoading(null);
+    }
+  };
+
+  const handlePayExtension = async (method: 'razorpay' | 'credits') => {
+    if (!sessionData?.id || !activeExtension?.id || extActionLoading) return;
+    setExtActionLoading(method);
+    try {
+      const bucket = activeExtension.isTestMode ? 'test' : 'paid';
+      const res = await liveSessions.paySessionExtension(
+        sessionData.id,
+        activeExtension.id,
+        method,
+        method === 'credits' ? bucket : undefined,
+      );
+      if (res?.serverTime) {
+        serverOffsetMsRef.current = computeServerOffsetMs(res.serverTime);
+      }
+      if (res.paid && res.session) {
+        applyServerClockFromSession(res.session);
+        setActiveExtension(null);
+        setExtCheckoutUrl(null);
+        Alert.alert('Session Extended!', `Added +${activeExtension.extraMinutes} min. Both timers are now synced.`);
+        return;
+      }
+      if (res.order?.checkoutPath) {
+        const url = resolveCheckoutUrl(res.order.checkoutPath);
+        if (!url) throw new Error('Razorpay Checkout URL unavailable.');
+        setActiveExtension(res.extension);
+        setExtCheckoutUrl(url);
+        await Linking.openURL(url);
+      }
+    } catch (e: any) {
+      Alert.alert(
+        'Payment Not Completed',
+        e?.response?.data?.message || e?.message || 'Your original session end time remains unchanged.',
+      );
+      void refreshExtensions();
+    } finally {
+      setExtActionLoading(null);
     }
   };
   
@@ -319,8 +585,10 @@ export const ActiveSessionScreen = () => {
         }
 
         const durationSeconds = clock.durationSeconds;
-        const elapsedSeconds = Math.max(0, Math.floor((Date.now() - clock.startedAtMs) / 1000));
-        const remainingSeconds = Math.max(0, durationSeconds - elapsedSeconds);
+        if (session.serverTime) {
+          serverOffsetMsRef.current = computeServerOffsetMs(session.serverTime);
+        }
+        const remainingSeconds = computeRemainingSeconds(clock, serverOffsetMsRef.current);
         setSessionData(session);
         setTotalSeconds(durationSeconds);
         setTimeLeft(remainingSeconds);
@@ -364,8 +632,7 @@ export const ActiveSessionScreen = () => {
 
     const tick = () => {
       if (hasNavigatedRef.current) return;
-      const elapsed = Math.max(0, Math.floor((Date.now() - timerStartedAtMs) / 1000));
-      const remaining = Math.max(0, timerDurationSeconds - elapsed);
+      const remaining = computeRemainingSeconds(activeClock, serverOffsetMsRef.current);
       setTimeLeft((prev) => (prev === remaining ? prev : remaining));
       if (remaining === 0 && !timeoutPromptedRef.current) {
         timeoutPromptedRef.current = true;
@@ -393,7 +660,7 @@ export const ActiveSessionScreen = () => {
       setSessionLoadState('unavailable');
       setTimeLeft(0);
       navigation.replace('SessionCompleteScreen', {
-        bookingId: route.params?.bookingId || sessionData?.bookingId,
+        bookingId: route.params?.bookingId || (sessionData as any)?.bookingId,
         companionId: route.params?.companionId || sessionData?.companionId,
         companionName: companionNameRef.current,
         sessionId: currentSessionId,
@@ -432,7 +699,7 @@ export const ActiveSessionScreen = () => {
       clearInterval(pollId);
       appSub.remove();
     };
-  }, [sessionLoadState, navigation, route.params?.sessionId, route.params?.bookingId, route.params?.companionId, sessionData?.id, sessionData?.bookingId, sessionData?.companionId]);
+  }, [sessionLoadState, navigation, route.params?.sessionId, route.params?.bookingId, route.params?.companionId, sessionData?.id, (sessionData as any)?.bookingId, sessionData?.companionId]);
 
   // Format Time (HH:MM:SS)
   const formatTime = (seconds: number) => {
@@ -688,6 +955,136 @@ export const ActiveSessionScreen = () => {
           />
         </View>)}
 
+        {!preview && (
+          <View style={{ marginBottom: 14 }}>
+            <LiveBookingMapCard
+              venueCoord={Number.isFinite(Number((sessionData as any)?.venue?.latitude ?? (sessionData as any)?.venue?.lat ?? (sessionData as any)?.booking?.venue?.lat)) && Number.isFinite(Number((sessionData as any)?.venue?.longitude ?? (sessionData as any)?.venue?.lng ?? (sessionData as any)?.booking?.venue?.lng)) ? { latitude: Number((sessionData as any)?.venue?.latitude ?? (sessionData as any)?.venue?.lat ?? (sessionData as any)?.booking?.venue?.lat), longitude: Number((sessionData as any)?.venue?.longitude ?? (sessionData as any)?.venue?.lng ?? (sessionData as any)?.booking?.venue?.lng) } : null}
+              venueLabel={(sessionData as any)?.venue?.name || (sessionData as any)?.booking?.venueName || 'Meeting Venue'}
+              userCoord={liveCoords ? { latitude: liveCoords.latitude, longitude: liveCoords.longitude } : null}
+              companionCoord={companionLiveCoord}
+              routePoints={bookingRoutePts}
+              distanceText={bookingRouteMeta.distance}
+              durationText={bookingRouteMeta.duration}
+              quotaExhausted={bookingRouteMeta.quotaExhausted}
+              height={200}
+            />
+          </View>
+        )}
+
+        {/* Active Extension Request Status Card */}
+        {!preview && activeExtension && (
+          <View
+            style={[
+              styles.etiquetteCard,
+              activeExtension.status === 'ACCEPTED' && { borderColor: _tc.success, backgroundColor: 'rgba(16,185,129,0.10)' },
+              ['DECLINED', 'EXPIRED', 'FAILED'].includes(activeExtension.status) && { borderColor: _tc.error, backgroundColor: 'rgba(239,68,68,0.08)' },
+            ]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+              <Text style={[styles.etiquetteTitle, activeExtension.status === 'ACCEPTED' && { color: _tc.success }, ['DECLINED', 'EXPIRED', 'FAILED'].includes(activeExtension.status) && { color: _tc.error }]}>
+                {activeExtension.status === 'PENDING'
+                  ? `Waiting for ${companionName} (+${activeExtension.extraMinutes} min)`
+                  : activeExtension.status === 'ACCEPTED'
+                    ? `Approved! Pay ₹${activeExtension.totalPayable} (+${activeExtension.extraMinutes} min)`
+                    : activeExtension.status === 'PAYMENT_PENDING'
+                      ? `Payment Pending (+${activeExtension.extraMinutes} min)`
+                      : activeExtension.status === 'FAILED'
+                        ? 'Payment Failed — Retry or Cancel'
+                        : activeExtension.status === 'DECLINED'
+                          ? 'Extension Declined'
+                          : 'Extension Expired'}
+              </Text>
+              {['PENDING', 'ACCEPTED', 'PAYMENT_PENDING'].includes(activeExtension.status) && (
+                <Text style={{ color: _tc.warning, fontWeight: '700', fontSize: 12 }}>
+                  {Math.floor(extCountdownSecs / 60)}:{String(extCountdownSecs % 60).padStart(2, '0')}
+                </Text>
+              )}
+            </View>
+            <Text style={styles.etiquetteDesc}>
+              {activeExtension.status === 'PENDING'
+                ? 'Your session timer has NOT changed yet. We will notify you as soon as they accept or decline.'
+                : activeExtension.status === 'ACCEPTED'
+                  ? `${activeExtension.isTestMode ? 'TEST MODE – NO REAL CHARGE. ' : ''}Complete payment before the countdown expires to add +${activeExtension.extraMinutes} min to both timers.`
+                  : activeExtension.status === 'PAYMENT_PENDING'
+                    ? 'Complete checkout or tap Refresh Status once payment finishes. Timer stays unchanged until verified.'
+                    : activeExtension.declineReason || 'Your original session end time remains unchanged.'}
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+              {['ACCEPTED', 'FAILED'].includes(activeExtension.status) && (
+                <>
+                  <TouchableOpacity
+                    style={[styles.primaryBtn, { flex: 1, minWidth: 140, paddingVertical: 10 }, extActionLoading && { opacity: 0.6 }]}
+                    disabled={Boolean(extActionLoading)}
+                    onPress={() => void handlePayExtension('razorpay')}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.primaryBtnText}>
+                      {extActionLoading === 'razorpay'
+                        ? 'Opening...'
+                        : activeExtension.status === 'FAILED'
+                          ? 'Retry Razorpay'
+                          : `Pay ₹${activeExtension.totalPayable} (Razorpay)`}
+                    </Text>
+                  </TouchableOpacity>
+                  {((activeExtension.isTestMode ? walletCredits?.testCredits : walletCredits?.paidCredits) ?? 0) >= activeExtension.totalPayable && (
+                    <TouchableOpacity
+                      style={[styles.primaryBtn, { flex: 1, minWidth: 140, paddingVertical: 10, backgroundColor: 'transparent', borderWidth: 1, borderColor: _tc.primary }, extActionLoading && { opacity: 0.6 }]}
+                      disabled={Boolean(extActionLoading)}
+                      onPress={() => void handlePayExtension('credits')}
+                      accessibilityRole="button"
+                    >
+                      <Text style={[styles.primaryBtnText, { color: _tc.primary }]}>
+                        {extActionLoading === 'credits' ? 'Paying...' : 'Pay with Credits'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </>
+              )}
+              {activeExtension.status === 'PAYMENT_PENDING' && (
+                <>
+                  {extCheckoutUrl && (
+                    <TouchableOpacity
+                      style={[styles.primaryBtn, { flex: 1, paddingVertical: 10 }]}
+                      onPress={() => { void Linking.openURL(extCheckoutUrl); }}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.primaryBtnText}>Open Checkout</Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    style={[styles.primaryBtn, { flex: 1, paddingVertical: 10, backgroundColor: 'transparent', borderWidth: 1, borderColor: _tc.primary }]}
+                    onPress={() => void refreshExtensions()}
+                    accessibilityRole="button"
+                  >
+                    <Text style={[styles.primaryBtnText, { color: _tc.primary }]}>Refresh Status</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+              {['PENDING', 'ACCEPTED', 'PAYMENT_PENDING', 'FAILED'].includes(activeExtension.status) && (
+                <TouchableOpacity
+                  style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: _tc.border, justifyContent: 'center' }}
+                  disabled={Boolean(extActionLoading)}
+                  onPress={() => void handleCancelExtension()}
+                  accessibilityRole="button"
+                >
+                  <Text style={{ color: _tc.textSecondary, fontWeight: '600', fontSize: 12 }}>
+                    {extActionLoading === 'cancel' ? 'Cancelling...' : 'Cancel'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+              {['DECLINED', 'EXPIRED'].includes(activeExtension.status) && (
+                <TouchableOpacity
+                  style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: _tc.border }}
+                  onPress={() => setActiveExtension(null)}
+                  accessibilityRole="button"
+                >
+                  <Text style={{ color: _tc.textSecondary, fontWeight: '600', fontSize: 12 }}>Dismiss</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        )}
+
         {/* Action Controls */}
         <View style={styles.actionGrid}>
           <TouchableOpacity style={styles.actionBtnPrimary} onPress={() => setExtendModalVisible(true)} accessibilityRole="button" accessibilityLabel={t('a11yAdd', 'Add')}>
@@ -787,14 +1184,16 @@ export const ActiveSessionScreen = () => {
               </TouchableOpacity>
             </View>
             <Text style={styles.modalDesc}>
-              {preview ? 'Test extension only. No charge or real time change.' : 'Choose how much extra time to add at your booked hourly rate:'}
+              {preview
+                ? 'Test extension only. No charge or real time change.'
+                : 'Select extra time to send an approval request. Your timer only updates after companion acceptance AND verified payment.'}
             </Text>
 
-            <View style={{ gap: 10, marginBottom: 20 }}>
+            <View style={{ gap: 10, marginBottom: 14 }}>
               {[30, 60, 90].map((mins) => {
-                const hourlyRate = Number(sessionData?.booking?.pricing?.baseRate || sessionData?.booking?.baseRate || 500);
-                const extraCost = Math.round(hourlyRate * (mins / 60));
                 const activeOpt = selectedExtendMins === mins;
+                const hourlyRate = Number((sessionData as any)?.booking?.pricing?.baseRate || (sessionData as any)?.booking?.baseRate || 500);
+                const estBase = Math.round(hourlyRate * (mins / 60));
                 return (
                   <TouchableOpacity
                     key={mins}
@@ -806,20 +1205,59 @@ export const ActiveSessionScreen = () => {
                     accessibilityRole="button"
                   >
                     <Text style={[styles.extensionTime, activeOpt && { color: _tc.primary }]}>+{mins} minutes</Text>
-                    <Text style={[styles.extensionPrice, activeOpt && { color: _tc.primary }]}>{preview ? '₹0 · Test' : `₹${extraCost.toLocaleString('en-IN')}`}</Text>
+                    <Text style={[styles.extensionPrice, activeOpt && { color: _tc.primary }]}>
+                      {preview
+                        ? '₹0 · Test'
+                        : activeOpt && extQuote?.extraMinutes === mins
+                          ? `₹${extQuote.totalPayable.toLocaleString('en-IN')} total`
+                          : `~₹${estBase.toLocaleString('en-IN')} + fees`}
+                    </Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
 
+            {!preview && (
+              <View style={{ backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: 12, padding: 12, marginBottom: 16, borderWidth: 1, borderColor: _tc.border, gap: 4 }}>
+                {extQuoteLoading ? (
+                  <ActivityIndicator size="small" color={_tc.primary} />
+                ) : extQuote ? (
+                  <>
+                    {extQuote.isTestMode && (
+                      <Text style={{ color: _tc.warning, fontSize: 11, fontWeight: '800', marginBottom: 2 }}>
+                        {extQuote.testModeLabel || 'TEST MODE – NO REAL CHARGE'}
+                      </Text>
+                    )}
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <Text style={{ color: _tc.textSecondary, fontSize: 12 }}>Extension base (+{extQuote.extraMinutes} min)</Text>
+                      <Text style={{ color: _tc.textPrimary, fontSize: 12 }}>₹{extQuote.priceAmount}</Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <Text style={{ color: _tc.textSecondary, fontSize: 12 }}>Platform fee + GST</Text>
+                      <Text style={{ color: _tc.textPrimary, fontSize: 12 }}>₹{extQuote.platformFee + extQuote.taxAmount}</Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, borderTopWidth: 1, borderTopColor: _tc.border, paddingTop: 4 }}>
+                      <Text style={{ color: _tc.textPrimary, fontWeight: '700', fontSize: 13 }}>Total Payable (after accept)</Text>
+                      <Text style={{ color: _tc.primary, fontWeight: '800', fontSize: 14 }}>₹{extQuote.totalPayable}</Text>
+                    </View>
+                    <Text style={{ color: _tc.textSecondary, fontSize: 11, marginTop: 2 }}>
+                      New end time: {new Date(extQuote.proposedEndTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}
+                    </Text>
+                  </>
+                ) : extError ? (
+                  <Text style={{ color: _tc.error, fontSize: 12 }}>{extError}</Text>
+                ) : null}
+              </View>
+            )}
+
             <TouchableOpacity
-              style={[styles.primaryBtn, isExtending && { opacity: 0.6 }]}
+              style={[styles.primaryBtn, (isExtending || (!preview && extQuoteLoading)) && { opacity: 0.6 }]}
               onPress={handleConfirmExtension}
-              disabled={isExtending}
+              disabled={isExtending || (!preview && extQuoteLoading)}
               accessibilityRole="button"
             >
               <Text style={styles.primaryBtnText}>
-                {isExtending ? 'Extending...' : `Confirm +${selectedExtendMins} min Extension`}
+                {isExtending ? 'Sending Request...' : `Send +${selectedExtendMins} min Request`}
               </Text>
             </TouchableOpacity>
           </View>
@@ -879,7 +1317,7 @@ export const ActiveSessionScreen = () => {
                 <Text style={{ color: _tc.textSecondary, fontSize: 12, textTransform: 'uppercase', marginBottom: 4 }}>Booking ID</Text>
                 <Text style={{ color: _tc.primary, fontSize: 15, fontWeight: 'bold' }} selectable>
                   {(() => {
-                    const candidate = String((sessionData as any)?.bookingRef || sessionData?.booking?.bookingRef || '').trim();
+                    const candidate = String((sessionData as any)?.bookingRef || (sessionData as any)?.booking?.bookingRef || '').trim();
                     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(candidate);
                     return candidate && !isUuid ? candidate : 'Unavailable';
                   })()}
@@ -888,7 +1326,7 @@ export const ActiveSessionScreen = () => {
               <View>
                 <Text style={{ color: _tc.textSecondary, fontSize: 12, textTransform: 'uppercase', marginBottom: 4 }}>{t('activityLabel', 'Activity')}</Text>
                 <Text style={{ color: _tc.textPrimary, fontSize: 15, fontWeight: 'bold' }}>
-                  {sessionData?.booking?.activityName || t('fineDiningDrinks', 'Fine Dining & Social Meetup')}
+                  {(sessionData as any)?.booking?.activityName || t('fineDiningDrinks', 'Fine Dining & Social Meetup')}
                 </Text>
               </View>
               
@@ -903,7 +1341,7 @@ export const ActiveSessionScreen = () => {
                 <Text style={{ color: _tc.textSecondary, fontSize: 12, textTransform: 'uppercase', marginBottom: 4 }}>{t('specialNoteLabel', 'Your Special Note')}</Text>
                 <View style={{ backgroundColor: 'rgba(255,255,255,0.05)', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: _tc.border }}>
                   <Text style={{ color: _tc.textPrimary, fontSize: 14, fontStyle: 'italic' }}>
-                    {sessionData?.booking?.specialInstructions ? `"${sessionData.booking.specialInstructions}"` : t('standardPublicMeetup', '"Standard public venue meetup. Please observe etiquette policy."')}
+                    {(sessionData as any)?.booking?.specialInstructions ? `"${sessionData.booking.specialInstructions}"` : t('standardPublicMeetup', '"Standard public venue meetup. Please observe etiquette policy."')}
                   </Text>
                 </View>
               </View>

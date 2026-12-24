@@ -1,14 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
+  AppState,
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   StatusBar,
   ScrollView,
-  Dimensions,
   Alert,
-  Image,
   ActivityIndicator,
   Linking,
 } from 'react-native';
@@ -16,77 +15,149 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { RootStackParamList } from '../../types/navigation';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { theme } from '../../theme';
+import { RootStackParamList } from '../../types/navigation';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { FlowTracker } from '../../services/flowTracker';
 import * as kycApi from '../../services/api/kyc.api';
-import { pickMedia } from '../../utils/mediaPicker';
+import { captureFrontSelfie } from '../../utils/mediaPicker';
+import {
+  resolveBackendLivenessOutcome,
+  type LivenessChallengeId,
+} from '../../utils/livenessGuide';
+import { LivenessOverlay } from '../../components/kyc/LivenessOverlay';
 import { extractErrorDetails } from '../../utils/errorHandler';
-import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
+import { useThemeColors, useThemedStyles, type ThemeColors } from '../../theme/colors';
 
-const { width } = Dimensions.get('window');
+const DEFAULT_CHALLENGES: LivenessChallengeId[] = [
+  'look_straight',
+  'turn_left',
+  'blink',
+  'hold_center',
+];
 
 export const SelfieCaptureScreen = () => {
-    const { colors: _tc, isDark: _isDark } = useThemeColors();
-    const styles = useThemedStyles(_create_styles);
+  const { colors: _tc, isDark: _isDark } = useThemeColors();
+  const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('verify.selfie');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
 
+  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [challenges, setChallenges] = useState<LivenessChallengeId[]>(DEFAULT_CHALLENGES);
+  const [stepIdx, setStepIdx] = useState(0);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [nonce, setNonce] = useState<string | null>(null);
+  const [isSandboxMode, setIsSandboxMode] = useState<boolean>(false);
+
   const [selfieUri, setSelfieUri] = useState<string | null>(null);
-  const [photoCaptured, setPhotoCaptured] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'guiding' | 'submitting' | 'manual_review' | 'verified' | 'retake'>('idle');
+  const [statusMessage, setStatusMessage] = useState<string>('');
   const [isCapturing, setIsCapturing] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
   const submitLockRef = useRef(false);
 
   useEffect(() => {
     FlowTracker.saveActiveScreen('SelfieCaptureScreen');
-  }, []);
-
-  const handleCapture = async () => {
-    if (isCapturing || isSubmitting) return;
-    setIsCapturing(true);
-    setSubmitError(null);
-    try {
-      // Live camera only — gallery uploads are disabled for KYC selfies.
-      const res = await pickMedia('camera', { mediaType: 'photo', quality: 0.8 });
-      if (res?.uri) {
-        setSelfieUri(res.uri);
-        setPhotoCaptured(true);
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && status === 'guiding') {
+        setCameraError(null);
       }
+    });
+    return () => sub.remove();
+  }, [status]);
+
+  const handleCaptureFront = useCallback(async () => {
+    if (!consentAccepted || isCapturing || submitLockRef.current) return;
+    setIsCapturing(true);
+    setCameraError(null);
+    setStatusMessage('');
+
+    try {
+      // Request server-bound nonce + randomized challenge sequence BEFORE opening front camera.
+      const session = await kycApi.startLivenessSession(true);
+      setSessionId(session.sessionId);
+      setNonce(session.nonce);
+      setIsSandboxMode(session.isSandbox);
+      if (Array.isArray(session.challenges) && session.challenges.length > 0) {
+        setChallenges(session.challenges);
+        setStepIdx(0);
+      }
+      setStatus('guiding');
+
+      // Strictly open front-facing camera — rear camera fallback is disabled.
+      const capture = await captureFrontSelfie({ quality: 0.9 });
+      if (capture.cancelled) {
+        setStatus('idle');
+        return;
+      }
+      if (!capture.asset?.uri) {
+        setCameraError(
+          capture.error ||
+            'Front-facing camera is unavailable. Rear camera fallback is disabled for identity verification.',
+        );
+        setStatus('retake');
+        return;
+      }
+      setSelfieUri(capture.asset.uri);
+      setStepIdx(Math.max((session.challenges?.length || 1) - 1, 0));
     } catch (err) {
-      setSubmitError(extractErrorDetails(err).displayText);
+      setCameraError(extractErrorDetails(err).displayText);
+      setStatus('retake');
     } finally {
       setIsCapturing(false);
     }
-  };
+  }, [consentAccepted, isCapturing]);
 
-  const handleRetake = () => {
-    setSubmitError(null);
-    setPhotoCaptured(false);
+  const handleRetake = useCallback(() => {
+    setCameraError(null);
+    setStatusMessage('');
     setSelfieUri(null);
-  };
+    setSessionId(null);
+    setNonce(null);
+    setStepIdx(0);
+    setStatus('idle');
+  }, []);
 
-  const handleNext = async () => {
-    if (!selfieUri || submitLockRef.current) return;
+  const handleSubmit = useCallback(async () => {
+    if (!selfieUri || submitLockRef.current || !consentAccepted) return;
     submitLockRef.current = true;
-    setIsSubmitting(true);
-    setSubmitError(null);
+    setStatus('submitting');
+    setCameraError(null);
     try {
-      await kycApi.submitKycSelfie(selfieUri);
-      navigation.navigate('VerificationProcessingScreen');
+      if (sessionId && nonce) {
+        const res = await kycApi.verifyLivenessSelfie({
+          localUri: selfieUri,
+          sessionId,
+          nonce,
+          consentAccepted: true,
+        });
+        const outcome = resolveBackendLivenessOutcome(res);
+        setStatusMessage(res.message);
+        setIsSandboxMode(Boolean(res.isSandbox));
+        setStatus(
+          outcome === 'verified'
+            ? 'verified'
+            : outcome === 'retake_required'
+              ? 'retake'
+              : 'manual_review',
+        );
+      } else {
+        await kycApi.submitKycSelfie(selfieUri);
+        setStatusMessage('Selfie received and queued for manual verification review.');
+        setStatus('manual_review');
+      }
     } catch (err: any) {
       const details = extractErrorDetails(err);
-      setSubmitError(details.displayText);
-      Alert.alert('Selfie Upload Error', details.displayText);
+      setCameraError(details.displayText);
+      setStatus('retake');
+      Alert.alert('Selfie Verification Error', details.displayText);
     } finally {
       submitLockRef.current = false;
-      setIsSubmitting(false);
     }
-  };
+  }, [consentAccepted, nonce, selfieUri, sessionId]);
+
+  const canAdvance = status === 'verified' || status === 'manual_review';
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -101,84 +172,111 @@ export const SelfieCaptureScreen = () => {
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Text style={styles.title}>{t('selfieVerify', 'Selfie Verification')}</Text>
+        <Text style={styles.title}>{t('selfieVerify', 'Front-Camera Selfie Check')}</Text>
         <Text style={styles.subtitle}>
-          {photoCaptured
-            ? t('selfie.faceVisible', 'Ensure your face is clearly visible and not blurry.')
-            : 'Face the camera directly and capture a clear selfie to complete identity verification.'}
+          One clear front-camera selfie only. Follow the guided prompts inside good lighting without sunglasses, masks, or screen glare.
         </Text>
 
-        <View style={styles.cameraContainer}>
-          <View style={[styles.cameraFrame, photoCaptured && styles.cameraFrameSuccess]}>
-            <View style={[styles.cornerMarker, styles.cornerTL]} />
-            <View style={[styles.cornerMarker, styles.cornerTR]} />
-            <View style={[styles.cornerMarker, styles.cornerBL]} />
-            <View style={[styles.cornerMarker, styles.cornerBR]} />
-
-            {photoCaptured && selfieUri ? (
-              <Image source={{ uri: selfieUri }} style={styles.selfieImage} resizeMode="cover" />
-            ) : (
-              <Icon name="camera-front-variant" size={80} color={_tc.textSecondary} />
-            )}
+        {isSandboxMode ? (
+          <View style={styles.sandboxBadge}>
+            <Icon name="flask-outline" size={14} color={_tc.warning} />
+            <Text style={styles.sandboxText}>SANDBOX / REVIEW MODE — Not auto-approved for production</Text>
           </View>
-        </View>
+        ) : null}
 
-        {!photoCaptured && (
-          <View style={styles.tipsBox}>
-            <Icon name="camera-outline" size={20} color={_tc.primary} />
-            <Text style={styles.tipsText}>
-              {t('tipsText', 'Live camera only (gallery disabled). Face the camera directly in good lighting and center your face in the frame.')}
-            </Text>
+        <LivenessOverlay
+          challenges={challenges}
+          currentIndex={stepIdx}
+          previewUri={selfieUri}
+          status={status}
+          mirrorPreview
+          helperText={
+            status === 'manual_review'
+              ? 'Selfie received — pending liveness review'
+              : status === 'verified'
+                ? 'Liveness verified by server'
+                : status === 'retake'
+                  ? cameraError || statusMessage || 'Please retake using the front camera'
+                  : undefined
+          }
+        />
+
+        {/* Explicit Biometric Consent Gate */}
+        <TouchableOpacity
+          style={[styles.consentBox, consentAccepted && styles.consentBoxActive]}
+          onPress={() => setConsentAccepted((prev) => !prev)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: consentAccepted }}
+        >
+          <Icon
+            name={consentAccepted ? 'checkbox-marked' : 'checkbox-blank-outline'}
+            size={22}
+            color={consentAccepted ? _tc.primary : _tc.textSecondary}
+          />
+          <Text style={styles.consentText}>
+            I consent to capturing one front-camera selfie for identity & anti-spoofing verification over HTTPS. No raw Aadhaar photo or selfie video is kept in my public gallery.
+          </Text>
+        </TouchableOpacity>
+
+        {statusMessage ? (
+          <View style={[styles.statusBanner, status === 'verified' ? styles.statusSuccess : status === 'retake' ? styles.statusError : styles.statusPending]}>
+            <Text style={styles.statusBannerText}>{statusMessage}</Text>
           </View>
-        )}
+        ) : null}
+
+        {cameraError ? (
+          <View accessibilityRole="alert" style={styles.errorBox}>
+            <Text style={styles.errorText}>{cameraError}</Text>
+            <TouchableOpacity
+              onPress={() => Linking.openSettings().catch(() => {})}
+              style={{ marginTop: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel="Open device settings for camera permission"
+            >
+              <Text style={styles.settingsLink}>Open Camera Settings</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        <Text style={styles.honestyNote}>
+          Real-time face landmark/anti-spoofing analysis requires an approved server provider. Capturing a single still photo alone queues your selfie for manual review until provider verification passes.
+        </Text>
 
         <View style={styles.bottomBar}>
-          {submitError ? (
-            <View
-              accessibilityRole="alert"
-              style={{
-                marginBottom: 12,
-                padding: 10,
-                borderRadius: 10,
-                borderWidth: 1,
-                borderColor: _tc.error,
-                backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                width: '100%',
-              }}>
-              <Text style={{ color: _tc.error, fontSize: 13 }}>{submitError}</Text>
-              <TouchableOpacity
-                onPress={() => Linking.openSettings().catch(() => {})}
-                style={{ marginTop: 6 }}
-                accessibilityRole="button"
-                accessibilityLabel="Open device settings for camera permission">
-                <Text style={{ color: _tc.primary, fontSize: 13, fontWeight: '600' }}>
-                  Open Camera Settings
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
-          {photoCaptured ? (
+          {canAdvance ? (
+            <TouchableOpacity
+              style={styles.confirmBtn}
+              onPress={() => navigation.navigate('VerificationProcessingScreen')}
+              accessibilityRole="button"
+            >
+              <Text style={styles.confirmBtnText}>
+                {status === 'verified' ? 'Continue' : 'Continue (Review Pending)'}
+              </Text>
+              <Icon name="arrow-right" size={20} color={_tc.background} />
+            </TouchableOpacity>
+          ) : selfieUri ? (
             <View style={styles.actionRow}>
               <TouchableOpacity
                 style={styles.retakeBtn}
                 onPress={handleRetake}
-                disabled={isSubmitting}
+                disabled={status === 'submitting'}
                 accessibilityRole="button"
-                accessibilityLabel={t('a11yRetake', 'Retake')}>
+                accessibilityLabel={t('a11yRetake', 'Retake')}
+              >
                 <Text style={styles.retakeBtnText}>{t('retakeBtn', 'Retake')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.confirmBtn}
-                onPress={handleNext}
-                disabled={isSubmitting}
-                activeOpacity={0.8}
+                style={[styles.confirmBtn, { flex: 2 }]}
+                onPress={() => void handleSubmit()}
+                disabled={status === 'submitting'}
                 accessibilityRole="button"
-                accessibilityLabel={t('a11yConfirm', 'Confirm')}>
-                {isSubmitting ? (
+                accessibilityLabel={t('a11yConfirm', 'Submit Selfie')}
+              >
+                {status === 'submitting' ? (
                   <ActivityIndicator size="small" color={_tc.background} />
                 ) : (
                   <>
-                    <Text style={styles.confirmBtnText}>{t('confirmBtn', 'Confirm')}</Text>
+                    <Text style={styles.confirmBtnText}>Submit Selfie</Text>
                     <Icon name="check" size={20} color={_tc.background} />
                   </>
                 )}
@@ -186,16 +284,21 @@ export const SelfieCaptureScreen = () => {
             </View>
           ) : (
             <TouchableOpacity
-              style={[styles.captureBtn, isCapturing && { opacity: 0.6 }]}
-              onPress={handleCapture}
-              disabled={isCapturing}
-              activeOpacity={0.8}
+              style={[styles.confirmBtn, (!consentAccepted || isCapturing) && { opacity: 0.5 }]}
+              onPress={() => void handleCaptureFront()}
+              disabled={!consentAccepted || isCapturing}
               accessibilityRole="button"
-              accessibilityLabel={t('a11yCaptureSelfie', 'Capture live selfie photo')}>
+              accessibilityLabel="Open front camera and capture selfie"
+            >
               {isCapturing ? (
-                <ActivityIndicator size="small" color={_tc.primary} />
+                <ActivityIndicator size="small" color={_tc.background} />
               ) : (
-                <View style={styles.captureInnerBtn} />
+                <>
+                  <Icon name="camera-front-variant" size={20} color={_tc.background} />
+                  <Text style={styles.confirmBtnText}>
+                    {consentAccepted ? 'Open Front Camera' : 'Accept Consent to Start'}
+                  </Text>
+                </>
               )}
             </TouchableOpacity>
           )}
@@ -205,177 +308,34 @@ export const SelfieCaptureScreen = () => {
   );
 };
 
-const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
-          root: {
-            flex: 1,
-            backgroundColor: _tc.background,
-          },
-          header: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: 16,
-            paddingVertical: 12,
-          },
-          backBtn: {
-            padding: 8,
-          },
-          headerTitle: {
-            color: _tc.textSecondary,
-            fontSize: 14,
-            fontWeight: '600',
-            letterSpacing: 1,
-            textTransform: 'uppercase',
-          },
-          scroll: {
-            flex: 1,
-          },
-          scrollContent: {
-            paddingHorizontal: 20,
-            paddingTop: 8,
-            alignItems: 'center',
-            paddingBottom: 28,
-          },
-          title: {
-            fontSize: 22,
-            fontWeight: 'bold',
-            color: _tc.textPrimary,
-            marginBottom: 6,
-            textAlign: 'center',
-          },
-          subtitle: {
-            fontSize: 13,
-            color: _tc.textSecondary,
-            lineHeight: 19,
-            textAlign: 'center',
-            marginBottom: 16,
-            paddingHorizontal: 10,
-          },
-          cameraContainer: {
-            justifyContent: 'center',
-            alignItems: 'center',
-            width: '100%',
-            marginBottom: 16,
-          },
-          cameraFrame: {
-            width: Math.min(width * 0.64, 240),
-            height: Math.min(width * 0.82, 300),
-            borderRadius: 120,
-            borderWidth: 2,
-            borderColor: _tc.border,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: _tc.surface,
-            position: 'relative',
-            overflow: 'hidden',
-          },
-          selfieImage: {
-            width: '100%',
-            height: '100%',
-          },
-          cameraFrameSuccess: {
-            borderColor: _tc.success,
-          },
-          cornerMarker: {
-            position: 'absolute',
-            width: 20,
-            height: 20,
-            borderColor: _tc.primary,
-          },
-          cornerTL: {
-            top: -2,
-            left: 40,
-            borderTopWidth: 3,
-            borderLeftWidth: 3,
-          },
-          cornerTR: {
-            top: -2,
-            right: 40,
-            borderTopWidth: 3,
-            borderRightWidth: 3,
-          },
-          cornerBL: {
-            bottom: -2,
-            left: 40,
-            borderBottomWidth: 3,
-            borderLeftWidth: 3,
-          },
-          cornerBR: {
-            bottom: -2,
-            right: 40,
-            borderBottomWidth: 3,
-            borderRightWidth: 3,
-          },
-          tipsBox: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 12,
-            backgroundColor: _tc.surface,
-            padding: 16,
-            borderRadius: 16,
-            borderWidth: 1,
-            borderColor: _tc.border,
-            width: '100%',
-            marginBottom: 18,
-          },
-          tipsText: {
-            fontSize: 13,
-            color: _tc.textSecondary,
-            flex: 1,
-            lineHeight: 18,
-          },
-          bottomBar: {
-            width: '100%',
-            alignItems: 'center',
-          },
-          captureBtn: {
-            width: 72,
-            height: 72,
-            borderRadius: 36,
-            borderWidth: 4,
-            borderColor: _tc.primary,
-            alignItems: 'center',
-            justifyContent: 'center',
-          },
-          captureInnerBtn: {
-            width: 54,
-            height: 54,
-            borderRadius: 27,
-            backgroundColor: _tc.primary,
-          },
-          actionRow: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 16,
-            width: '100%',
-          },
-          retakeBtn: {
-            flex: 1,
-            paddingVertical: 16,
-            borderRadius: 100,
-            borderWidth: 1,
-            borderColor: _tc.border,
-            alignItems: 'center',
-            justifyContent: 'center',
-          },
-          retakeBtnText: {
-            color: _tc.textPrimary,
-            fontSize: 16,
-            fontWeight: '600',
-          },
-          confirmBtn: {
-            flex: 2,
-            flexDirection: 'row',
-            paddingVertical: 16,
-            borderRadius: 100,
-            backgroundColor: _tc.primary,
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-          },
-          confirmBtnText: {
-            color: _tc.background,
-            fontSize: 16,
-            fontWeight: '600',
-          },
-        });
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: _tc.background },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12 },
+    backBtn: { padding: 8 },
+    headerTitle: { color: _tc.textSecondary, fontSize: 13, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase' },
+    scroll: { flex: 1 },
+    scrollContent: { paddingHorizontal: 20, paddingTop: 6, alignItems: 'center', paddingBottom: 32, gap: 14 },
+    title: { fontSize: 22, fontWeight: 'bold', color: _tc.textPrimary, textAlign: 'center' },
+    subtitle: { fontSize: 13, color: _tc.textSecondary, lineHeight: 19, textAlign: 'center', paddingHorizontal: 8 },
+    sandboxBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(245,158,11,0.14)', borderWidth: 1, borderColor: 'rgba(245,158,11,0.35)' },
+    sandboxText: { fontSize: 11, fontWeight: '700', color: _tc.warning },
+    consentBox: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: _tc.border, backgroundColor: _tc.surface, width: '100%' },
+    consentBoxActive: { borderColor: _tc.primary, backgroundColor: 'rgba(212,175,55,0.08)' },
+    consentText: { flex: 1, fontSize: 12, lineHeight: 17, color: _tc.textSecondary },
+    statusBanner: { width: '100%', padding: 12, borderRadius: 12, borderWidth: 1 },
+    statusSuccess: { borderColor: _tc.success, backgroundColor: 'rgba(16,185,129,0.12)' },
+    statusPending: { borderColor: _tc.warning, backgroundColor: 'rgba(245,158,11,0.12)' },
+    statusError: { borderColor: _tc.error, backgroundColor: 'rgba(239,68,68,0.12)' },
+    statusBannerText: { fontSize: 12, lineHeight: 17, color: _tc.textPrimary, fontWeight: '600' },
+    errorBox: { width: '100%', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: _tc.error, backgroundColor: 'rgba(239,68,68,0.12)' },
+    errorText: { color: _tc.error, fontSize: 12, lineHeight: 17 },
+    settingsLink: { color: _tc.primary, fontSize: 13, fontWeight: '700' },
+    honestyNote: { fontSize: 11, lineHeight: 16, color: _tc.textSecondary, textAlign: 'center', opacity: 0.85 },
+    bottomBar: { width: '100%', marginTop: 4 },
+    actionRow: { flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%' },
+    retakeBtn: { flex: 1, paddingVertical: 15, borderRadius: 100, borderWidth: 1, borderColor: _tc.border, alignItems: 'center', justifyContent: 'center' },
+    retakeBtnText: { color: _tc.textPrimary, fontSize: 15, fontWeight: '600' },
+    confirmBtn: { width: '100%', flexDirection: 'row', paddingVertical: 15, borderRadius: 100, backgroundColor: _tc.primary, alignItems: 'center', justifyContent: 'center', gap: 8 },
+    confirmBtnText: { color: _tc.background, fontSize: 15, fontWeight: '700' },
+  });

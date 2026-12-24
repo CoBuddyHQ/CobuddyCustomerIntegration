@@ -17,6 +17,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CURRENT_RELEASE_VERSION } from '../../config/releaseBuild';
 import { checkForGithubUpdate, compareVersions, type ReleaseUpdate } from '../../services/releaseUpdates';
+import { useThemedStyles, type ThemeColors } from '../../theme/colors';
 
 const RECHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const RETRY_ON_ERROR_MS = 5 * 60 * 1000;
@@ -32,6 +33,7 @@ export function shouldAutoCheckReleaseUpdates(
 }
 
 export function GitHubUpdatePrompt() {
+  const styles = useThemedStyles(createStyles);
   const [update, setUpdate] = useState<ReleaseUpdate | null>(null);
   const lastChecked = useRef(0);
   const inFlight = useRef(false);
@@ -66,7 +68,6 @@ export function GitHubUpdatePrompt() {
           setUpdate(found);
         }
       } catch {
-        // Retry sooner after transient offline or timeout failures instead of waiting 6 hours.
         lastChecked.current = Date.now() - RECHECK_INTERVAL_MS + RETRY_ON_ERROR_MS;
       } finally {
         inFlight.current = false;
@@ -110,7 +111,7 @@ export function GitHubUpdatePrompt() {
     >
       <View style={styles.backdrop}>
         <View style={styles.dialog} accessibilityViewIsModal>
-          <Text style={styles.heading}>CoBuddy update available</Text>
+          <Text style={styles.heading}>KoBuddy update available</Text>
           <Text style={styles.message}>
             Version {update?.version} is ready. Download the new Android APK to update.
           </Text>
@@ -139,16 +140,17 @@ export function GitHubUpdatePrompt() {
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 24 },
-  dialog: { backgroundColor: '#111D30', borderRadius: 16, padding: 20, borderColor: '#334155', borderWidth: 1 },
-  heading: { color: '#FFFFFF', fontSize: 20, fontWeight: '700', marginBottom: 12 },
-  message: { color: '#E2E8F0', fontSize: 15, lineHeight: 22, marginBottom: 12 },
-  note: { color: '#94A3B8', fontSize: 12, lineHeight: 18, marginBottom: 20 },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
-  button: { borderRadius: 9, paddingVertical: 12, paddingHorizontal: 14 },
-  primary: { backgroundColor: '#0D9488' },
-  secondary: { backgroundColor: '#334155' },
-  primaryText: { color: '#FFFFFF', fontWeight: '700' },
-  secondaryText: { color: '#FFFFFF', fontWeight: '600' },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: 24 },
+    dialog: { backgroundColor: colors.surface, borderRadius: 16, padding: 20, borderColor: colors.border, borderWidth: 1 },
+    heading: { color: colors.textPrimary, fontSize: 20, fontWeight: '700', marginBottom: 12 },
+    message: { color: colors.textPrimary, fontSize: 15, lineHeight: 22, marginBottom: 12 },
+    note: { color: colors.textSecondary, fontSize: 12, lineHeight: 18, marginBottom: 20 },
+    actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+    button: { borderRadius: 9, paddingVertical: 12, paddingHorizontal: 14 },
+    primary: { backgroundColor: colors.primary },
+    secondary: { backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border },
+    primaryText: { color: colors.onPrimary, fontWeight: '700' },
+    secondaryText: { color: colors.textPrimary, fontWeight: '600' },
+  });

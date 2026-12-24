@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Animated, Easing, Alert, Linking } from 'react-native';
+import { AppState, View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Animated, Easing, Alert, Linking, Share } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
@@ -362,28 +362,54 @@ export const SafetyHubScreen = () => {
             <Text style={styles.sectionTitle}>{t('quickActions', 'QUICK ACTIONS')}</Text>
         </View>
 
-        <TouchableOpacity 
-            style={styles.premiumCard} 
+        <TouchableOpacity
+            style={styles.premiumCard}
             activeOpacity={0.7}
-            onPress={() => Alert.alert(
-              'Live location unavailable',
-              'This app build does not have a location-tracking provider. No location is being shared.',
-            )} accessibilityRole="button" accessibilityLabel={t('a11yToggle', 'Toggle')}
+            onPress={() => {
+              const locUrl = lastKnownLocation
+                ? `https://www.google.com/maps/search/?api=1&query=${lastKnownLocation.lat},${lastKnownLocation.lng}`
+                : null;
+              const msg = locUrl
+                ? `CoBuddy Safety Share: Sharing my last known location for safety: ${locUrl}`
+                : 'CoBuddy Safety Share: Opening emergency share. Enable GPS during an active booking to include your map pin.';
+              void Share.share({ title: 'Share Location for Safety', message: msg }).catch(() => {
+                Alert.alert('Share Unavailable', 'Could not open the device share sheet.');
+              });
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Share location via phone share sheet"
         >
-            <View style={[styles.cardIconBox, { backgroundColor: isSessionActive ? 'rgba(34, 197, 94, 0.1)' : 'rgba(156, 163, 175, 0.1)' }]}>
-                <Icon name={isSessionActive ? "radar" : "crosshairs-off"} size={24} color={isSessionActive ? _tc.success : _tc.textSecondary} />
+            <View style={[styles.cardIconBox, { backgroundColor: lastKnownLocation ? 'rgba(34, 197, 94, 0.1)' : 'rgba(212, 175, 55, 0.1)' }]}>
+                <Icon name={lastKnownLocation ? 'share-variant' : 'map-marker-question-outline'} size={24} color={lastKnownLocation ? _tc.success : _tc.primary} />
             </View>
             <View style={styles.cardTextContent}>
-                <Text style={styles.cardTitle}>
-                  {isSessionActive ? 'Session Location Sharing' : 'Live Location Sharing'}
-                </Text>
+                <Text style={styles.cardTitle}>Share Location Manually</Text>
                 <Text style={styles.cardDesc}>
-                  {isSessionActive
-                    ? 'Location tracking is unavailable in this build.'
-                    : 'No active session — location tracking unavailable in this build.'}
+                  {lastKnownLocation
+                    ? 'Opens your phone share sheet with your Google Maps pin (automated SMS dispatch not configured).'
+                    : 'No GPS pin captured yet — opens manual share sheet or enable location during an active session.'}
                 </Text>
             </View>
             <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+            style={[styles.premiumCard, { borderColor: 'rgba(239,68,68,0.4)' }]}
+            activeOpacity={0.7}
+            onPress={() => void Linking.openURL('tel:112').catch(() => Alert.alert('Dialer Unavailable', 'Please dial 112 directly for emergencies.'))}
+            accessibilityRole="button"
+            accessibilityLabel="Call 112 emergency services"
+        >
+            <View style={[styles.cardIconBox, { backgroundColor: 'rgba(239, 68, 68, 0.14)' }]}>
+                <Icon name="phone-alert" size={24} color={_tc.error} />
+            </View>
+            <View style={styles.cardTextContent}>
+                <Text style={[styles.cardTitle, { color: _tc.error }]}>Call 112 (Emergency Services)</Text>
+                <Text style={styles.cardDesc}>
+                  Opens your phone dialer directly. External police/ambulance dispatch API is not integrated.
+                </Text>
+            </View>
+            <Icon name="chevron-right" size={20} color={_tc.error} />
         </TouchableOpacity>
 
         <TouchableOpacity 

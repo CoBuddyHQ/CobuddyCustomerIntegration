@@ -71,7 +71,7 @@ export const AddPaymentMethodScreen = () => {
           <View style={styles.infoBanner}>
             <Icon name="shield-check-outline" size={20} color={_tc.primary} />
             <Text style={styles.infoText}>
-              For your security, only your card label and last 4 digits are saved for wallet checkout.
+              Cards and UPI handles are tokenized directly inside official Razorpay Checkout. KoBuddy never stores raw card numbers, CVV, or bank credentials. Direct saving here is disabled until provider tokenization is enabled.
             </Text>
           </View>
 

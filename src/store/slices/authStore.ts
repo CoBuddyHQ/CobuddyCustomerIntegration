@@ -176,6 +176,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
         require('../../services/call/customerCallManager').customerCallManager?.resetForLogout?.();
       } catch {}
       try {
+        require('react-native').NativeModules?.LocationModule?.stopWatch?.();
+      } catch {}
+      try {
         require('../../services/socket/chatSocket.service').chatSocketService?.disconnectAll?.();
       } catch {}
       try {

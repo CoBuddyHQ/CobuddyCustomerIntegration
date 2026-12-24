@@ -183,3 +183,87 @@ export const getDigiLockerStatus = async (
   const res = await apiClient.get<DigiLockerAadhaarResult>(url);
   return res.data;
 };
+
+
+export interface LivenessSessionResponse {
+  sessionId: string;
+  nonce: string;
+  expiresAt: string;
+  expiresInSeconds: number;
+  challenges: Array<'look_straight' | 'turn_left' | 'turn_right' | 'look_up' | 'blink' | 'hold_center'>;
+  singleCaptureOnly: boolean;
+  frontCameraRequired: boolean;
+  providerConfigured: boolean;
+  provider: string;
+  mode: 'provider' | 'manual_review';
+  isSandbox: boolean;
+  consentRecordedAt: string;
+  privacyNotice: string;
+}
+
+export interface LivenessVerifyResponse {
+  success: boolean;
+  sessionId: string;
+  selfieReceived: boolean;
+  status: 'verified' | 'retake_required' | 'manual_review_required';
+  isLive: boolean | null;
+  isSandbox: boolean;
+  sandboxResultOnly: boolean;
+  kycApproved: boolean;
+  provider: string;
+  challengesIssued: string[];
+  ageCheck?: {
+    ageYears: number | null;
+    eligible18Plus: boolean | null;
+    source: 'verified_id_dob' | 'unavailable';
+  };
+  message: string;
+}
+
+// ─── Active Liveness Session (Server Nonce + Expiry + Consent) ───────────────
+export const startLivenessSession = async (
+  consentAccepted: boolean,
+): Promise<LivenessSessionResponse> => {
+  const res = await apiClient.post<LivenessSessionResponse>('/kyc/liveness/session', {
+    consentAccepted,
+  });
+  return res.data;
+};
+
+export const verifyLivenessSelfie = async (params: {
+  localUri: string;
+  sessionId: string;
+  nonce: string;
+  consentAccepted: boolean;
+}): Promise<LivenessVerifyResponse> => {
+  const isLocalFile = params.localUri.startsWith('file://') || params.localUri.startsWith('content://');
+  if (!isLocalFile) {
+    throw new Error('A real local front-camera selfie file is required.');
+  }
+
+  const formData = new FormData();
+  formData.append('sessionId', params.sessionId);
+  formData.append('nonce', params.nonce);
+  formData.append('consentAccepted', String(params.consentAccepted));
+
+  let filename = params.localUri.split('/').pop() || 'selfie.jpg';
+  if (!/\.(jpg|jpeg|jfif|png|webp)$/i.test(filename)) {
+    filename = `${filename.replace(/\.[^.]+$/, '') || 'selfie'}.jpg`;
+  }
+  const lower = filename.toLowerCase();
+  const type = lower.endsWith('.png')
+    ? 'image/png'
+    : lower.endsWith('.webp')
+      ? 'image/webp'
+      : 'image/jpeg';
+  formData.append('file', {
+    uri: params.localUri,
+    name: filename,
+    type,
+  } as unknown as Blob);
+
+  const res = await apiClient.post<LivenessVerifyResponse>('/kyc/liveness/verify', formData, {
+    timeout: 60_000,
+  });
+  return res.data;
+};

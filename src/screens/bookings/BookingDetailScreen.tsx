@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StatusBar, ActivityIndicator, AppState } from 'react-native';
+import { Alert, View, Text, StyleSheet, TouchableOpacity, ScrollView, StatusBar, ActivityIndicator, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
@@ -232,6 +232,26 @@ export const BookingDetailScreen = () => {
         sessionPassCode: apiBooking.sessionPassCode || (apiBooking as any).sessions?.[0]?.passCode || null,
       }
     : null;
+
+  const [isRetryingRefund, setIsRetryingRefund] = useState(false);
+  const handleRetryRefund = async () => {
+    if (!apiBooking?.id || isRetryingRefund) return;
+    setIsRetryingRefund(true);
+    try {
+      const res = await bookingApi.retryBookingRefund(apiBooking.id);
+      const fresh = await bookingApi.getBooking(apiBooking.id).catch(() => null);
+      if (fresh) setApiBooking(fresh);
+      Alert.alert(
+        'Refund Retry Submitted',
+        `Refund ₹${res.refundAmount.toLocaleString('en-IN')} status: ${res.refundStatus === 'completed' ? 'Completed' : 'Processing'}.\nRef: ${res.refundId}`,
+      );
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Refund provider unavailable. Please retry later.';
+      Alert.alert('Refund Still Pending', String(msg));
+    } finally {
+      setIsRetryingRefund(false);
+    }
+  };
 
   const handleBack = () => smartGoBack('BookingsTab');
 
@@ -773,6 +793,39 @@ export const BookingDetailScreen = () => {
             <Text style={styles.paymentTotalValue}>{data.total}</Text>
           </View>
         </View>
+
+        {/* Refund Status Card for Cancelled Bookings */}
+        {isCancelled && Number((apiBooking as any)?.refundAmount ?? 0) > 0 && (
+          <View style={[styles.safetyCard, { backgroundColor: _tc.surface, borderWidth: 1, borderColor: String((apiBooking as any)?.refundStatus) === 'completed' ? _tc.success : _tc.warning }]}>
+            <Icon
+              name={String((apiBooking as any)?.refundStatus) === 'completed' ? 'check-circle' : 'cash-refund'}
+              size={24}
+              color={String((apiBooking as any)?.refundStatus) === 'completed' ? _tc.success : _tc.warning}
+            />
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={[styles.safetyTitle, { color: _tc.textPrimary }]}>
+                Refund Status: {String((apiBooking as any)?.refundStatus || 'pending').replace(/_/g, ' ').toUpperCase()}
+              </Text>
+              <Text style={[styles.safetyDesc, { color: _tc.textSecondary }]}>
+                Amount: ₹{Number((apiBooking as any)?.refundAmount ?? 0).toLocaleString('en-IN')}
+                {(apiBooking as any)?.refundMethod === 'cobuddy_credits' ? ' · CoBuddy Credits (Booking-Only)' : ' · Original Payment Method'}
+                {(apiBooking as any)?.refundId ? `\nRef: ${(apiBooking as any).refundId}` : ''}
+              </Text>
+              {['pending_retry', 'failed'].includes(String((apiBooking as any)?.refundStatus || '')) && (
+                <TouchableOpacity
+                  onPress={() => void handleRetryRefund()}
+                  disabled={isRetryingRefund}
+                  accessibilityRole="button"
+                  style={{ marginTop: 10, alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: _tc.primary }}
+                >
+                  <Text style={{ color: _tc.background, fontWeight: '700', fontSize: 12 }}>
+                    {isRetryingRefund ? 'Retrying Refund...' : 'Retry Refund'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        )}
 
         {/* Safety Tips */}
         <View style={styles.safetyCard}>
