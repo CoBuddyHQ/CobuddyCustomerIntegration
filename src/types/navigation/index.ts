@@ -131,12 +131,9 @@ export type RootStackParamList = {
   VerificationSuccessScreen: undefined;
   WalletScreen: undefined;
   AddMoneyScreen: { selectedMethod?: { id: string; type: string; title: string; sub: string; icon: string; } } | undefined;
-  WithdrawMoneyScreen: { selectedMethod?: Record<string, unknown> } | undefined;
   PaymentMethodsScreen: { mode?: 'select'; currentId?: string; newMethod?: { id: string; type: string; title: string; sub: string; icon: string; isVerified?: boolean; isDefault?: boolean; } } | undefined;
-  WithdrawalMethodsScreen: { currentId?: string; newMethod?: Record<string, unknown> } | undefined;
   TransactionHistoryScreen: undefined;
   TransactionDetailScreen: { transactionId?: string } | undefined;
-  AddBankAccountScreen: undefined;
   AddPaymentMethodScreen: undefined;
 
   // Nested Stack Navigators

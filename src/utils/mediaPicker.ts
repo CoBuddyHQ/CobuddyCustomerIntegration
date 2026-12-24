@@ -144,6 +144,8 @@ export async function pickMedia(
     quality?: PhotoQuality;
     videoQuality?: 'low' | 'medium' | 'high';
     durationLimit?: number;
+    cameraType?: 'front' | 'back';
+    saveToPhotos?: boolean;
   },
 ): Promise<PickedMedia | null> {
   const requestedMediaType = options?.mediaType ?? ('photo' as MediaType);
@@ -163,6 +165,9 @@ export async function pickMedia(
     ...(await getPhotoUploadOptions(options?.quality)),
     videoQuality: options?.videoQuality ?? 'medium',
     durationLimit: options?.durationLimit ?? 15,
+    cameraType: options?.cameraType ?? 'back',
+    saveToPhotos: options?.saveToPhotos ?? false,
+    includeBase64: false,
   };
 
   try {
@@ -212,5 +217,121 @@ export async function pickMedia(
   } catch (err: any) {
     Alert.alert('Error', err?.message || 'Failed to open media picker');
     return null;
+  }
+}
+
+
+export interface FrontSelfieCaptureResult {
+  asset: PickedMedia | null;
+  cancelled: boolean;
+  permissionDenied: boolean;
+  frontCameraUnavailable: boolean;
+  error?: string;
+}
+
+/**
+ * Strictly requests the front-facing selfie camera for KYC verification.
+ * - Never falls back to the rear camera if the front camera is unavailable.
+ * - Never saves biometric selfies to the device gallery (saveToPhotos: false).
+ * - Never returns base64 strings (includeBase64: false).
+ */
+export async function captureFrontSelfie(options?: {
+  quality?: PhotoQuality;
+}): Promise<FrontSelfieCaptureResult> {
+  const granted = await requestPickerPermission('camera', 'photo');
+  if (!granted) {
+    return {
+      asset: null,
+      cancelled: false,
+      permissionDenied: true,
+      frontCameraUnavailable: false,
+      error: 'Camera permission is required to capture a live front-camera selfie.',
+    };
+  }
+
+  try {
+    const response: ImagePickerResponse = await launchCamera({
+      mediaType: 'photo',
+      cameraType: 'front',
+      quality: options?.quality ?? 0.9,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      saveToPhotos: false,
+      includeBase64: false,
+    });
+
+    if (response.didCancel) {
+      return {
+        asset: null,
+        cancelled: true,
+        permissionDenied: false,
+        frontCameraUnavailable: false,
+      };
+    }
+
+    if (response.errorCode) {
+      const isUnavailable =
+        response.errorCode === 'camera_unavailable' ||
+        /front|camera.*unavailable|no camera/i.test(String(response.errorMessage || ''));
+      return {
+        asset: null,
+        cancelled: false,
+        permissionDenied: response.errorCode === 'permission',
+        frontCameraUnavailable: isUnavailable,
+        error: isUnavailable
+          ? 'Front-facing camera is unavailable on this device. Rear camera fallback is disabled for identity verification.'
+          : response.errorMessage || 'Could not capture front-camera selfie. Please retry.',
+      };
+    }
+
+    const asset = response.assets?.[0];
+    if (!asset?.uri) {
+      return {
+        asset: null,
+        cancelled: false,
+        permissionDenied: false,
+        frontCameraUnavailable: false,
+        error: 'Camera did not return a valid image. Please retry.',
+      };
+    }
+
+    const rawMime = String(asset.type || '').trim().toLowerCase();
+    if (rawMime.includes('heic') || rawMime.includes('heif')) {
+      return {
+        asset: null,
+        cancelled: false,
+        permissionDenied: false,
+        frontCameraUnavailable: false,
+        error: 'Unsupported selfie format (HEIC). Please configure camera output to JPEG.',
+      };
+    }
+
+    const mime = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime || 'image/jpeg';
+    const ext = mime === 'image/png' ? '.png' : mime === 'image/webp' ? '.webp' : '.jpg';
+    const rawName = (asset.fileName || '').trim();
+    const name = /\.(jpg|jpeg|jfif|png|webp)$/i.test(rawName)
+      ? rawName
+      : `selfie_${Date.now()}${ext}`;
+
+    return {
+      asset: {
+        uri: asset.uri,
+        type: mime,
+        name,
+        fileSize: asset.fileSize,
+      },
+      cancelled: false,
+      permissionDenied: false,
+      frontCameraUnavailable: false,
+    };
+  } catch (err: any) {
+    return {
+      asset: null,
+      cancelled: false,
+      permissionDenied: false,
+      frontCameraUnavailable: /unavailable|no camera/i.test(String(err?.message || '')),
+      error:
+        'Could not open the front-facing camera. Rear camera fallback is disabled for KYC verification.',
+    };
   }
 }

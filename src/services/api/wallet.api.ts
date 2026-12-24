@@ -1,12 +1,21 @@
 /**
- * CoBuddy Customer — Wallet API Service
+ * CoBuddy Customer — Booking-Only Credits & Payment API Service
  * Maps to backend: src/modules/wallet/wallet.controller.ts
  */
 
 import apiClient from './apiClient';
 
+export type CreditBucket = 'paid' | 'promo' | 'test';
+
 export interface WalletBalance {
   balance: number;
+  paidCredits?: number;
+  promoCredits?: number;
+  testCredits?: number;
+  creditsOnly?: boolean;
+  withdrawalsEnabled?: boolean;
+  addMoneyMode?: 'test' | 'live' | 'disabled';
+  creditRefundMode?: 'live' | 'demo' | 'disabled';
   currency: string;
   totalSpent?: number;
   totalAdded?: number;
@@ -20,15 +29,20 @@ export interface WalletBalance {
 
 export interface Transaction {
   id: string;
-  type: 'credit' | 'debit' | 'refund';
-  category: string;
-  label: string;
+  type: 'credit' | 'debit' | 'refund' | string;
+  category?: string;
+  label?: string;
+  description?: string;
   amount: number;
-  positive: boolean;
-  status: 'Successful' | 'Pending' | 'Failed' | 'Refunded';
-  date: string;
+  positive?: boolean;
+  status: 'Successful' | 'Pending' | 'Failed' | 'Refunded' | string;
+  date?: string;
+  createdAt?: string;
   time?: string;
   refId?: string;
+  referenceId?: string;
+  creditBucket?: CreditBucket | null;
+  isTestMode?: boolean;
   paymentSource?: string;
   companion?: string;
   duration?: string;
@@ -55,34 +69,44 @@ export interface PaymentMethod {
   isDefault?: boolean;
 }
 
-export interface BankAccount {
-  id: string;
-  accName: string;
-  accNumber: string;
-  ifsc: string;
-  isVerified?: boolean;
-  isDefault?: boolean;
+export interface PayBookingWithCreditsResult {
+  success: boolean;
+  bookingId: string;
+  bucket: CreditBucket;
+  amountPaid: number;
+  isTestMode: boolean;
+  balance: number;
+  transaction: Transaction;
 }
 
-export interface WithdrawalMethod {
-  id: string;
-  type: string;
-  title: string;
-  sub?: string;
-  icon?: string;
-}
-
-// ─── Get wallet balance ───────────────────────────────────────────────────────
+// ─── Get CoBuddy Credits balance ──────────────────────────────────────────────
 export const getWalletBalance = async (): Promise<WalletBalance> => {
   const res = await apiClient.get<WalletBalance>('/wallet/balance');
   const data = res.data;
   if (data && typeof data === 'object') {
     return {
       ...data,
+      paidCredits: Number(data.paidCredits ?? 0),
+      promoCredits: Number(data.promoCredits ?? 0),
+      testCredits: Number(data.testCredits ?? 0),
+      creditsOnly: data.creditsOnly ?? true,
+      withdrawalsEnabled: false,
       pendingRefund: data.pendingRefund ?? data.pendingRefunds ?? 0,
     };
   }
   return data;
+};
+
+// ─── Pay an accepted booking using isolated CoBuddy Credits ───────────────────
+export const payBookingWithCredits = async (
+  bookingId: string,
+  bucket?: CreditBucket,
+): Promise<PayBookingWithCreditsResult> => {
+  const res = await apiClient.post<PayBookingWithCreditsResult>('/wallet/pay-booking', {
+    bookingId,
+    ...(bucket ? { bucket } : {}),
+  });
+  return res.data;
 };
 
 // ─── Get transactions ─────────────────────────────────────────────────────────
@@ -111,7 +135,7 @@ export const getTransaction = async (id: string): Promise<Transaction> => {
   return res.data;
 };
 
-// ─── Get payment methods ──────────────────────────────────────────────────────
+// ─── Get payment methods (booking payment instruments only) ───────────────────
 export const getPaymentMethods = async (): Promise<PaymentMethod[]> => {
   const res = await apiClient.get<PaymentMethod[]>('/wallet/payment-methods');
   return res.data;
@@ -132,35 +156,5 @@ export const deletePaymentMethod = async (id: string): Promise<{ message: string
 // ─── Set default payment method ───────────────────────────────────────────────
 export const setDefaultPaymentMethod = async (id: string): Promise<PaymentMethod> => {
   const res = await apiClient.patch<PaymentMethod>(`/wallet/payment-methods/${id}/default`);
-  return res.data;
-};
-
-// ─── Get bank accounts ────────────────────────────────────────────────────────
-export const getBankAccounts = async (): Promise<BankAccount[]> => {
-  const res = await apiClient.get<BankAccount[]>('/wallet/bank-accounts');
-  return res.data;
-};
-
-// ─── Add bank account ─────────────────────────────────────────────────────────
-export const addBankAccount = async (data: { accName: string; accNumber: string; ifsc: string }): Promise<BankAccount> => {
-  const res = await apiClient.post<BankAccount>('/wallet/bank-accounts', data);
-  return res.data;
-};
-
-// ─── Delete bank account ──────────────────────────────────────────────────────
-export const deleteBankAccount = async (id: string): Promise<{ message: string }> => {
-  const res = await apiClient.delete<{ message: string }>(`/wallet/bank-accounts/${id}`);
-  return res.data;
-};
-
-// ─── Get withdrawal methods ───────────────────────────────────────────────────
-export const getWithdrawalMethods = async (): Promise<WithdrawalMethod[]> => {
-  const res = await apiClient.get<WithdrawalMethod[]>('/wallet/withdrawal-methods');
-  return res.data;
-};
-
-// ─── Withdraw money ───────────────────────────────────────────────────────────
-export const withdrawMoney = async (amount: number, methodId?: string, type?: string): Promise<{ message: string; transaction?: Transaction }> => {
-  const res = await apiClient.post<{ message: string; transaction?: Transaction }>('/wallet/withdraw', { amount, methodId, type });
   return res.data;
 };

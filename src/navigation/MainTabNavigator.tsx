@@ -30,9 +30,6 @@ import { TransactionDetailScreen } from '../screens/wallet/TransactionDetailScre
 import { PaymentMethodsScreen } from '../screens/wallet/PaymentMethodsScreen';
 import { AddPaymentMethodScreen } from '../screens/wallet/AddPaymentMethodScreen';
 import { AddMoneyScreen } from '../screens/wallet/AddMoneyScreen';
-import { WithdrawMoneyScreen } from '../screens/wallet/WithdrawMoneyScreen';
-import { WithdrawalMethodsScreen } from '../screens/wallet/WithdrawalMethodsScreen';
-import { AddBankAccountScreen } from '../screens/wallet/AddBankAccountScreen';
 import { SettingsHubScreen } from '../screens/settings/SettingsHubScreen';
 import { NotificationPreferencesScreen } from '../screens/settings/NotificationPreferencesScreen';
 import { LanguageSelectionScreen } from '../screens/settings/LanguageSelectionScreen';
@@ -126,9 +123,6 @@ const ProfileTabStack = () => (
       <Stack.Screen name="PaymentMethodsScreen" component={PaymentMethodsScreen} />
       <Stack.Screen name="AddPaymentMethodScreen" component={AddPaymentMethodScreen} />
       <Stack.Screen name="AddMoneyScreen" component={AddMoneyScreen} />
-      <Stack.Screen name="WithdrawMoneyScreen" component={WithdrawMoneyScreen} />
-      <Stack.Screen name="WithdrawalMethodsScreen" component={WithdrawalMethodsScreen} />
-      <Stack.Screen name="AddBankAccountScreen" component={AddBankAccountScreen} />
       <Stack.Screen name="SettingsHubScreen" component={SettingsHubScreen} />
       <Stack.Screen name="NotificationPreferencesScreen" component={NotificationPreferencesScreen} />
       <Stack.Screen name="LanguageSelectionScreen" component={LanguageSelectionScreen} />

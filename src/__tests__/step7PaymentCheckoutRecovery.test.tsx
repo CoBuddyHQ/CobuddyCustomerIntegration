@@ -6,6 +6,7 @@ import { adminValues } from '../config/adminValues';
 import { PaymentScreen } from '../screens/booking/PaymentScreen';
 import * as bookingApi from '../services/api/booking.api';
 import * as paymentApi from '../services/api/payment.api';
+import * as walletApi from '../services/api/wallet.api';
 import { useAuthStore } from '../store/slices/authStore';
 
 const mockGoBack = jest.fn();
@@ -50,6 +51,15 @@ describe('Step 7: PaymentScreen real checkout, double-tap guard & reopen recover
     adminValues.features.simulatedPayments = false;
     await AsyncStorage.clear();
     useAuthStore.setState({ user: { id: 'cust-pay-1', name: 'Tester' } as any });
+    jest.spyOn(walletApi, 'getWalletBalance').mockResolvedValue({
+      balance: 0,
+      paidCredits: 0,
+      promoCredits: 0,
+      testCredits: 0,
+      creditsOnly: true,
+      withdrawalsEnabled: false,
+      currency: 'INR',
+    });
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_evt: any, cb: any) => {
       mockAppStateCallbacks.push(cb);
       return { remove: jest.fn() } as any;

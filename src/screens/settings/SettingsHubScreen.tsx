@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useThemeColors, useThemedStyles, type ThemeColors } from '../../theme/colors';
-import { useThemeStore } from '../../theme/themeStore';
+import { useThemeStore, type ThemePreference } from '../../theme/themeStore';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useAuthStore } from '../../store/slices/authStore';
 import { accountApi } from '../../services/api';
@@ -31,10 +31,16 @@ interface MenuSection {
 export const SettingsHubScreen = () => {
   const { t } = useTranslation('settings.hub');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { colors, isDark } = useThemeColors();
+  const { colors, isDark, preference } = useThemeColors();
   const styles = useThemedStyles(createStyles);
-  const toggleMode = useThemeStore((s) => s.toggleMode);
+  const setPreference = useThemeStore((s) => s.setPreference);
   const [appLangCode, setAppLangCode] = useState(i18n.language || 'en');
+
+  const APPEARANCE_OPTIONS: Array<{ key: ThemePreference; label: string; icon: string }> = [
+    { key: 'light', label: 'Light', icon: 'white-balance-sunny' },
+    { key: 'dark', label: 'Dark', icon: 'weather-night' },
+    { key: 'system', label: 'System', icon: 'cellphone-cog' },
+  ];
 
   useFocusEffect(
     useCallback(() => {
@@ -138,24 +144,54 @@ export const SettingsHubScreen = () => {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>APPEARANCE</Text>
-          <View style={styles.card}>
-            <View style={styles.row}>
-              <View style={styles.iconWrap}>
-                <Icon name={isDark ? 'weather-night' : 'white-balance-sunny'} size={22} color={colors.primary} />
-              </View>
-              <View style={styles.meta}>
-                <Text style={styles.title}>Dark Mode</Text>
-                <Text style={styles.sub}>
-                  {isDark ? 'Dark gold theme active across app' : 'Light theme active across app'}
-                </Text>
-              </View>
-              <Switch
-                value={isDark}
-                onValueChange={toggleMode}
-                trackColor={{ false: colors.switchTrackOff, true: colors.primary }}
-                thumbColor="#FFFFFF"
-                accessibilityLabel="Toggle dark mode"
-              />
+          <View style={[styles.card, { padding: 14 }]}>
+            <Text style={[styles.sub, { marginBottom: 10 }]}>
+              {preference === 'system'
+                ? `System Default — following device (${isDark ? 'Dark' : 'Light'})`
+                : preference === 'dark'
+                  ? 'Dark Mode active across app'
+                  : 'Light Mode active across app'}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {APPEARANCE_OPTIONS.map((opt) => {
+                const selected = preference === opt.key;
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    activeOpacity={0.75}
+                    onPress={() => setPreference(opt.key)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={`${opt.label} theme`}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 11,
+                      paddingHorizontal: 8,
+                      borderRadius: 12,
+                      borderWidth: 1.5,
+                      borderColor: selected ? colors.primary : colors.border,
+                      backgroundColor: selected ? colors.primarySubtle : colors.surfaceMuted,
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                  >
+                    <Icon
+                      name={opt.icon}
+                      size={20}
+                      color={selected ? colors.primary : colors.textSecondary}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: selected ? '700' : '600',
+                        color: selected ? colors.primary : colors.textPrimary,
+                      }}
+                    >
+                      {opt.label === 'System' ? 'System Default' : `${opt.label} Mode`}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
         </View>

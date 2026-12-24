@@ -132,3 +132,23 @@ export const verifyWalletTopup = async (data: WalletTopupVerificationData): Prom
   const res = await apiClient.post<{ message: string; balance?: number }>('/payments/add-money/verify', data);
   return res.data;
 };
+
+// ─── Create gratuity tip order (Razorpay Checkout) ────────────────────────────
+export const createTipOrder = async (
+  sessionId: string,
+  amount: number,
+): Promise<RazorpayOrder & { sessionId: string }> => {
+  const res = await apiClient.post<RazorpayOrder & { sessionId: string }>('/payments/tip/create-order', {
+    sessionId,
+    amount,
+  });
+  return res.data;
+};
+
+// ─── Verify gratuity tip payment ──────────────────────────────────────────────
+export const verifyTipPayment = async (
+  data: PaymentVerificationData,
+): Promise<{ message: string; amount: number; paymentId: string; isTestMode: boolean; duplicate: boolean }> => {
+  const res = await apiClient.post('/payments/tip/verify', data);
+  return res.data;
+};

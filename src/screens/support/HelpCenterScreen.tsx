@@ -25,14 +25,14 @@ export const HelpCenterScreen = () => {
 
   const FAQS = [
   // Bookings & Meetups
-  { id: 'f1', categoryId: '1', question: t('faq.f1.q', 'How do I cancel a booking?'), answer: t('faq.f1.a', 'Open Booking Details to cancel. Refunds are calculated automatically from the cancellation window and credited directly to your CoBuddy Wallet.') },
+  { id: 'f1', categoryId: '1', question: t('faq.f1.q', 'How do I cancel a booking?'), answer: t('faq.f1.a', 'Open Booking Details to cancel. For eligible paid bookings, you can choose a refund to your original payment method (default) or optional booking-only CoBuddy Credits.') },
   { id: 'f2', categoryId: '1', question: t('faq.f2.q', "What if a companion doesn't show up?"), answer: t('faq.f2.a', "Submit an incident report from Safety Hub or raise a dispute on the booking so our team can investigate and process any eligible refund.") },
   { id: 'f3', categoryId: '1', question: t('faq.f3.q', 'Can I reschedule my meetup?'), answer: t('faq.f3.a', 'Yes, pending booking requests can be modified or responded to when a companion proposes a new time.') },
   { id: 'f4', categoryId: '1', question: t('faq.f4.q', 'Are there extra charges for overtime?'), answer: t('faq.f4.a', 'You can extend an active session from the Live Session screen in 30, 60, or 90-minute increments at your booking hourly rate.') },
 
   // Payments & Refunds
   { id: 'f5', categoryId: '2', question: t('faq.f5.q', 'How is my payment secured?'), answer: t('faq.f5.a', 'Once your companion accepts a request, payment is held in CoBuddy escrow protection and released after session completion.') },
-  { id: 'f6', categoryId: '2', question: t('faq.f6.q', 'When will I get my refund?'), answer: t('faq.f6.a', 'Eligible cancellation refunds are credited directly to your CoBuddy Wallet immediately and can be withdrawn anytime.') },
+  { id: 'f6', categoryId: '2', question: t('faq.f6.q', 'When will I get my refund?'), answer: t('faq.f6.a', 'Refunds to your original UPI, card, or bank take 5–7 business days via Razorpay. Optional booking-only CoBuddy Credits are instant (demo-only until live approval) and cannot be withdrawn.') },
   { id: 'f7', categoryId: '2', question: t('faq.f7.q', 'What payment methods do you accept?'), answer: t('faq.f7.a', 'You can save UPI IDs and debit/credit cards in Wallet > Payment Methods and top up or pay securely.') },
 
   // Trust & Safety

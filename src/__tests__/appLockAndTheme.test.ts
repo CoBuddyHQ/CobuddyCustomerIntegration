@@ -91,13 +91,29 @@ describe('Customer biometric AppLock, screenshot unlock & Dark/Light theme store
     expect(useAppLockStore.getState().enabled).toBe(false);
   });
 
-  it('persists and flips Dark <-> Light theme mode cleanly', async () => {
+  it('persists Light, Dark, and System Default preferences and reacts immediately to OS theme changes', async () => {
+    useThemeStore.setState({ preference: 'dark', mode: 'dark', hydrated: true });
     useThemeStore.getState().toggleMode();
     expect(useThemeStore.getState().mode).toBe('light');
+    expect(useThemeStore.getState().preference).toBe('light');
     expect(await AsyncStorage.getItem('@cobuddy_customer_theme_mode')).toBe('light');
 
-    useThemeStore.setState({ mode: 'dark', hydrated: false });
+    useThemeStore.setState({ mode: 'dark', preference: 'dark', hydrated: false });
     await useThemeStore.getState().hydrate();
+    expect(useThemeStore.getState().mode).toBe('light');
+    expect(useThemeStore.getState().preference).toBe('light');
+
+    // System Default reacts immediately without restart
+    useThemeStore.getState().setPreference('system');
+    expect(await AsyncStorage.getItem('@cobuddy_customer_theme_mode')).toBe('system');
+    useThemeStore.getState().syncSystemScheme('light');
+    expect(useThemeStore.getState().mode).toBe('light');
+    useThemeStore.getState().syncSystemScheme('dark');
+    expect(useThemeStore.getState().mode).toBe('dark');
+
+    // Explicit choice ignores OS theme flips
+    useThemeStore.getState().setPreference('light');
+    useThemeStore.getState().syncSystemScheme('dark');
     expect(useThemeStore.getState().mode).toBe('light');
   });
 });

@@ -311,8 +311,9 @@ export const adminValues = {
   features: {
     simulatedPayments: false,
     checkoutEnabled: true,
+    creditsOnly: true,
     walletTopupEnabled: true,
-    withdrawalsEnabled: true,
+    withdrawalsEnabled: false,
     refundsEnabled: true,
     tipsEnabled: true,
     sessionExtensionEnabled: true,

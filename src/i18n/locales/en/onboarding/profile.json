@@ -1,6 +1,6 @@
 {
   "header": "Basic Profile",
-  "step": "STEP 1 OF 4",
+  "step": "STEP 2 OF 5",
   "title": "Create Your Identity",
   "titleProfilePhoto": "Profile Photo",
   "subtitle": "Help us personalize your trusted KoBuddy experience.",
@@ -15,8 +15,8 @@
   "label_gender": "Gender",
   "placeholder_gender": "Select Gender",
   "genderOptions": {
-    "man": "Man",
-    "woman": "Woman",
+    "man": "Male",
+    "woman": "Female",
     "nonBinary": "Non-binary",
     "preferNotToSay": "Prefer not to say"
   },
@@ -30,7 +30,7 @@
   "error_name": "Please enter a valid display name (min 2 chars).",
   "error_age": "You must be 18 or older.",
   "error_city": "City must be at least 3 characters.",
-  "error_bio": "Bio must be at least 10 characters long.",
+  "error_bio": "Short bio must be at least 10 characters to continue.",
   "dobLabel": "Date of Birth",
   "uploadPhoto": "Upload Photo",
   "uploadPhotoDesc": "Choose from your photo library",

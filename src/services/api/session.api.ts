@@ -5,6 +5,66 @@
 
 import apiClient from './apiClient';
 
+export type SessionExtensionStatus =
+  | 'PENDING'
+  | 'ACCEPTED'
+  | 'DECLINED'
+  | 'EXPIRED'
+  | 'PAYMENT_PENDING'
+  | 'PAID'
+  | 'CANCELLED'
+  | 'FAILED';
+
+export interface SessionExtension {
+  id: string;
+  sessionId: string;
+  bookingId: string;
+  customerId: string;
+  companionId: string;
+  extraMinutes: number;
+  hourlyRate: number;
+  priceAmount: number;
+  platformFee: number;
+  taxAmount: number;
+  totalPayable: number;
+  companionEarning: number;
+  currency: string;
+  status: SessionExtensionStatus;
+  currentEndTime: string;
+  proposedEndTime: string;
+  paymentMethod?: string | null;
+  orderId?: string | null;
+  paymentId?: string | null;
+  creditBucket?: string | null;
+  isTestMode?: boolean;
+  testModeLabel?: string | null;
+  declineReason?: string | null;
+  expiresAt: string;
+  respondedAt?: string | null;
+  settledAt?: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SessionExtensionQuote {
+  sessionId: string;
+  bookingId: string;
+  extraMinutes: number;
+  currentEndTime: string;
+  proposedEndTime: string;
+  hourlyRate: number;
+  priceAmount: number;
+  platformFee: number;
+  taxAmount: number;
+  totalPayable: number;
+  companionEarning: number;
+  currency: string;
+  isTestMode: boolean;
+  testModeLabel?: string | null;
+  serverTime: string;
+}
+
 export interface Session {
   id: string;
   bookingId: string;
@@ -14,12 +74,34 @@ export interface Session {
   status: 'active' | 'completed' | 'ended_early' | 'checked_in' | 'extending' | 'cancelled';
   startedAt?: string;
   endedAt?: string;
+  endsAt?: string | null;
+  serverTime?: string | null;
   durationMinutes?: number;
+  baseDurationMinutes?: number;
   extensionMinutes?: number;
+  version?: number;
   passCode?: string;
   checkedIn?: boolean;
   tipAmount?: number;
   booking?: any;
+}
+
+export interface SessionExtensionsResponse {
+  serverTime: string;
+  session: {
+    sessionId: string;
+    bookingId: string;
+    status: string;
+    startedAt: string | null;
+    endsAt: string | null;
+    durationMinutes: number;
+    baseDurationMinutes: number;
+    extensionMinutes: number;
+    version: number;
+    serverTime: string;
+  };
+  activeExtension: SessionExtension | null;
+  extensions: SessionExtension[];
 }
 
 export interface SessionPass {
@@ -77,9 +159,88 @@ export const getSessionPass = async (sessionId: string): Promise<SessionPass> =>
   return res.data;
 };
 
-// ─── Extend session ───────────────────────────────────────────────────────────
+// ─── Legacy extend session (guarded server-side) ──────────────────────────────
 export const extendSession = async (sessionId: string, extraMinutes: number): Promise<Session> => {
   const res = await apiClient.patch<Session>(`/sessions/${sessionId}/extend`, { extraMinutes });
+  return res.data;
+};
+
+// ─── Server-authoritative Session Extension Flow ──────────────────────────────
+export const quoteSessionExtension = async (
+  sessionId: string,
+  extraMinutes: number,
+): Promise<SessionExtensionQuote> => {
+  const res = await apiClient.post<SessionExtensionQuote>(
+    `/sessions/${encodeURIComponent(sessionId)}/extensions/quote`,
+    { extraMinutes },
+  );
+  return res.data;
+};
+
+export const requestSessionExtension = async (
+  sessionId: string,
+  extraMinutes: number,
+  idempotencyKey?: string,
+): Promise<{
+  extension: SessionExtension;
+  session: SessionExtensionsResponse['session'];
+  companionNotified?: boolean;
+  duplicate?: boolean;
+  serverTime: string;
+}> => {
+  const res = await apiClient.post(
+    `/sessions/${encodeURIComponent(sessionId)}/extensions`,
+    { extraMinutes, ...(idempotencyKey ? { idempotencyKey } : {}) },
+  );
+  return res.data;
+};
+
+export const getSessionExtensions = async (
+  sessionId: string,
+): Promise<SessionExtensionsResponse> => {
+  const res = await apiClient.get<SessionExtensionsResponse>(
+    `/sessions/${encodeURIComponent(sessionId)}/extensions`,
+  );
+  return res.data;
+};
+
+export const cancelSessionExtension = async (
+  sessionId: string,
+  extId: string,
+): Promise<{ extension: SessionExtension; session: SessionExtensionsResponse['session']; serverTime: string }> => {
+  const res = await apiClient.post(
+    `/sessions/${encodeURIComponent(sessionId)}/extensions/${encodeURIComponent(extId)}/cancel`,
+    {},
+  );
+  return res.data;
+};
+
+export const paySessionExtension = async (
+  sessionId: string,
+  extId: string,
+  paymentMethod: 'razorpay' | 'credits',
+  creditBucket?: 'paid' | 'promo' | 'test',
+): Promise<{
+  paid: boolean;
+  duplicate?: boolean;
+  extension: SessionExtension;
+  session: SessionExtensionsResponse['session'];
+  order?: {
+    keyId: string;
+    orderId: string;
+    amount: number;
+    currency: string;
+    checkoutPath: string;
+    isTestMode: boolean;
+    testModeLabel?: string | null;
+  };
+  paymentId?: string;
+  serverTime: string;
+}> => {
+  const res = await apiClient.post(
+    `/sessions/${encodeURIComponent(sessionId)}/extensions/${encodeURIComponent(extId)}/pay`,
+    { paymentMethod, ...(creditBucket ? { creditBucket } : {}) },
+  );
   return res.data;
 };
 

@@ -1,31 +1,45 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StatusBar, ScrollView, TextInput, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import {
+  AppState,
+  Linking,
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  StatusBar,
+  ScrollView,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+  Alert,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
-import { sessionApi } from '../../services/api';
+import { paymentApi, sessionApi } from '../../services/api';
+import { resolveCheckoutUrl } from '../../services/api/payment.api';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
+import { useThemeColors, useThemedStyles, type ThemeColors } from '../../theme/colors';
 
 export const TipGratuityScreen = () => {
-    const { colors: _tc, isDark: _isDark } = useThemeColors();
-    const styles = useThemedStyles(_create_styles); 
+  const { colors: _tc, isDark: _isDark } = useThemeColors();
+  const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation('session.tip');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<any>();
   const { companionId, companionName } = route.params || {};
   const { smartGoBack } = useSmartNavigation();
+
   const [selectedTip, setSelectedTip] = useState<number | null>(null);
   const [customTip, setCustomTip] = useState<string>('');
-  
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
-  const customInputRef = useRef<TextInput>(null);
+  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
+  const [resolvedSessionId, setResolvedSessionId] = useState<string | null>(route.params?.sessionId || null);
 
+  const customInputRef = useRef<TextInput>(null);
   const TIPS = [100, 200, 500];
 
   useEffect(() => {
@@ -34,8 +48,46 @@ export const TipGratuityScreen = () => {
     }
   }, [selectedTip]);
 
+  const checkPendingTipOrder = useCallback(async () => {
+    if (!pendingOrderId) return;
+    try {
+      const ord = await paymentApi.getOrderStatus(pendingOrderId);
+      if (ord?.status === 'paid') {
+        setPendingOrderId(null);
+        Alert.alert(
+          'Tip Verified!',
+          `Your gratuity tip payment (${ord.paymentId || pendingOrderId}) was verified by the server.`,
+          [
+            {
+              text: 'Continue',
+              onPress: () =>
+                navigation.navigate('CompanionReviewScreen', {
+                  ...(route.params || {}),
+                  companionId,
+                  companionName,
+                  sessionId: resolvedSessionId || route.params?.sessionId,
+                }),
+            },
+          ],
+        );
+      } else if (ord?.status === 'failed') {
+        setPendingOrderId(null);
+        Alert.alert('Tip Payment Failed', 'Your previous tip payment did not complete. You can retry.');
+      }
+    } catch {
+      // Non-fatal check
+    }
+  }, [companionId, companionName, navigation, pendingOrderId, resolvedSessionId, route.params]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void checkPendingTipOrder();
+    });
+    return () => sub.remove();
+  }, [checkPendingTipOrder]);
+
   const handlePayTip = async () => {
-    const amount = selectedTip === -1 ? parseInt(customTip, 10) || 0 : (selectedTip || 0);
+    const amount = selectedTip === -1 ? parseInt(customTip, 10) || 0 : selectedTip || 0;
     if (amount <= 0 || isSubmitting) return;
 
     setIsSubmitting(true);
@@ -52,20 +104,23 @@ export const TipGratuityScreen = () => {
       if (!targetSessionId) {
         throw new Error('Could not find the session to apply this tip.');
       }
+      setResolvedSessionId(targetSessionId);
 
-      await sessionApi.submitTip(targetSessionId, amount);
+      const order = await paymentApi.createTipOrder(targetSessionId, amount);
+      const checkoutUrl = resolveCheckoutUrl(order.checkoutPath);
+      if (!checkoutUrl) {
+        throw new Error('Razorpay Checkout URL is unavailable from Customer Backend.');
+      }
+      setPendingOrderId(order.orderId);
+      await Linking.openURL(checkoutUrl);
       Alert.alert(
-        'Tip Sent!',
-        `Your ₹${amount.toLocaleString('en-IN')} appreciation tip has been credited to ${companionName || 'your companion'}.`,
-        [{
-          text: 'Continue',
-          onPress: () => navigation.navigate('CompanionReviewScreen', { ...(route.params || {}), companionId, companionName, sessionId: targetSessionId }),
-        }],
+        order.isTestMode ? 'Test Checkout Opened (No Real Charge)' : 'Checkout Opened',
+        'Complete your tip payment in official Razorpay Checkout. Return here afterward to verify status automatically.',
       );
     } catch (e: any) {
       Alert.alert(
-        'Could Not Send Tip',
-        e?.response?.data?.message || e?.message || 'Unable to process your tip right now.',
+        'Could Not Start Tip Payment',
+        e?.response?.data?.message || e?.message || 'Tip payment gateway is unavailable right now.',
       );
     } finally {
       setIsSubmitting(false);
@@ -86,7 +141,7 @@ export const TipGratuityScreen = () => {
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
-      
+
       <View style={styles.header}>
         <TouchableOpacity onPress={() => smartGoBack()} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('a11yGoBack', 'Go back')}>
           <Icon name="arrow-left" size={24} color={_tc.textPrimary} />
@@ -99,32 +154,38 @@ export const TipGratuityScreen = () => {
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          
           <View style={styles.iconCircle}>
             <Icon name="gift-outline" size={48} color={_tc.primary} />
           </View>
-          
+
           <Text style={styles.title}>{t('title', 'Show your appreciation')}</Text>
-          <Text style={styles.subtitle}>{t('subtitle', 'Did {{name}} go above and beyond? A small tip can make their day.', { name: companionName || 'your companion' })}</Text>
+          <Text style={styles.subtitle}>
+            {t('subtitle', 'Did {{name}} go above and beyond? A small tip can make their day.', {
+              name: companionName || 'your companion',
+            })}
+          </Text>
 
           <View style={styles.tipGrid}>
-            {TIPS.map(amount => (
-              <TouchableOpacity 
-                key={amount} 
+            {TIPS.map((amount) => (
+              <TouchableOpacity
+                key={amount}
                 style={[styles.tipCard, selectedTip === amount && styles.tipCardSelected]}
                 onPress={() => {
                   setSelectedTip(amount);
                   setCustomTip('');
-                }} accessibilityRole="button" accessibilityLabel={t('a11yAmount', '₹ amount')}
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`₹${amount}`}
               >
                 <Text style={[styles.tipAmount, selectedTip === amount && styles.tipAmountSelected]}>₹{amount}</Text>
               </TouchableOpacity>
             ))}
-            
-            {/* Custom Tip Option */}
-            <TouchableOpacity 
+
+            <TouchableOpacity
               style={[styles.tipCard, selectedTip === -1 && styles.tipCardSelected]}
-              onPress={() => setSelectedTip(-1)} accessibilityRole="button" accessibilityLabel={t('a11yCustomTip', 'Enter custom tip')}
+              onPress={() => setSelectedTip(-1)}
+              accessibilityRole="button"
+              accessibilityLabel={t('a11yCustomTip', 'Enter custom tip')}
             >
               {selectedTip === -1 ? (
                 <View style={styles.customInputWrapper}>
@@ -146,22 +207,37 @@ export const TipGratuityScreen = () => {
             </TouchableOpacity>
           </View>
 
+          {pendingOrderId ? (
+            <TouchableOpacity
+              onPress={() => void checkPendingTipOrder()}
+              accessibilityRole="button"
+              style={styles.pendingBanner}
+            >
+              <Text style={styles.pendingText}>
+                Tip checkout open ({pendingOrderId}) — Tap to verify status
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
           <View style={styles.trustBanner}>
             <Icon name="shield-check" size={20} color={_tc.success} />
-            <Text style={styles.trustText}>{t('trustText', '100% of your tip goes directly to the companion. CoBuddy takes zero commission.')}</Text>
+            <Text style={styles.trustText}>
+              Tip payments are verified via official Razorpay Checkout (TEST MODE — no real charge until live activation). 100% goes to the companion.
+            </Text>
           </View>
-
         </ScrollView>
       </KeyboardAvoidingView>
 
       <View style={styles.bottomBar}>
-        <TouchableOpacity 
-          style={[styles.primaryBtn, (isPayDisabled || isSubmitting) && { opacity: 0.5 }]} 
+        <TouchableOpacity
+          style={[styles.primaryBtn, (isPayDisabled || isSubmitting) && { opacity: 0.5 }]}
           disabled={isPayDisabled || isSubmitting}
-          onPress={handlePayTip} accessibilityRole="button" accessibilityLabel={t('a11yPayTip', 'Pay tip amount')}
+          onPress={() => void handlePayTip()}
+          accessibilityRole="button"
+          accessibilityLabel={t('a11yPayTip', 'Pay tip amount')}
         >
           <Text style={styles.primaryBtnText}>
-            {isSubmitting ? 'Processing...' : getButtonLabel()}
+            {isSubmitting ? 'Opening Checkout...' : getButtonLabel()}
           </Text>
         </TouchableOpacity>
       </View>
@@ -169,33 +245,29 @@ export const TipGratuityScreen = () => {
   );
 };
 
-const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
-          root: { flex: 1, backgroundColor: _tc.background },
-          header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16 },
-          iconBtn: { padding: 8, backgroundColor: _tc.surface, borderRadius: 12, borderWidth: 1, borderColor: _tc.border },
-          headerTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary },
-          skipBtn: { fontSize: 15, fontWeight: 'bold', color: _tc.textSecondary, paddingHorizontal: 8 },
-          
-          content: { flexGrow: 1, padding: 24, alignItems: 'center', paddingTop: 40, paddingBottom: 40 },
-          
-          iconCircle: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 24 },
-          
-          title: { fontSize: 24, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 12 },
-          subtitle: { fontSize: 15, color: _tc.textSecondary, textAlign: 'center', lineHeight: 22, marginBottom: 40, paddingHorizontal: 20 },
-
-          tipGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, marginBottom: 40 },
-          tipCard: { width: '45%', height: 80, backgroundColor: _tc.surface, borderRadius: 20, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: _tc.border },
-          tipCardSelected: { borderColor: _tc.primary, backgroundColor: 'rgba(212, 175, 55, 0.1)' },
-          tipAmount: { fontSize: 24, fontWeight: 'bold', color: _tc.textPrimary },
-          tipAmountSelected: { color: _tc.primary },
-          
-          customInputWrapper: { flexDirection: 'row', alignItems: 'center' },
-          customInput: { fontSize: 24, fontWeight: 'bold', color: _tc.primary, minWidth: 40, padding: 0, margin: 0 },
-
-          trustBanner: { flexDirection: 'row', backgroundColor: 'rgba(16, 185, 129, 0.1)', padding: 16, borderRadius: 12, alignItems: 'center', gap: 12 },
-          trustText: { flex: 1, color: _tc.success, fontSize: 13, lineHeight: 20, fontWeight: '500' },
-
-          bottomBar: { padding: 20, paddingBottom: 32, backgroundColor: _tc.surface, borderTopWidth: 1, borderTopColor: _tc.border },
-          primaryBtn: { width: '100%', backgroundColor: _tc.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-          primaryBtnText: { color: _tc.background, fontSize: 15, fontWeight: 'bold' },
-        });
+const _create_styles = (_tc: ThemeColors, _isDark: boolean) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: _tc.background },
+    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16 },
+    iconBtn: { padding: 8, backgroundColor: _tc.surface, borderRadius: 12, borderWidth: 1, borderColor: _tc.border },
+    headerTitle: { fontSize: 16, fontWeight: 'bold', color: _tc.textPrimary },
+    skipBtn: { fontSize: 15, fontWeight: 'bold', color: _tc.textSecondary, paddingHorizontal: 8 },
+    content: { flexGrow: 1, padding: 24, alignItems: 'center', paddingTop: 40, paddingBottom: 40 },
+    iconCircle: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(212, 175, 55, 0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 24 },
+    title: { fontSize: 24, fontWeight: 'bold', color: _tc.textPrimary, marginBottom: 12 },
+    subtitle: { fontSize: 15, color: _tc.textSecondary, textAlign: 'center', lineHeight: 22, marginBottom: 40, paddingHorizontal: 20 },
+    tipGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, marginBottom: 28 },
+    tipCard: { width: '45%', height: 80, backgroundColor: _tc.surface, borderRadius: 20, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: _tc.border },
+    tipCardSelected: { borderColor: _tc.primary, backgroundColor: 'rgba(212, 175, 55, 0.1)' },
+    tipAmount: { fontSize: 24, fontWeight: 'bold', color: _tc.textPrimary },
+    tipAmountSelected: { color: _tc.primary },
+    customInputWrapper: { flexDirection: 'row', alignItems: 'center' },
+    customInput: { fontSize: 24, fontWeight: 'bold', color: _tc.primary, minWidth: 40, padding: 0, margin: 0 },
+    pendingBanner: { width: '100%', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(212,175,55,0.4)', backgroundColor: 'rgba(212,175,55,0.1)', marginBottom: 16, alignItems: 'center' },
+    pendingText: { fontSize: 12, fontWeight: '700', color: _tc.primary },
+    trustBanner: { flexDirection: 'row', backgroundColor: 'rgba(16, 185, 129, 0.1)', padding: 16, borderRadius: 12, alignItems: 'center', gap: 12 },
+    trustText: { flex: 1, color: _tc.success, fontSize: 13, lineHeight: 20, fontWeight: '500' },
+    bottomBar: { padding: 20, paddingBottom: 32, backgroundColor: _tc.surface, borderTopWidth: 1, borderTopColor: _tc.border },
+    primaryBtn: { width: '100%', backgroundColor: _tc.primary, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+    primaryBtnText: { color: _tc.background, fontSize: 15, fontWeight: 'bold' },
+  });
