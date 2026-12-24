@@ -1,4 +1,4 @@
-# CoBuddy Customer Mobile Application — React Native & TypeScript
+﻿# CoBuddy Customer Mobile Application — React Native & TypeScript
 
 [![React Native](https://img.shields.io/badge/React%20Native-0.86.0-61DAFB?style=flat-square&logo=react)](https://reactnative.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-3178C6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
@@ -8,17 +8,17 @@
 
 The **CoBuddy Customer Mobile App** is the flagship cross-platform mobile application for customers seeking vetted, trusted companions for social activities, dining, events, city tours, and lifestyle experiences. Built on modern **React Native** and **TypeScript**, the app features real-time companion discovery, secure multi-step booking lifecycles, KYC identity verification, in-app chat, payment processing, and safety emergency dispatch.
 
-### Signed Android beta [v1.0.52](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.52)
+### Signed Android beta [v1.0.53](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.53)
 
-[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.52/CoBuddy-Customer_v1.0.52-arm64-v8a.apk) (44.72 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.106](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.106)
+[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.53/CoBuddy-Customer_v1.0.53-arm64-v8a.apk) (45.29 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.107](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.107)
 
 For a 64-bit ARM phone, choose **arm64-v8a**. Choose **x86_64** for an x86_64 emulator. Use **Universal** for 32-bit devices or if you are unsure. Install one APK per app.
 
 | Android device | Download and checksum |
 |:--|:--|
-| 64-bit ARM phone (`arm64-v8a`) | [Download 44.72 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.52/CoBuddy-Customer_v1.0.52-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.52/CoBuddy-Customer_v1.0.52-arm64-v8a.apk.sha256) |
-| x86_64 emulator | [Download 49.23 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.52/CoBuddy-Customer_v1.0.52-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.52/CoBuddy-Customer_v1.0.52-x86_64.apk.sha256) |
-| Universal | [Download 130.83 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.52/CoBuddy-Customer-v1.0.52.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.52/CoBuddy-Customer-v1.0.52.apk.sha256) |
+| 64-bit ARM phone (`arm64-v8a`) | [Download 45.29 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.53/CoBuddy-Customer_v1.0.53-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.53/CoBuddy-Customer_v1.0.53-arm64-v8a.apk.sha256) |
+| x86_64 emulator | [Download 49.80 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.53/CoBuddy-Customer_v1.0.53-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.53/CoBuddy-Customer_v1.0.53-x86_64.apk.sha256) |
+| Universal | [Download 131.40 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.53/CoBuddy-Customer-v1.0.53.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.53/CoBuddy-Customer-v1.0.53.apk.sha256) |
 
 ---
 
@@ -414,44 +414,50 @@ npx tsc --noEmit
 
 ---
 
-## 20. December 24, 2026 (Local / Unpushed) — Live Booking Map, Places Search & Safe Auto-Stop
+## 24. December 25, 2026 (Batch 6 Released) — Live Maps, Credits/Refunds, Guided Liveness, Session Extension Sync & 3-Mode Theme
+
+* **Published**: [v1.0.53](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.53) (run `51645620786` **success**, merge `528cdfd`, ARM64 `45.29 MB` / x86_64 `49.80 MB` / Universal `131.40 MB`) · Paired Companion: [v1.0.107](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.107) (run `51645487797` **success**, merge `8c4db3b`) · Azure deploys: Customer `51645392901` (`65905e5`), Companion `51645418643` (`558fb6c`), Admin `51645844493` (`7b364bd`).
+
+---
+
+## 20. December 24, 2026 — Live Booking Map, Places Search & Safe Auto-Stop
 
 * **Server Proxy & Map Card (`src/services/api/maps.api.ts`, `src/components/map/LiveBookingMapCard.tsx`)**: Zero native Android SDK dependency (honest demo compatibility). Carto slippy map with venue pin, live assigned companion marker, route polyline, distance/ETA, zoom/recenter, loading/offline/permission-denied/stale/quota fallbacks, and official Google Maps URL navigation.
 * **Screens (`LocationSelectionScreen.tsx`, `SessionReminderScreen.tsx`, `ActiveSessionScreen.tsx`, `chatSocket.service.ts`, `authStore.ts`)**: Replaced fake `setTimeout` GPS mock with real `LocationModule` + Geocoding v4 reverse lookup + Places (New) autocomplete (graceful local fallback on 429/offline), wired `join_booking_location` room updates + cached route calc, and explicit `LocationModule.stopWatch()` on logout.
-* **Verification**: `tsc --noEmit` (`0`), Jest **4/4 suites (6/6 tests) PASS**. Kept **local / unpushed**.
+* **Verification**: `tsc --noEmit` (`0`), Jest **4/4 suites (6/6 tests) PASS**. Released to `main` (Batch 6).
 
 
 ---
 
-## 21. December 24, 2026 (Local / Unpushed) — CoBuddy Credits (Booking-Only) & Choose Refund Method UI
+## 21. December 24, 2026 (Released) — CoBuddy Credits (Booking-Only) & Choose Refund Method UI
 
 * **Withdrawals Removed (`MainTabNavigator.tsx`, `types/navigation/index.ts`, `wallet.api.ts`, `services/api/index.ts`, `config/adminValues.ts`)**: Removed `WithdrawMoneyScreen`, `WithdrawalMethodsScreen`, and `AddBankAccountScreen` files, routes, types, and client withdrawal API helpers; defaulted `features.withdrawalsEnabled = false`.
 * **CoBuddy Credits Wallet (`WalletScreen.tsx`, `AddMoneyScreen.tsx`, `TransactionHistoryScreen.tsx`, `TransactionDetailScreen.tsx`, `HelpCenterScreen.tsx`)**: Renamed wallet to **CoBuddy Credits** with **BOOKING-ONLY CREDITS** badge, separated **Paid / Promo / Test / Demo** buckets, removed Withdraw button, added `TEST / DEMO MODE — NO REAL CHARGE` top-up banner, labeled historical `'withdrawal'` rows read-only as `Legacy Withdrawal (Historical)`, and displayed credit bucket / mode tags.
 * **Choose Refund Method & Pay with Credits (`CancelBookingScreen.tsx`, `PaymentScreen.tsx`, `booking.api.ts`)**: Added `getRefundQuote` preview showing policy tier, amount paid, cancellation fee, refundable amount, processing time, **Original Payment Method (Default)**, and optional **Instant CoBuddy Credits** with explicit consent checkbox (`DEMO ONLY` in non-prod) plus final confirmation summary and server `refundStatus`/`refundId` result. Wired **Pay with CoBuddy Credits** on `PaymentScreen` with non-blocking credits fetch, separated `Paid` / `Promo` / `Test` buckets (hides `Test` on live bookings), insufficient-balance guard, and double-tap lock.
-* **Verification**: `tsc --noEmit` exit `0`; active-repo Jest **46/46 suites (166/166 tests) PASS** (`41/41` non-payment suites `146/146` + `5/5` targeted payment/credits suites `20/20`, including `customerCreditsAndRefunds.test.tsx` `4/4`). Kept **local / unpushed**; Companion Earnings withdrawal untouched.
+* **Verification**: `tsc --noEmit` exit `0`; active-repo Jest **46/46 suites (166/166 tests) PASS** (`41/41` non-payment suites `146/146` + `5/5` targeted payment/credits suites `20/20`, including `customerCreditsAndRefunds.test.tsx` `4/4`). Released to `main` (Batch 6); Companion Earnings withdrawal untouched.
 
 
 ---
 
-## 22. December 24, 2026 (Local / Unpushed) — Audit Fixes: Refund Retry UI, Tip Checkout, Safety Share, Tokenization Copy & Jest Cleanup
+## 22. December 24, 2026 (Released) — Audit Fixes: Refund Retry UI, Tip Checkout, Safety Share, Tokenization Copy & Jest Cleanup
 
 * **Refund Pending / Retry UI (`BookingDetailScreen.tsx`, `CancelBookingScreen.tsx`, `booking.api.ts`)**: Added Refund Status card with `Retry Refund` button (`POST /bookings/:id/retry-refund`) for `pending_retry` / `failed` refunds and honest `Booking Cancelled — Refund Pending` confirmation message.
 * **Razorpay Tip Checkout (`TipGratuityScreen.tsx`, `payment.api.ts`)**: Replaced unconfigured direct tip call with `createTipOrder()` → official Razorpay hosted checkout (`TEST MODE` disclosure) + `AppState` order-status verification on resume.
 * **Tokenization Honesty & Safety Actions (`AddPaymentMethodScreen.tsx`, `PaymentMethodsScreen.tsx`, `SafetyHubScreen.tsx`)**: Clarified cards/UPI are tokenized inside official Razorpay Checkout (no bank linking/withdrawals); replaced dead location alert with manual phone `Share.share()` Google Maps pin sharing + direct **Call 112 (Emergency Services)** dialer button (`tel:112`).
-* **Jest Cleanup (`jest.config.js`)**: Excluded `/_worktrees/` via `testPathIgnorePatterns` and `modulePathIgnorePatterns` — eliminating duplicate suite discovery and open-handle warnings (**46/46 active-repo suites, 166/166 tests PASS**). Kept **local / unpushed**.
+* **Jest Cleanup (`jest.config.js`)**: Excluded `/_worktrees/` via `testPathIgnorePatterns` and `modulePathIgnorePatterns` — eliminating duplicate suite discovery and open-handle warnings (**46/46 active-repo suites, 166/166 tests PASS**). Released to `main` (Batch 6).
 
 
 ---
 
-## 23. December 24, 2026 (Local / Unpushed) — Front-Camera-Only Selfie Capture & Guided Liveness UI
+## 23. December 24, 2026 (Released) — Front-Camera-Only Selfie Capture & Guided Liveness UI
 
 * **Front Camera Fix (`src/utils/mediaPicker.ts`)**: Added `captureFrontSelfie()` forcing `cameraType: 'front'`, `quality: 0.9`, `saveToPhotos: false`, `includeBase64: false`; shows explicit error instead of silently falling back to rear camera when front camera is unavailable; rejects HEIC.
 * **Guided Liveness Overlay (`src/utils/livenessGuide.ts`, `src/components/kyc/LivenessOverlay.tsx`, `SelfieCaptureScreen.tsx`, `LivenessDetectionScreen.tsx`, `kyc.api.ts`)**: Explicit biometric consent gate, animated oval face-outline overlay, all 6 accessible prompts, step progress, single high-quality front selfie bound to `/kyc/liveness/session` + `/kyc/liveness/verify`, honest states (`Under Review` / `Retake Required` / `Server Confirmed`), and sandbox separation.
-* **Verification**: `tsc --noEmit` exit `0`; Jest **2/2 suites (7/7 tests) PASS**; secret scan **0 hits**. Real Android ML Kit/anti-spoofing device pass remains **BLOCKED** pending native camera SDK & provider config. Kept **local / unpushed**.
+* **Verification**: `tsc --noEmit` exit `0`; Jest **2/2 suites (7/7 tests) PASS**; secret scan **0 hits**. Real Android ML Kit/anti-spoofing device pass remains **BLOCKED** pending native camera SDK & provider config. Released to `main` (Batch 6).
 
 ### Authoritative Session Extension Lifecycle & Cross-App Timer Sync
 
-- **Root Cause Fixed (Local, Pending Push/Release)**: Removed direct unverified `extendSession` bypasses and immediate local timer increments on both mobile apps. Fixed Customer `sessionClock.ts` double-counting `extensionMinutes` when `endsAt` is present.
+- **Root Cause Fixed (Released Dec 25, 2026)**: Removed direct unverified `extendSession` bypasses and immediate local timer increments on both mobile apps. Fixed Customer `sessionClock.ts` double-counting `extensionMinutes` when `endsAt` is present.
 - **Approval + Payment-Gated Flow**: Customer requests quote (`POST /sessions/:id/extensions/quote`) → creates `PENDING` extension (`POST /sessions/:id/extensions`, timer unchanged) → Companion receives real-time `session:extension_requested` modal/notification with **Accept / Decline** + expiry countdown → Customer pays via verified **Razorpay Checkout** (`EXT:<extId>`) or isolated **CoBuddy Credits** bucket → Only upon verified settlement does one authoritative server `endsAt` timestamp update and broadcast (`session:updated` + `serverTime`) to Customer, Companion, and Admin (`EXTENDED` with updated `endTime`, `durationMins`, and amounts).
 - **Clock-Skew Sync & Recovery**: Both apps compute remaining time from `endsAt` + `serverTime` offset, recover open requests on `AppState` resume/reconnect/polling, and auto-expire open requests when a session ends or cancels.
 
