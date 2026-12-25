@@ -6,7 +6,10 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.ImageFormat
 import android.graphics.Matrix
+import android.graphics.Rect
+import android.graphics.YuvImage
 import android.util.Size
 import android.view.Choreographer
 import android.view.ViewGroup
@@ -40,6 +43,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetector
 import com.google.mlkit.vision.face.FaceDetectorOptions
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
@@ -79,6 +83,7 @@ class CoBuddyLivenessCameraView(
   private var cameraProvider: ProcessCameraProvider? = null
   private var activeCamera: Camera? = null
   private var imageCapture: ImageCapture? = null
+  private var imageAnalysis: ImageAnalysis? = null
   private var analysisExecutor: ExecutorService? = null
   private var faceDetector: FaceDetector? = null
   private var streamStateObserver: Observer<PreviewView.StreamState>? = null
@@ -89,6 +94,9 @@ class CoBuddyLivenessCameraView(
   private var isActive = true
   private var readyEmitted = false
   private var lastAnalysisMs = 0L
+  private var useFallbackYuvCapture = false
+  private var fallbackAttempted = false
+  @Volatile private var pendingYuvCapturePromise: Promise? = null
   private val isStarting = AtomicBoolean(false)
   private val isAnalyzing = AtomicBoolean(false)
   private val isReleased = AtomicBoolean(false)
@@ -277,90 +285,9 @@ class CoBuddyLivenessCameraView(
         readyEmitted = false
         consecutiveMlFailures.set(0)
         emittedFrames.set(0)
-        clearObservers()
-
-        val previewSelector = ResolutionSelector.Builder()
-          .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-          .build()
-
-        val preview = Preview.Builder()
-          .setResolutionSelector(previewSelector)
-          .build()
-          .also {
-            it.surfaceProvider = previewView.surfaceProvider
-          }
-
-        val capture = ImageCapture.Builder()
-          .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-          .setResolutionSelector(previewSelector)
-          .build()
-        imageCapture = capture
-
-        // Explicit 640x480 analysis stream guarantees wide compatibility on Xiaomi/Qualcomm HALs
-        val analysisSelector = ResolutionSelector.Builder()
-          .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-          .setResolutionStrategy(
-            ResolutionStrategy(
-              Size(640, 480),
-              ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
-            ),
-          )
-          .build()
-
-        val analysis = ImageAnalysis.Builder()
-          .setResolutionSelector(analysisSelector)
-          .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-          .build()
-
-        val exec = ensureExecutor()
-        val detector = ensureDetector()
-        analysis.setAnalyzer(exec) { imageProxy ->
-          processFrame(imageProxy, detector)
-        }
-
-        provider.unbindAll()
-        val camera = provider.bindToLifecycle(
-          lifecycleOwner,
-          CameraSelector.DEFAULT_FRONT_CAMERA,
-          preview,
-          capture,
-          analysis,
-        )
-        activeCamera = camera
-        boundOwner = lifecycleOwner
-        isBound = true
-        isStarting.set(false)
-
-        // Observe real PreviewView stream state so UI only switches out of "Starting..." when pixels stream
-        val sObs = Observer<PreviewView.StreamState> { state ->
-          if (state == PreviewView.StreamState.STREAMING && !readyEmitted && !isReleased.get()) {
-            readyEmitted = true
-            emitReady("STREAMING")
-          }
-        }
-        streamStateObserver = sObs
-        previewView.previewStreamState.observe(lifecycleOwner, sObs)
-
-        // Surface real CameraX hardware/HAL errors immediately
-        val cObs = Observer<CameraState> { state ->
-          val err = state.error ?: return@Observer
-          val msg = when (err.code) {
-            CameraState.ERROR_CAMERA_IN_USE -> "Camera is currently in use by another app. Close it and tap Retry."
-            CameraState.ERROR_MAX_CAMERAS_IN_USE -> "Too many camera sessions open. Close other apps and tap Retry."
-            CameraState.ERROR_CAMERA_DISABLED -> "Camera is disabled by device policy."
-            CameraState.ERROR_DO_NOT_DISTURB_MODE_ENABLED -> "Disable Do Not Disturb mode to open the camera."
-            else -> "Front camera stream interrupted (code ${err.code}). Tap Retry."
-          }
-          emitError("CAMERA_STATE_${err.code}", msg)
-        }
-        cameraStateObserver = cObs
-        camera.cameraInfo.cameraState.observe(lifecycleOwner, cObs)
-
-        // If PreviewView is already STREAMING synchronously, emit immediately
-        if (previewView.previewStreamState.value == PreviewView.StreamState.STREAMING && !readyEmitted) {
-          readyEmitted = true
-          emitReady("STREAMING")
-        }
+        useFallbackYuvCapture = false
+        fallbackAttempted = false
+        bindCameraStream(provider, lifecycleOwner, includeImageCapture = true)
       } catch (t: Throwable) {
         isBound = false
         isStarting.set(false)
@@ -373,8 +300,162 @@ class CoBuddyLivenessCameraView(
     }, ContextCompat.getMainExecutor(themedContext))
   }
 
+  /**
+   * Attempts standard 3-use-case bind (Preview + ImageCapture + ImageAnalysis).
+   * On MediaTek/Vivo LIMITED/LEGACY HALs (e.g. Vivo Y56 ERROR_STREAM_CONFIG code 4),
+   * automatically unbinds cleanly and falls back to 2-use-case Preview + ImageAnalysis
+   * capturing upright JPEG directly from the live front-facing YUV frame.
+   * NEVER falls back to rear camera or bypasses liveness.
+   */
+  private fun bindCameraStream(
+    provider: ProcessCameraProvider,
+    lifecycleOwner: LifecycleOwner,
+    includeImageCapture: Boolean,
+  ) {
+    try {
+      clearObservers()
+      try { imageAnalysis?.clearAnalyzer() } catch (_: Throwable) {}
+      imageAnalysis = null
+      imageCapture = null
+      try { provider.unbindAll() } catch (_: Throwable) {}
+
+      val previewSelector = ResolutionSelector.Builder()
+        .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+        .build()
+
+      val preview = Preview.Builder()
+        .setResolutionSelector(previewSelector)
+        .build()
+        .also {
+          it.surfaceProvider = previewView.surfaceProvider
+        }
+
+      // Explicit 640x480 analysis stream guarantees wide compatibility on Xiaomi/Vivo/MediaTek HALs
+      val analysisSelector = ResolutionSelector.Builder()
+        .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+        .setResolutionStrategy(
+          ResolutionStrategy(
+            Size(640, 480),
+            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+          ),
+        )
+        .build()
+
+      val analysis = ImageAnalysis.Builder()
+        .setResolutionSelector(analysisSelector)
+        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+        .build()
+      imageAnalysis = analysis
+
+      val exec = ensureExecutor()
+      val detector = ensureDetector()
+      analysis.setAnalyzer(exec) { imageProxy ->
+        processFrame(imageProxy, detector)
+      }
+
+      val camera = if (includeImageCapture) {
+        val captureSelector = ResolutionSelector.Builder()
+          .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+          .setResolutionStrategy(
+            ResolutionStrategy(
+              Size(1280, 960),
+              ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER,
+            ),
+          )
+          .build()
+        val capture = ImageCapture.Builder()
+          .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+          .setResolutionSelector(captureSelector)
+          .build()
+        imageCapture = capture
+        useFallbackYuvCapture = false
+        provider.bindToLifecycle(
+          lifecycleOwner,
+          CameraSelector.DEFAULT_FRONT_CAMERA,
+          preview,
+          capture,
+          analysis,
+        )
+      } else {
+        useFallbackYuvCapture = true
+        provider.bindToLifecycle(
+          lifecycleOwner,
+          CameraSelector.DEFAULT_FRONT_CAMERA,
+          preview,
+          analysis,
+        )
+      }
+
+      activeCamera = camera
+      boundOwner = lifecycleOwner
+      isBound = true
+      isStarting.set(false)
+
+      // Observe real PreviewView stream state so UI only switches out of "Starting..." when pixels stream
+      val sObs = Observer<PreviewView.StreamState> { state ->
+        if (state == PreviewView.StreamState.STREAMING && !readyEmitted && !isReleased.get()) {
+          readyEmitted = true
+          emitReady(if (useFallbackYuvCapture) "STREAMING_YUV_FALLBACK" else "STREAMING")
+        }
+      }
+      streamStateObserver = sObs
+      previewView.previewStreamState.observe(lifecycleOwner, sObs)
+
+      // Surface real CameraX hardware/HAL errors immediately and trigger 2-use-case fallback on ERROR_STREAM_CONFIG (4)
+      val cObs = Observer<CameraState> { state ->
+        val err = state.error ?: return@Observer
+        if (err.code == CameraState.ERROR_STREAM_CONFIG && includeImageCapture && !fallbackAttempted && !isReleased.get()) {
+          fallbackAttempted = true
+          post {
+            if (!isReleased.get() && isActive) {
+              bindCameraStream(provider, lifecycleOwner, includeImageCapture = false)
+            }
+          }
+          return@Observer
+        }
+        val msg = when (err.code) {
+          CameraState.ERROR_CAMERA_IN_USE -> "Camera is currently in use by another app. Close it and tap Retry."
+          CameraState.ERROR_MAX_CAMERAS_IN_USE -> "Too many camera sessions open. Close other apps and tap Retry."
+          CameraState.ERROR_CAMERA_DISABLED -> "Camera is disabled by device policy."
+          CameraState.ERROR_DO_NOT_DISTURB_MODE_ENABLED -> "Disable Do Not Disturb mode to open the camera."
+          CameraState.ERROR_STREAM_CONFIG -> "Front camera stream configuration is unsupported on this device. Tap Retry."
+          else -> "Front camera stream interrupted (code ${err.code}). Tap Retry."
+        }
+        emitError("CAMERA_STATE_${err.code}", msg)
+      }
+      cameraStateObserver = cObs
+      camera.cameraInfo.cameraState.observe(lifecycleOwner, cObs)
+
+      if (previewView.previewStreamState.value == PreviewView.StreamState.STREAMING && !readyEmitted) {
+        readyEmitted = true
+        emitReady(if (useFallbackYuvCapture) "STREAMING_YUV_FALLBACK" else "STREAMING")
+      }
+    } catch (_: Throwable) {
+      if (includeImageCapture && !fallbackAttempted && !isReleased.get()) {
+        fallbackAttempted = true
+        bindCameraStream(provider, lifecycleOwner, includeImageCapture = false)
+        return
+      }
+      isBound = false
+      isStarting.set(false)
+      clearObservers()
+      emitError(
+        "CAMERA_INIT_FAILED",
+        "Could not start the front-facing camera. Please close other camera apps and retry.",
+      )
+    }
+  }
+
   @OptIn(ExperimentalGetImage::class)
   private fun processFrame(imageProxy: ImageProxy, detector: FaceDetector) {
+    // Fulfill YUV-fallback capture immediately if requested (e.g. Vivo Y56 2-use-case mode)
+    val yuvPromise = pendingYuvCapturePromise
+    if (yuvPromise != null && !isReleased.get()) {
+      pendingYuvCapturePromise = null
+      saveYuvFrameAsJpeg(imageProxy, yuvPromise)
+      return
+    }
+
     val now = System.currentTimeMillis()
     if (isReleased.get() || now - lastAnalysisMs < 110L || !isAnalyzing.compareAndSet(false, true)) {
       imageProxy.close()
@@ -526,11 +607,107 @@ class CoBuddyLivenessCameraView(
     return Pair(brightness, sharpness)
   }
 
+  private fun saveYuvFrameAsJpeg(imageProxy: ImageProxy, promise: Promise) {
+    try {
+      val width = imageProxy.width
+      val height = imageProxy.height
+      val nv21 = yuv420ToNv21(imageProxy)
+      val rot = imageProxy.imageInfo.rotationDegrees
+      imageProxy.close()
+
+      val yuv = YuvImage(nv21, ImageFormat.NV21, width, height, null)
+      val baos = ByteArrayOutputStream()
+      yuv.compressToJpeg(Rect(0, 0, width, height), 92, baos)
+      val jpegBytes = baos.toByteArray()
+
+      val decoded = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size)
+        ?: throw IllegalStateException("Failed to decode fallback front-camera frame.")
+      val rotated = if (rot != 0) {
+        val m = Matrix().apply { postRotate(rot.toFloat()) }
+        Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, m, true).also {
+          if (it !== decoded) decoded.recycle()
+        }
+      } else {
+        decoded
+      }
+
+      val outFile = File(themedContext.cacheDir, "cobuddy_selfie_${UUID.randomUUID()}.jpg")
+      FileOutputStream(outFile).use { fos ->
+        rotated.compress(Bitmap.CompressFormat.JPEG, 92, fos)
+      }
+      val outW = rotated.width
+      val outH = rotated.height
+      rotated.recycle()
+
+      val map = Arguments.createMap().apply {
+        putString("uri", "file://${outFile.absolutePath}")
+        putString("fileName", outFile.name)
+        putString("type", "image/jpeg")
+        putInt("width", outW)
+        putInt("height", outH)
+        putDouble("fileSize", outFile.length().toDouble())
+        putString("cameraFacing", "front")
+      }
+      promise.resolve(map)
+    } catch (e: Throwable) {
+      try { imageProxy.close() } catch (_: Throwable) {}
+      promise.reject("CAPTURE_FAILED", e.message ?: "Failed to save fallback front-camera frame.")
+    }
+  }
+
+  private fun yuv420ToNv21(image: ImageProxy): ByteArray {
+    val width = image.width
+    val height = image.height
+    val yPlane = image.planes[0]
+    val uPlane = image.planes[1]
+    val vPlane = image.planes[2]
+    val yBuffer = yPlane.buffer.duplicate()
+    val uBuffer = uPlane.buffer.duplicate()
+    val vBuffer = vPlane.buffer.duplicate()
+    val nv21 = ByteArray(width * height + (width * height) / 2)
+
+    var pos = 0
+    val yRowStride = yPlane.rowStride
+    val yPixelStride = yPlane.pixelStride
+    for (row in 0 until height) {
+      val rowStart = row * yRowStride
+      if (yPixelStride == 1) {
+        yBuffer.position(rowStart)
+        yBuffer.get(nv21, pos, width)
+        pos += width
+      } else {
+        for (col in 0 until width) {
+          nv21[pos++] = yBuffer.get(rowStart + col * yPixelStride)
+        }
+      }
+    }
+
+    val chromaHeight = height / 2
+    val chromaWidth = width / 2
+    val uRowStride = uPlane.rowStride
+    val vRowStride = vPlane.rowStride
+    val uPixelStride = uPlane.pixelStride
+    val vPixelStride = vPlane.pixelStride
+    for (row in 0 until chromaHeight) {
+      val uRow = row * uRowStride
+      val vRow = row * vRowStride
+      for (col in 0 until chromaWidth) {
+        nv21[pos++] = vBuffer.get(vRow + col * vPixelStride)
+        nv21[pos++] = uBuffer.get(uRow + col * uPixelStride)
+      }
+    }
+    return nv21
+  }
+
   @SuppressLint("RestrictedApi")
   fun captureStill(promise: Promise) {
-    val capture = imageCapture
-    if (!isBound || capture == null || isReleased.get()) {
+    if (!isBound || isReleased.get()) {
       promise.reject("CAMERA_NOT_READY", "Front camera is not ready for capture.")
+      return
+    }
+    val capture = imageCapture
+    if (useFallbackYuvCapture || capture == null) {
+      pendingYuvCapturePromise = promise
       return
     }
     val exec = ensureExecutor()
@@ -594,6 +771,11 @@ class CoBuddyLivenessCameraView(
         }
 
         override fun onError(exception: ImageCaptureException) {
+          // Graceful fallback to live YUV frame capture if ImageCapture stream errors on LIMITED HAL
+          if (!isReleased.get() && isBound) {
+            pendingYuvCapturePromise = promise
+            return
+          }
           promise.reject("CAPTURE_FAILED", exception.message ?: "Failed to capture selfie image.")
         }
       },
@@ -605,6 +787,12 @@ class CoBuddyLivenessCameraView(
     isBound = false
     isStarting.set(false)
     readyEmitted = false
+    pendingYuvCapturePromise?.let {
+      pendingYuvCapturePromise = null
+      try { it.reject("CAMERA_STOPPED", "Camera stopped before capture completed.") } catch (_: Throwable) {}
+    }
+    try { imageAnalysis?.clearAnalyzer() } catch (_: Throwable) {}
+    imageAnalysis = null
     imageCapture = null
     clearObservers()
     try {

@@ -277,11 +277,11 @@ export const LiveSelfieCameraModal: React.FC<LiveSelfieCameraModalProps> = ({
       visible={visible}
       animationType="fade"
       presentationStyle="fullScreen"
-      statusBarTranslucent
+      statusBarTranslucent={false}
       onRequestClose={handleClose}
     >
       <View style={styles.root}>
-        <StatusBar barStyle="light-content" backgroundColor="#07111F" />
+        <StatusBar barStyle="light-content" backgroundColor="#07111F" translucent={false} />
 
         {permState === 'granted' && appActive && NativeLivenessCameraView ? (
           <NativeLivenessCameraView
@@ -497,8 +497,9 @@ const _create_styles = (_tc: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: 16,
-      paddingTop: 10,
-      paddingBottom: 6,
+      paddingTop: 12,
+      paddingBottom: 10,
+      backgroundColor: 'rgba(7,17,31,0.84)',
     },
     closeBtn: {
       width: 40,
