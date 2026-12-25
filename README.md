@@ -8,17 +8,17 @@
 
 The **CoBuddy Customer Mobile App** is the flagship cross-platform mobile application for customers seeking vetted, trusted companions for social activities, dining, events, city tours, and lifestyle experiences. Built on modern **React Native** and **TypeScript**, the app features real-time companion discovery, secure multi-step booking lifecycles, KYC identity verification, in-app chat, payment processing, and safety emergency dispatch.
 
-### Signed Android beta [v1.0.65](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.65)
+### Signed Android beta [v1.0.67](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.67)
 
-[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.65/CoBuddy-Customer_v1.0.65-arm64-v8a.apk) (56.59 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.125](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.125)
+[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.67/CoBuddy-Customer_v1.0.67-arm64-v8a.apk) (56.59 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.127](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.127)
 
 For a 64-bit ARM phone, choose **arm64-v8a**. Choose **x86_64** for an x86_64 emulator. Use **Universal** for 32-bit devices or if you are unsure. Install one APK per app.
 
 | Android device | Download and checksum |
 |:--|:--|
-| 64-bit ARM phone (`arm64-v8a`) | [Download 56.59 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.65/CoBuddy-Customer_v1.0.65-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.65/CoBuddy-Customer_v1.0.65-arm64-v8a.apk.sha256) |
-| x86_64 emulator | [Download 62.01 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.65/CoBuddy-Customer_v1.0.65-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.65/CoBuddy-Customer_v1.0.65-x86_64.apk.sha256) |
-| Universal | [Download 162.49 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.65/CoBuddy-Customer-v1.0.65.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.65/CoBuddy-Customer-v1.0.65.apk.sha256) |
+| 64-bit ARM phone (`arm64-v8a`) | [Download 56.59 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.67/CoBuddy-Customer_v1.0.67-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.67/CoBuddy-Customer_v1.0.67-arm64-v8a.apk.sha256) |
+| x86_64 emulator | [Download 62.01 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.67/CoBuddy-Customer_v1.0.67-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.67/CoBuddy-Customer_v1.0.67-x86_64.apk.sha256) |
+| Universal | [Download 162.49 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.67/CoBuddy-Customer-v1.0.65.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.65/CoBuddy-Customer-v1.0.65.apk.sha256) |
 
 ---
 
@@ -490,3 +490,11 @@ npx tsc --noEmit
 * **Published**: [v1.0.65](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.65) (`b95ad85`, run `51760605682` **success**, ARM64 `56.59 MB` / x86_64 `62.01 MB` / Universal `162.49 MB`) · Paired Companion: [v1.0.125](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.125) (`4f4ff8e`, run `51760615699` **success**) · Backends: Customer BE `25ccdde`, Companion BE `2b13a2b`, Admin `2cb28b1`.
 * **Live Emulator Fixes Verified (`emulator-5554`, `versionCode=100065`)**: Smooth full-card SVG `<LinearGradient>` scrim on `ProfileScreen`; `"Saved Checklists"` → `"Saved Companions"`; `HomeDashboardScreen` `KB` monogram; `DiscoverScreen` singular `"Showing 1 companion"`; `BookingsListScreen` singular `"TIME (1 HR)"` without duplicate duration; honest `"English (Hindi coming soon)"` in `SettingsHubScreen`; removed 3 dead legacy wallet-withdraw i18n imports.
 * **Tests**: Customer App `51/51` suites (`192/192` tests) **PASS**.
+
+---
+
+## 27. December 25, 2026 (Batch 18) — Live Razorpay Test Checkout PASS, SmartHeader/Saved Copy & Badge Fixes
+
+* **Published**: [v1.0.67](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.67) (`651db83`, run `51766590578` **success**, ARM64 `56.59 MB` / x86_64 `62.01 MB` / Universal `162.49 MB`) · Paired Companion: [v1.0.127](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.127) (`5b90489`, ARM64 `58.03 MB` / x86_64 `63.30 MB` / Universal `165.66 MB`).
+* **Live Proof**: Real Razorpay Test Mode ₹1,329 order `order_UGEzdd45w706fo` (`paid`, `pay_UGF0GlnBCrbvtJ`, `method=upi`, `captured=True`, zero real debit) unlocked Meetup Day / Active Session & `Extend Session` (`order_UGFDgEHIWj4ZCg` live WebView checkout). Fixed `SmartHeader` single-line `Mark all read`, `Saved Companions`, `reviews received`, doubled `Open Safety Hub` a11y label (`v1.0.67`), plus `BookingsListScreen` `Confirmed · Paid` / `Paid` badge & `ActiveSessionScreen` `Open Checkout` / `Refresh Status` clipping (`main`).
+* **Tests**: Customer App `52/52` (`194/194` **PASS**), Customer BE `45/45` (`292/292` incl. hardened `isolated_qa` guard `7e464f7`).
