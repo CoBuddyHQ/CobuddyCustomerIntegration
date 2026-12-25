@@ -8,17 +8,17 @@
 
 The **CoBuddy Customer Mobile App** is the flagship cross-platform mobile application for customers seeking vetted, trusted companions for social activities, dining, events, city tours, and lifestyle experiences. Built on modern **React Native** and **TypeScript**, the app features real-time companion discovery, secure multi-step booking lifecycles, KYC identity verification, in-app chat, payment processing, and safety emergency dispatch.
 
-### Signed Android beta [v1.0.59](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.59)
+### Signed Android beta [v1.0.64](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.64)
 
-[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.59/CoBuddy-Customer_v1.0.59-arm64-v8a.apk) (56.41 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.121](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.121)
+[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.64/CoBuddy-Customer_v1.0.64-arm64-v8a.apk) (56.43 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.124](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.124)
 
 For a 64-bit ARM phone, choose **arm64-v8a**. Choose **x86_64** for an x86_64 emulator. Use **Universal** for 32-bit devices or if you are unsure. Install one APK per app.
 
 | Android device | Download and checksum |
 |:--|:--|
-| 64-bit ARM phone (`arm64-v8a`) | [Download 56.41 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.59/CoBuddy-Customer_v1.0.59-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.59/CoBuddy-Customer_v1.0.59-arm64-v8a.apk.sha256) |
-| x86_64 emulator | [Download 61.83 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.59/CoBuddy-Customer_v1.0.59-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.59/CoBuddy-Customer_v1.0.59-x86_64.apk.sha256) |
-| Universal | [Download 162.31 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.59/CoBuddy-Customer-v1.0.59.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.59/CoBuddy-Customer-v1.0.59.apk.sha256) |
+| 64-bit ARM phone (`arm64-v8a`) | [Download 56.43 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.64/CoBuddy-Customer_v1.0.64-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.64/CoBuddy-Customer_v1.0.64-arm64-v8a.apk.sha256) |
+| x86_64 emulator | [Download 61.85 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.64/CoBuddy-Customer_v1.0.64-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.64/CoBuddy-Customer_v1.0.64-x86_64.apk.sha256) |
+| Universal | [Download 162.33 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.64/CoBuddy-Customer-v1.0.64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.64/CoBuddy-Customer-v1.0.64.apk.sha256) |
 
 ---
 
@@ -474,3 +474,11 @@ npx tsc --noEmit
 * **In-App Front-Camera Liveness (`CoBuddyLivenessCamera*`, `FaceOvalOverlayView.kt`, `LiveSelfieCameraModal.tsx`, `livenessGuide.ts`)**: Replaced external system camera picker on `SelfieCaptureScreen` and `LivenessDetectionScreen` with CameraX `1.4.2` + bundled Google ML Kit `16.1.7` (`DEFAULT_FRONT_CAMERA` only, zero rear fallback), animated `EVEN_ODD` oval cutout + clockwise progress arc, real-time yaw/pitch/blink/lighting/blur/single-face state machine (never advances on timer alone), single auto-capture into private `cacheDir`, immediate resource release, and temp-file cleanup.
 * **Theme Contrast, OTP & DigiLocker UX**: Swept 169 foreground `color: _tc.background` → `_tc.onPrimary` tokens across 65 files plus `AppLockGate`, `SkeletonLoader`, `DiscoverScreen`, `GlassCard`, `ThemedAlertHost`, `CompanionCardSkeleton`, `SafetySettingsScreen`, and `AccountSettingsScreen`; added permanent `themeCoverageGuard.test.ts`; fixed `OTPInput` keyboard dismiss/refocus; fixed `DocumentVerificationScreen` CTA clipping, `onPrimary` spinner, friendly `503` message + `Switch to Upload Photo` fallback; fixed `BookingSummaryScreen` KYC-redirect contrast.
 * **Status**: Typecheck, Jest, Kotlin compile, and CI release builds **PASS**. Real physical Android device tests (front camera, rotation, low light, spoof replay) remain **NOT TESTED** until tested on an attached phone.
+
+---
+
+## 25. December 25, 2026 (Batch 16) — Light Mode Fixes, Step 4 Capture Fix, KYC Booking Loop Fix, EditProfile Data-Loss Fix & Profile Change Review Workflow
+
+* **Published**: [v1.0.64](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.64) (`7634f41`, run `51755430993` **success**, ARM64 `56.43 MB` / x86_64 `61.85 MB` / Universal `162.33 MB`) · Paired Companion: [v1.0.124](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.124) (`8d5467d`, run `51755439835` **success**) · Azure deploys: Customer BE `06b4e57` (`51755403750`), Companion BE `121d7bc` (`51755412514`), Admin `5125e35` (Verify `51756184585` **success**).
+* **Key Fixes**: Light Mode OFF-switch visibility & centered `System Default` label (`v1.0.60`); Step 4 auto-capture camera lifecycle fix (`v1.0.61`); authoritative KYC booking-gate reconciliation across `KYCStack`, `VerificationSuccess`, `VerificationPending`, and `BookingSummary` (`v1.0.62`); `EditProfile` picker bridge, per-field dirty tracking, free-text city rejection & changed-fields-only PATCH fixing HTTP 409 (`v1.0.63`); Profile Change Review request workflow with `stageOnly` photo review (`v1.0.64`).
+* **Open / Blocked**: Cashfree Sandbox IP whitelist (`152.58.25.22`, HTTP `403`); Razorpay Test Mode secret mismatch in Azure App Service (local `.env` & `azure-config` verified HTTP `200`, update Azure Portal); physical Vivo Y56 camera stream test pending USB attachment.
