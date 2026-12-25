@@ -65,6 +65,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -155,7 +156,8 @@ class CoBuddyLivenessCameraView(
   private var lastPreviewMs = 0L
   private var useYuvCapture = false
   private var useSoftwarePreview = false
-  @Volatile private var pendingYuvCapturePromise: Promise? = null
+  private val pendingYuvCapturePromise = AtomicReference<Promise?>(null)
+  private var captureTimeoutRunnable: Runnable? = null
 
   private val startRunnable = Runnable {
     if (!isReleased.get() && isActive && isAttachedToWindow && width > 0 && height > 0) {
@@ -334,15 +336,27 @@ class CoBuddyLivenessCameraView(
 
   private fun scheduleWatchdog(gen: Int, nextTier: StreamTier?) {
     cancelWatchdog()
-    if (nextTier == null) return
     val r = Runnable {
       if (gen != bindGeneration.get() || isReleased.get() || !isActive) return@Runnable
       if (emittedFrames.get() == 0) {
-        cascadeToTier(nextTier, "NO_FRAMES_3.5S")
+        if (nextTier != null) {
+          cascadeToTier(nextTier, "NO_FRAMES_3.5S")
+        } else {
+          val caps = currentCaps
+          val diag = if (caps != null) {
+            "[FRONT ${caps.hardwareLevel} ${currentTier.code} ${caps.bestYuvSize.width}x${caps.bestYuvSize.height}]"
+          } else {
+            "[FRONT ${currentTier.code}]"
+          }
+          emitError(
+            "CAMERA2_NO_FRAMES",
+            "Front camera opened but delivered no frames. Close other camera apps and tap Retry. $diag",
+          )
+        }
       }
     }
     watchdogRunnable = r
-    mainHandler.postDelayed(r, 3500L)
+    mainHandler.postDelayed(r, if (nextTier != null) 3500L else 4000L)
   }
 
   private fun clearCameraXObservers() {
@@ -643,6 +657,23 @@ class CoBuddyLivenessCameraView(
     }
     val handler = ensureCamera2Handler()
     val size = caps.bestYuvSize
+    val availableAfModes = try {
+      val mgrChars = mgr.getCameraCharacteristics(caps.cameraId)
+      mgrChars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: IntArray(0)
+    } catch (_: Throwable) {
+      IntArray(0)
+    }
+    val preferredAfMode = when {
+      availableAfModes.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE) ->
+        CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+      availableAfModes.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO) ->
+        CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
+      availableAfModes.contains(CaptureRequest.CONTROL_AF_MODE_AUTO) ->
+        CaptureRequest.CONTROL_AF_MODE_AUTO
+      availableAfModes.contains(CaptureRequest.CONTROL_AF_MODE_OFF) ->
+        CaptureRequest.CONTROL_AF_MODE_OFF
+      else -> null
+    }
     val reader = ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 2)
     camera2Reader = reader
 
@@ -682,7 +713,9 @@ class CoBuddyLivenessCameraView(
               val reqBuilder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                 addTarget(surface)
                 set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
-                set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                if (preferredAfMode != null) {
+                  set(CaptureRequest.CONTROL_AF_MODE, preferredAfMode)
+                }
                 set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
               }
               device.createCaptureSession(
@@ -695,6 +728,7 @@ class CoBuddyLivenessCameraView(
                     }
                     camera2Session = session
                     isBound = true
+                    scheduleWatchdog(gen, null)
                     try {
                       session.setRepeatingRequest(reqBuilder.build(), null, handler)
                     } catch (e: Throwable) {
@@ -790,10 +824,10 @@ class CoBuddyLivenessCameraView(
   ) {
     if (gen != bindGeneration.get() || isReleased.get()) return
 
-    val pendingPromise = pendingYuvCapturePromise
+    val pendingPromise = pendingYuvCapturePromise.getAndSet(null)
     if (pendingPromise != null) {
-      pendingYuvCapturePromise = null
-      saveNv21AsJpeg(nv21, width, height, rotationDegrees, pendingPromise)
+      cancelCaptureTimeout()
+      saveNv21AsJpeg(gen, nv21, width, height, rotationDegrees, pendingPromise)
     }
 
     val now = System.currentTimeMillis()
@@ -903,7 +937,43 @@ class CoBuddyLivenessCameraView(
     }
   }
 
-  private fun saveNv21AsJpeg(nv21: ByteArray, width: Int, height: Int, rotationDegrees: Int, promise: Promise) {
+  private fun cancelCaptureTimeout() {
+    captureTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+    captureTimeoutRunnable = null
+  }
+
+  private fun enqueueYuvCapturePromise(promise: Promise) {
+    val previous = pendingYuvCapturePromise.getAndSet(promise)
+    if (previous != null) {
+      try { previous.reject("CAPTURE_SUPERSEDED", "Replaced by a newer selfie capture request.") } catch (_: Throwable) {}
+    }
+    cancelCaptureTimeout()
+    val timeoutTask = Runnable {
+      val expired = pendingYuvCapturePromise.getAndSet(null)
+      if (expired === promise) {
+        try {
+          expired.reject("CAPTURE_TIMEOUT", "Timed out waiting for a live front-camera frame. Please retry.")
+        } catch (_: Throwable) {}
+      } else if (expired != null) {
+        pendingYuvCapturePromise.compareAndSet(null, expired)
+      }
+    }
+    captureTimeoutRunnable = timeoutTask
+    mainHandler.postDelayed(timeoutTask, 4000L)
+  }
+
+  private fun saveNv21AsJpeg(
+    gen: Int,
+    nv21: ByteArray,
+    width: Int,
+    height: Int,
+    rotationDegrees: Int,
+    promise: Promise,
+  ) {
+    if (gen != bindGeneration.get() || isReleased.get()) {
+      try { promise.reject("CAMERA_STOPPED", "Camera session changed before capture completed.") } catch (_: Throwable) {}
+      return
+    }
     try {
       val yuv = YuvImage(nv21, ImageFormat.NV21, width, height, null)
       val baos = ByteArrayOutputStream()
@@ -1067,9 +1137,10 @@ class CoBuddyLivenessCameraView(
       promise.reject("CAMERA_NOT_READY", "Front camera is not ready for capture.")
       return
     }
+    val captureGen = bindGeneration.get()
     val capture = imageCapture
     if (useYuvCapture || capture == null) {
-      pendingYuvCapturePromise = promise
+      enqueueYuvCapturePromise(promise)
       return
     }
     val exec = ensureExecutor()
@@ -1077,6 +1148,11 @@ class CoBuddyLivenessCameraView(
       exec,
       object : ImageCapture.OnImageCapturedCallback() {
         override fun onCaptureSuccess(image: ImageProxy) {
+          if (captureGen != bindGeneration.get() || isReleased.get()) {
+            try { image.close() } catch (_: Throwable) {}
+            try { promise.reject("CAMERA_STOPPED", "Camera session changed before capture completed.") } catch (_: Throwable) {}
+            return
+          }
           try {
             val buffer = image.planes[0].buffer
             val bytes = ByteArray(buffer.remaining())
@@ -1127,8 +1203,8 @@ class CoBuddyLivenessCameraView(
         }
 
         override fun onError(exception: ImageCaptureException) {
-          if (!isReleased.get() && isBound) {
-            pendingYuvCapturePromise = promise
+          if (captureGen == bindGeneration.get() && !isReleased.get() && isBound) {
+            enqueueYuvCapturePromise(promise)
             return
           }
           promise.reject("CAPTURE_FAILED", exception.message ?: "Failed to capture selfie image.")
@@ -1139,11 +1215,11 @@ class CoBuddyLivenessCameraView(
 
   fun stopCamera() {
     removeCallbacks(startRunnable)
+    cancelCaptureTimeout()
     bindGeneration.incrementAndGet()
     readyEmitted = false
     isStarting.set(false)
-    pendingYuvCapturePromise?.let {
-      pendingYuvCapturePromise = null
+    pendingYuvCapturePromise.getAndSet(null)?.let {
       try { it.reject("CAMERA_STOPPED", "Camera stopped before capture completed.") } catch (_: Throwable) {}
     }
     releaseCurrentStreamsOnly()
