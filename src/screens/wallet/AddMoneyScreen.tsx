@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { AppState, Linking, View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, TextInput, Platform, KeyboardAvoidingView, Alert } from 'react-native';
+import { AppState, View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, TextInput, Platform, KeyboardAvoidingView, Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -10,7 +10,7 @@ import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useAdminValues } from '../../config/adminValues';
 import { paymentApi, walletApi } from '../../services/api';
-import { resolveCheckoutUrl } from '../../services/api/payment.api';
+import { completeNativeRazorpay } from '../../services/nativeRazorpay';
 import { useAuthStore } from '../../store/slices/authStore';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { RootStackParamList } from '../../types/navigation';
@@ -116,7 +116,7 @@ export const AddMoneyScreen = () => {
 
   const handleProceed = async () => {
     const val = parseInt(amount, 10);
-    if (!amount || isNaN(val) || val < 100 || isProcessing || topupLockRef.current) return;
+    if (!amount || isNaN(val) || val < 100 || isProcessing || topupLockRef.current || pendingTopupOrderId) return;
     topupLockRef.current = true;
     setIsProcessing(true);
     try {
@@ -130,15 +130,8 @@ export const AddMoneyScreen = () => {
       setPendingTopupOrderId(order.orderId);
 
 
-      const checkoutUrl = resolveCheckoutUrl(order.checkoutPath);
-      if (!checkoutUrl) {
-        throw new Error('Checkout gateway URL is unavailable.');
-      }
-      await Linking.openURL(checkoutUrl);
-      Alert.alert(
-        order.isTestMode ? 'Test Checkout Opened (No Real Charge)' : 'Checkout Opened',
-        'Complete payment in Razorpay Checkout. Return here afterward and your wallet balance will update automatically once verified.',
-      );
+      await completeNativeRazorpay(order, paymentApi.verifyWalletTopup);
+      await checkPendingTopup();
     } catch (e: any) {
       Alert.alert(
         'Top-up Failed',
@@ -261,8 +254,8 @@ export const AddMoneyScreen = () => {
 
       <View style={styles.footer}>
           <TouchableOpacity 
-              style={[styles.proceedBtn, (!amount || parseInt(amount, 10) < 100 || isProcessing) ? styles.proceedBtnDisabled : null]}
-              disabled={!amount || parseInt(amount, 10) < 100 || isProcessing}
+              style={[styles.proceedBtn, (!amount || parseInt(amount, 10) < 100 || isProcessing || !!pendingTopupOrderId) ? styles.proceedBtnDisabled : null]}
+              disabled={!amount || parseInt(amount, 10) < 100 || isProcessing || !!pendingTopupOrderId}
               activeOpacity={0.8}
               onPress={handleProceed} accessibilityRole="button" accessibilityLabel={t('a11yProceedToPay', 'Proceed to pay')}
           >

@@ -28,8 +28,9 @@ import {
   getLatestBookingOrder,
   getOrderStatus,
   markOrderFailed,
-  resolveCheckoutUrl,
+  verifyBookingPayment,
 } from '../../services/api/payment.api';
+import { completeNativeRazorpay } from '../../services/nativeRazorpay';
 import { useAuthStore } from '../../store/slices/authStore';
 import { FlowTracker } from '../../services/flowTracker';
 import { formatBookingAmount, formatPublicBookingId, normalizePaymentState } from '../../utils/bookingPresentation';
@@ -59,7 +60,6 @@ export const PaymentScreen: React.FC = () => {
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [verifiedPaymentId, setVerifiedPaymentId] = useState<string | null>(null);
   const [activePaymentMethod, setActivePaymentMethod] = useState<string | null>(null);
-  const [activeCheckoutUrl, setActiveCheckoutUrl] = useState<string | null>(null);
   const [orderIsTestMode, setOrderIsTestMode] = useState<boolean>(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
@@ -129,7 +129,6 @@ export const PaymentScreen: React.FC = () => {
         setActiveOrderId(latestOrderRes?.order?.orderId || null);
         setVerifiedPaymentId(latestOrderRes?.order?.paymentId || null);
         setActivePaymentMethod(latestOrderRes?.order?.paymentMethod || null);
-        setActiveCheckoutUrl(null);
         setPaymentError(null);
         if (pendingKey) {
           await AsyncStorage.removeItem(pendingKey).catch(() => {});
@@ -176,7 +175,6 @@ export const PaymentScreen: React.FC = () => {
         setPaymentSuccess(false);
         setReconciliationPending(false);
         setActiveOrderId(null);
-        setActiveCheckoutUrl(null);
         setPaymentError(
           recoveredOrder.failureReason
             ? `Previous attempt failed: ${recoveredOrder.failureReason}. Tap Retry Pay to continue.`
@@ -253,12 +251,8 @@ export const PaymentScreen: React.FC = () => {
         ).catch(() => {});
       }
 
-      const checkoutUrl = resolveCheckoutUrl(order.checkoutPath);
-      if (!checkoutUrl) {
-        throw new Error('Official Razorpay Checkout URL is unavailable from Customer Backend.');
-      }
-      setActiveCheckoutUrl(checkoutUrl);
-      await Linking.openURL(checkoutUrl);
+      await completeNativeRazorpay(order, proof => verifyBookingPayment({...proof, bookingId}));
+      await syncAuthoritativePaymentState(false);
     } catch (err: any) {
       if (isMountedRef.current) {
         setPaymentError(err?.response?.data?.message || err?.message || 'Payment could not be started. Please retry.');
@@ -317,7 +311,6 @@ export const PaymentScreen: React.FC = () => {
       await markOrderFailed(activeOrderId, 'Cancelled by customer before completion');
       if (pendingKey) await AsyncStorage.removeItem(pendingKey).catch(() => {});
       setActiveOrderId(null);
-      setActiveCheckoutUrl(null);
       setPaymentError('Payment attempt cancelled. You can retry whenever you are ready.');
     } catch (err: any) {
       setPaymentError(err?.response?.data?.message || 'Could not cancel this order. Check status first.');
@@ -710,13 +703,14 @@ export const PaymentScreen: React.FC = () => {
               >
                 <Text style={{ color: _tc.onPrimary, fontWeight: '700', fontSize: 12 }}>Check Payment Status</Text>
               </TouchableOpacity>
-              {activeCheckoutUrl && !PAYMENT_TEST_MODE ? (
+              {!PAYMENT_TEST_MODE ? (
                 <TouchableOpacity
-                  onPress={() => { void Linking.openURL(activeCheckoutUrl); }}
+                  onPress={() => void handlePay()}
+                  disabled={isProcessing}
                   accessibilityRole="button"
                   style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: _tc.primary }}
                 >
-                  <Text style={{ color: _tc.primary, fontWeight: '700', fontSize: 12 }}>Reopen Checkout</Text>
+                  <Text style={{ color: _tc.primary, fontWeight: '700', fontSize: 12 }}>Retry Secure Checkout</Text>
                 </TouchableOpacity>
               ) : null}
               <TouchableOpacity

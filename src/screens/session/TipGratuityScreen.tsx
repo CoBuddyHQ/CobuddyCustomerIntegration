@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   AppState,
-  Linking,
   View,
   Text,
   StyleSheet,
@@ -19,7 +18,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { paymentApi, sessionApi } from '../../services/api';
-import { resolveCheckoutUrl } from '../../services/api/payment.api';
+import { completeNativeRazorpay } from '../../services/nativeRazorpay';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useThemeColors, useThemedStyles, type ThemeColors } from '../../theme/colors';
@@ -48,15 +47,15 @@ export const TipGratuityScreen = () => {
     }
   }, [selectedTip]);
 
-  const checkPendingTipOrder = useCallback(async () => {
-    if (!pendingOrderId) return;
+  const checkPendingTipOrder = useCallback(async (orderId = pendingOrderId, sessionId = resolvedSessionId) => {
+    if (!orderId) return;
     try {
-      const ord = await paymentApi.getOrderStatus(pendingOrderId);
+      const ord = await paymentApi.getOrderStatus(orderId);
       if (ord?.status === 'paid') {
         setPendingOrderId(null);
         Alert.alert(
           'Tip Verified!',
-          `Your gratuity tip payment (${ord.paymentId || pendingOrderId}) was verified by the server.`,
+          `Your gratuity tip payment (${ord.paymentId || orderId}) was verified by the server.`,
           [
             {
               text: 'Continue',
@@ -65,7 +64,7 @@ export const TipGratuityScreen = () => {
                   ...(route.params || {}),
                   companionId,
                   companionName,
-                  sessionId: resolvedSessionId || route.params?.sessionId,
+                  sessionId: sessionId || route.params?.sessionId,
                 }),
             },
           ],
@@ -88,7 +87,7 @@ export const TipGratuityScreen = () => {
 
   const handlePayTip = async () => {
     const amount = selectedTip === -1 ? parseInt(customTip, 10) || 0 : selectedTip || 0;
-    if (amount <= 0 || isSubmitting) return;
+    if (amount <= 0 || isSubmitting || pendingOrderId) return;
 
     setIsSubmitting(true);
     try {
@@ -107,16 +106,9 @@ export const TipGratuityScreen = () => {
       setResolvedSessionId(targetSessionId);
 
       const order = await paymentApi.createTipOrder(targetSessionId, amount);
-      const checkoutUrl = resolveCheckoutUrl(order.checkoutPath);
-      if (!checkoutUrl) {
-        throw new Error('Razorpay Checkout URL is unavailable from Customer Backend.');
-      }
       setPendingOrderId(order.orderId);
-      await Linking.openURL(checkoutUrl);
-      Alert.alert(
-        order.isTestMode ? 'Test Checkout Opened (No Real Charge)' : 'Checkout Opened',
-        'Complete your tip payment in official Razorpay Checkout. Return here afterward to verify status automatically.',
-      );
+      await completeNativeRazorpay(order, paymentApi.verifyTipPayment);
+      await checkPendingTipOrder(order.orderId, targetSessionId);
     } catch (e: any) {
       Alert.alert(
         'Could Not Start Tip Payment',
@@ -136,7 +128,7 @@ export const TipGratuityScreen = () => {
     return t('btnPayTip', 'Pay Tip (₹{{amount}})', { amount: selectedTip });
   };
 
-  const isPayDisabled = selectedTip === null || (selectedTip === -1 && !customTip);
+  const isPayDisabled = Boolean(pendingOrderId) || selectedTip === null || (selectedTip === -1 && !customTip);
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
