@@ -47,6 +47,7 @@ export const SkeletonLoader = ({
 
   return (
     <Animated.View
+      key={_isDark ? 'dark' : 'light'}
       style={[
         styles.skeleton,
         { width, height, borderRadius, backgroundColor },

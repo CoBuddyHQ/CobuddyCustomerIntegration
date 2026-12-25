@@ -225,7 +225,22 @@ export const DocumentVerificationScreen = () => {
         void checkDigiLocker(dlVerificationId);
       }
     });
-    return () => sub.remove();
+    const urlSub = Linking.addEventListener('url', ({ url }) => {
+      if (
+        url &&
+        /^cobuddy:\/\/kyc/i.test(url) &&
+        dlVerificationId &&
+        dlStatus !== 'VERIFIED' &&
+        dlStatus !== 'VERIFIED_SANDBOX'
+      ) {
+        dlOpenedRef.current = false;
+        void checkDigiLocker(dlVerificationId);
+      }
+    });
+    return () => {
+      sub.remove();
+      urlSub?.remove?.();
+    };
   }, [dlVerificationId, dlStatus, checkDigiLocker]);
 
   const handleStartDigiLocker = async () => {

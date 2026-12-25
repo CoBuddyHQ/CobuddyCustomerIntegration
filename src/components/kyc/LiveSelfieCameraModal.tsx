@@ -94,6 +94,7 @@ export const LiveSelfieCameraModal: React.FC<LiveSelfieCameraModalProps> = ({
 
   const [permState, setPermState] = useState<'checking' | 'granted' | 'denied' | 'unavailable'>('checking');
   const [cameraReady, setCameraReady] = useState(false);
+  const [streamTimedOut, setStreamTimedOut] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isCapturing, setIsCapturing] = useState(false);
   const [sessionState, setSessionState] = useState<LivenessChallengeState>(() =>
@@ -101,6 +102,7 @@ export const LiveSelfieCameraModal: React.FC<LiveSelfieCameraModalProps> = ({
   );
   const [appActive, setAppActive] = useState(true);
   const [cameraKey, setCameraKey] = useState(0);
+  const framesReceivedRef = useRef(0);
 
   const captureLockRef = useRef(false);
   const stateRef = useRef<LivenessChallengeState>(sessionState);
@@ -108,7 +110,9 @@ export const LiveSelfieCameraModal: React.FC<LiveSelfieCameraModalProps> = ({
 
   const resetSession = useCallback(() => {
     captureLockRef.current = false;
+    framesReceivedRef.current = 0;
     setIsCapturing(false);
+    setStreamTimedOut(false);
     setCameraError(null);
     const fresh = createLivenessChallengeState(challenges);
     stateRef.current = fresh;
@@ -221,11 +225,30 @@ export const LiveSelfieCameraModal: React.FC<LiveSelfieCameraModalProps> = ({
     }
   }, [onCaptured, resetSession]);
 
+  useEffect(() => {
+    if (!visible || permState !== 'granted' || !appActive) return;
+    const timer = setTimeout(() => {
+      if (framesReceivedRef.current === 0 && !captureLockRef.current) {
+        setStreamTimedOut(true);
+        setCameraError(
+          'Front camera preview is not streaming frames yet. Close other camera apps and tap Retry.',
+        );
+      }
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [visible, permState, appActive, cameraKey]);
+
   const handleFaceFrame = useCallback(
     (e: { nativeEvent: LiveFaceFrame }) => {
-      if (captureLockRef.current || !cameraReady) return;
+      if (captureLockRef.current) return;
       const frame = e.nativeEvent;
       if (!frame) return;
+      framesReceivedRef.current += 1;
+      if (!cameraReady) setCameraReady(true);
+      if (streamTimedOut) {
+        setStreamTimedOut(false);
+        setCameraError(null);
+      }
       const { state: next, shouldCapture } = stepLivenessChallenge(stateRef.current, frame);
       stateRef.current = next;
       setSessionState(next);
@@ -233,7 +256,7 @@ export const LiveSelfieCameraModal: React.FC<LiveSelfieCameraModalProps> = ({
         void triggerCapture();
       }
     },
-    [cameraReady, triggerCapture],
+    [cameraReady, streamTimedOut, triggerCapture],
   );
 
   const activeId = sessionState.challenges[sessionState.currentIndex] || 'look_straight';
@@ -252,7 +275,7 @@ export const LiveSelfieCameraModal: React.FC<LiveSelfieCameraModalProps> = ({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType="fade"
       presentationStyle="fullScreen"
       statusBarTranslucent
       onRequestClose={handleClose}
@@ -437,7 +460,11 @@ export const LiveSelfieCameraModal: React.FC<LiveSelfieCameraModalProps> = ({
               <View style={styles.bottomBtns}>
                 <TouchableOpacity
                   style={[styles.secondaryBtn, { borderColor: _tc.border }]}
-                  onPress={resetSession}
+                  onPress={() => {
+                    resetSession();
+                    setCameraReady(false);
+                    setCameraKey((k) => k + 1);
+                  }}
                   disabled={isCapturing}
                   accessibilityRole="button"
                 >

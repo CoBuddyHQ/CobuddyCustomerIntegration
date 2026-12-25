@@ -5,22 +5,30 @@ import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.Matrix
+import android.util.Size
 import android.view.Choreographer
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.Observer
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
@@ -39,9 +47,9 @@ import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 
 /**
  * In-app front-camera selfie view powered by CameraX + Google ML Kit Face Detection.
@@ -58,8 +66,10 @@ class CoBuddyLivenessCameraView(
 
   private val previewView = PreviewView(themedContext).apply {
     layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+    // COMPATIBLE uses TextureView so FaceOvalOverlayView composites cleanly inside RN Modals/Dialogs
     implementationMode = PreviewView.ImplementationMode.COMPATIBLE
     scaleType = PreviewView.ScaleType.FILL_CENTER
+    setBackgroundColor(Color.BLACK)
   }
 
   private val overlayView = FaceOvalOverlayView(themedContext).apply {
@@ -67,17 +77,36 @@ class CoBuddyLivenessCameraView(
   }
 
   private var cameraProvider: ProcessCameraProvider? = null
+  private var activeCamera: Camera? = null
   private var imageCapture: ImageCapture? = null
   private var analysisExecutor: ExecutorService? = null
   private var faceDetector: FaceDetector? = null
+  private var streamStateObserver: Observer<PreviewView.StreamState>? = null
+  private var cameraStateObserver: Observer<CameraState>? = null
+  private var boundOwner: LifecycleOwner? = null
+
   private var isBound = false
   private var isActive = true
+  private var readyEmitted = false
   private var lastAnalysisMs = 0L
+  private val isStarting = AtomicBoolean(false)
   private val isAnalyzing = AtomicBoolean(false)
   private val isReleased = AtomicBoolean(false)
-  private val frameCallback = Choreographer.FrameCallback { manuallyLayoutChildren() }
+  private val consecutiveMlFailures = AtomicInteger(0)
+  private val emittedFrames = AtomicInteger(0)
+
+  private val startRunnable = Runnable {
+    if (!isReleased.get() && isActive && isAttachedToWindow && width > 0 && height > 0) {
+      startCamera()
+    }
+  }
+
+  private val frameCallback = Choreographer.FrameCallback {
+    manuallyLayoutChildren()
+  }
 
   init {
+    setBackgroundColor(Color.BLACK)
     addView(previewView)
     addView(overlayView)
     themedContext.addLifecycleEventListener(this)
@@ -88,6 +117,20 @@ class CoBuddyLivenessCameraView(
   override fun requestLayout() {
     super.requestLayout()
     post { manuallyLayoutChildren() }
+  }
+
+  override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+    super.onSizeChanged(w, h, oldw, oldh)
+    manuallyLayoutChildren()
+    if (w > 0 && h > 0 && isActive && !isBound && !isReleased.get()) {
+      removeCallbacks(startRunnable)
+      postDelayed(startRunnable, 120L)
+    }
+  }
+
+  override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+    super.onLayout(changed, left, top, right, bottom)
+    manuallyLayoutChildren()
   }
 
   private fun manuallyLayoutChildren() {
@@ -105,8 +148,10 @@ class CoBuddyLivenessCameraView(
     isActive = active
     if (active) {
       isReleased.set(false)
-      startCamera()
+      removeCallbacks(startRunnable)
+      postDelayed(startRunnable, 120L)
     } else {
+      removeCallbacks(startRunnable)
       stopCamera()
     }
   }
@@ -131,17 +176,19 @@ class CoBuddyLivenessCameraView(
     super.onAttachedToWindow()
     CoBuddyLivenessCameraModule.registerActiveView(this)
     if (isActive) {
-      startCamera()
+      removeCallbacks(startRunnable)
+      // Give RN Modal / Dialog window a frame to attach TextureView surface before binding CameraX
+      postDelayed(startRunnable, 150L)
     }
   }
 
   private fun ensureDetector(): FaceDetector {
     faceDetector?.let { return it }
     val options = FaceDetectorOptions.Builder()
-      .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
+      .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
       .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
       .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
-      .setMinFaceSize(0.20f)
+      .setMinFaceSize(0.18f)
       .enableTracking()
       .build()
     return FaceDetection.getClient(options).also { faceDetector = it }
@@ -153,14 +200,35 @@ class CoBuddyLivenessCameraView(
     return Executors.newSingleThreadExecutor().also { analysisExecutor = it }
   }
 
+  private fun clearObservers() {
+    val owner = boundOwner
+    streamStateObserver?.let { obs ->
+      try {
+        if (owner != null) previewView.previewStreamState.removeObserver(obs)
+        else previewView.previewStreamState.removeObserver(obs)
+      } catch (_: Throwable) {}
+    }
+    streamStateObserver = null
+
+    cameraStateObserver?.let { obs ->
+      try {
+        activeCamera?.cameraInfo?.cameraState?.removeObserver(obs)
+      } catch (_: Throwable) {}
+    }
+    cameraStateObserver = null
+    activeCamera = null
+    boundOwner = null
+  }
+
   fun startCamera() {
-    if (isBound || isReleased.get() || !isActive) return
+    if (isBound || isReleased.get() || !isActive || !isStarting.compareAndSet(false, true)) return
 
     val hasPerm = ContextCompat.checkSelfPermission(
       themedContext,
       Manifest.permission.CAMERA,
     ) == PackageManager.PERMISSION_GRANTED
     if (!hasPerm) {
+      isStarting.set(false)
       emitError(
         "PERMISSION_DENIED",
         "Camera permission is required for live front-camera selfie verification.",
@@ -170,6 +238,7 @@ class CoBuddyLivenessCameraView(
 
     val lifecycleOwner = themedContext.currentActivity as? LifecycleOwner
     if (lifecycleOwner == null) {
+      isStarting.set(false)
       emitError(
         "ACTIVITY_NOT_READY",
         "Screen is not ready to initialize the front camera. Please retry.",
@@ -177,9 +246,15 @@ class CoBuddyLivenessCameraView(
       return
     }
 
+    // Ensure PreviewView has valid measured bounds before acquiring SurfaceTexture
+    manuallyLayoutChildren()
+
     val future = ProcessCameraProvider.getInstance(themedContext)
     future.addListener({
-      if (isReleased.get() || !isActive || !isAttachedToWindow) return@addListener
+      if (isReleased.get() || !isActive || !isAttachedToWindow) {
+        isStarting.set(false)
+        return@addListener
+      }
       try {
         val provider = future.get()
         cameraProvider = provider
@@ -191,6 +266,7 @@ class CoBuddyLivenessCameraView(
           false
         }
         if (!hasFront) {
+          isStarting.set(false)
           emitError(
             "FRONT_CAMERA_UNAVAILABLE",
             "Front-facing camera is unavailable on this device. Rear camera fallback is disabled for selfie verification.",
@@ -198,16 +274,41 @@ class CoBuddyLivenessCameraView(
           return@addListener
         }
 
-        val preview = Preview.Builder().build().also {
-          it.surfaceProvider = previewView.surfaceProvider
-        }
+        readyEmitted = false
+        consecutiveMlFailures.set(0)
+        emittedFrames.set(0)
+        clearObservers()
+
+        val previewSelector = ResolutionSelector.Builder()
+          .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+          .build()
+
+        val preview = Preview.Builder()
+          .setResolutionSelector(previewSelector)
+          .build()
+          .also {
+            it.surfaceProvider = previewView.surfaceProvider
+          }
 
         val capture = ImageCapture.Builder()
           .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+          .setResolutionSelector(previewSelector)
           .build()
         imageCapture = capture
 
+        // Explicit 640x480 analysis stream guarantees wide compatibility on Xiaomi/Qualcomm HALs
+        val analysisSelector = ResolutionSelector.Builder()
+          .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+          .setResolutionStrategy(
+            ResolutionStrategy(
+              Size(640, 480),
+              ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+            ),
+          )
+          .build()
+
         val analysis = ImageAnalysis.Builder()
+          .setResolutionSelector(analysisSelector)
           .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
           .build()
 
@@ -218,17 +319,52 @@ class CoBuddyLivenessCameraView(
         }
 
         provider.unbindAll()
-        provider.bindToLifecycle(
+        val camera = provider.bindToLifecycle(
           lifecycleOwner,
           CameraSelector.DEFAULT_FRONT_CAMERA,
           preview,
           capture,
           analysis,
         )
+        activeCamera = camera
+        boundOwner = lifecycleOwner
         isBound = true
-        emitReady()
-      } catch (_: Throwable) {
+        isStarting.set(false)
+
+        // Observe real PreviewView stream state so UI only switches out of "Starting..." when pixels stream
+        val sObs = Observer<PreviewView.StreamState> { state ->
+          if (state == PreviewView.StreamState.STREAMING && !readyEmitted && !isReleased.get()) {
+            readyEmitted = true
+            emitReady("STREAMING")
+          }
+        }
+        streamStateObserver = sObs
+        previewView.previewStreamState.observe(lifecycleOwner, sObs)
+
+        // Surface real CameraX hardware/HAL errors immediately
+        val cObs = Observer<CameraState> { state ->
+          val err = state.error ?: return@Observer
+          val msg = when (err.code) {
+            CameraState.ERROR_CAMERA_IN_USE -> "Camera is currently in use by another app. Close it and tap Retry."
+            CameraState.ERROR_MAX_CAMERAS_IN_USE -> "Too many camera sessions open. Close other apps and tap Retry."
+            CameraState.ERROR_CAMERA_DISABLED -> "Camera is disabled by device policy."
+            CameraState.ERROR_DO_NOT_DISTURB_MODE_ENABLED -> "Disable Do Not Disturb mode to open the camera."
+            else -> "Front camera stream interrupted (code ${err.code}). Tap Retry."
+          }
+          emitError("CAMERA_STATE_${err.code}", msg)
+        }
+        cameraStateObserver = cObs
+        camera.cameraInfo.cameraState.observe(lifecycleOwner, cObs)
+
+        // If PreviewView is already STREAMING synchronously, emit immediately
+        if (previewView.previewStreamState.value == PreviewView.StreamState.STREAMING && !readyEmitted) {
+          readyEmitted = true
+          emitReady("STREAMING")
+        }
+      } catch (t: Throwable) {
         isBound = false
+        isStarting.set(false)
+        clearObservers()
         emitError(
           "CAMERA_INIT_FAILED",
           "Could not start the front-facing camera. Please close other camera apps and retry.",
@@ -246,70 +382,92 @@ class CoBuddyLivenessCameraView(
     }
     lastAnalysisMs = now
 
-    val mediaImage = imageProxy.image
-    if (mediaImage == null) {
-      isAnalyzing.set(false)
-      imageProxy.close()
-      return
-    }
-
-    val rotationDegrees = imageProxy.imageInfo.rotationDegrees
-    val (brightness, sharpness) = computeYPlaneMetrics(
-      imageProxy.planes[0].buffer,
-      imageProxy.width,
-      imageProxy.height,
-      imageProxy.planes[0].rowStride,
-      imageProxy.planes[0].pixelStride,
-    )
-
-    val uprightW = if (rotationDegrees == 90 || rotationDegrees == 270) imageProxy.height else imageProxy.width
-    val uprightH = if (rotationDegrees == 90 || rotationDegrees == 270) imageProxy.width else imageProxy.height
-    val inputImage = InputImage.fromMediaImage(mediaImage, rotationDegrees)
-
-    detector.process(inputImage)
-      .addOnSuccessListener { faces ->
-        if (isReleased.get()) return@addOnSuccessListener
-        val payload = Arguments.createMap().apply {
-          putInt("faceCount", faces.size)
-          putDouble("brightness", brightness.toDouble())
-          putDouble("sharpness", sharpness.toDouble())
-          putInt("rotationDegrees", rotationDegrees)
-          putInt("frameWidth", uprightW)
-          putInt("frameHeight", uprightH)
-          putDouble("timestampMs", System.currentTimeMillis().toDouble())
-
-          if (faces.size == 1) {
-            val f = faces[0]
-            val box = f.boundingBox
-            val faceRatio = box.height().toFloat() / uprightH.coerceAtLeast(1).toFloat()
-            val rawCenterX = box.centerX().toFloat() / uprightW.coerceAtLeast(1).toFloat()
-            // Mirror X to match front-camera PreviewView coordinate space
-            val mirroredCenterX = (1f - rawCenterX).coerceIn(0f, 1f)
-            val centerY = (box.centerY().toFloat() / uprightH.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-
-            putDouble("faceRatio", faceRatio.toDouble())
-            putDouble("centerX", mirroredCenterX.toDouble())
-            putDouble("centerY", centerY.toDouble())
-            putDouble("yaw", f.headEulerAngleY.toDouble())
-            putDouble("pitch", f.headEulerAngleX.toDouble())
-            putDouble("roll", f.headEulerAngleZ.toDouble())
-            f.leftEyeOpenProbability?.let { putDouble("leftEyeOpen", it.toDouble()) }
-            f.rightEyeOpenProbability?.let { putDouble("rightEyeOpen", it.toDouble()) }
-          } else {
-            putDouble("faceRatio", 0.0)
-            putDouble("centerX", 0.5)
-            putDouble("centerY", 0.5)
-            putDouble("yaw", 0.0)
-            putDouble("pitch", 0.0)
-            putDouble("roll", 0.0)
-          }
-        }
-        emitFaceFrame(payload)
-      }
-      .addOnCompleteListener {
+    try {
+      val mediaImage = imageProxy.image
+      if (mediaImage == null || imageProxy.planes.isEmpty()) {
         isAnalyzing.set(false)
         imageProxy.close()
+        return
       }
+
+      val rotationDegrees = imageProxy.imageInfo.rotationDegrees
+      val (brightness, sharpness) = computeYPlaneMetrics(
+        imageProxy.planes[0].buffer,
+        imageProxy.width,
+        imageProxy.height,
+        imageProxy.planes[0].rowStride,
+        imageProxy.planes[0].pixelStride,
+      )
+
+      val uprightW = if (rotationDegrees == 90 || rotationDegrees == 270) imageProxy.height else imageProxy.width
+      val uprightH = if (rotationDegrees == 90 || rotationDegrees == 270) imageProxy.width else imageProxy.height
+      val inputImage = InputImage.fromMediaImage(mediaImage, rotationDegrees)
+
+      detector.process(inputImage)
+        .addOnSuccessListener { faces ->
+          if (isReleased.get()) return@addOnSuccessListener
+          consecutiveMlFailures.set(0)
+          val frameNum = emittedFrames.incrementAndGet()
+          if (!readyEmitted) {
+            readyEmitted = true
+            emitReady("FRAME_ACTIVE")
+          }
+          val payload = Arguments.createMap().apply {
+            putInt("faceCount", faces.size)
+            putInt("frameIndex", frameNum)
+            putDouble("brightness", brightness.toDouble())
+            putDouble("sharpness", sharpness.toDouble())
+            putInt("rotationDegrees", rotationDegrees)
+            putInt("frameWidth", uprightW)
+            putInt("frameHeight", uprightH)
+            putDouble("timestampMs", System.currentTimeMillis().toDouble())
+
+            if (faces.size == 1) {
+              val f = faces[0]
+              val box = f.boundingBox
+              val faceRatio = box.height().toFloat() / uprightH.coerceAtLeast(1).toFloat()
+              val rawCenterX = box.centerX().toFloat() / uprightW.coerceAtLeast(1).toFloat()
+              // Mirror X to match front-camera PreviewView coordinate space
+              val mirroredCenterX = (1f - rawCenterX).coerceIn(0f, 1f)
+              val centerY = (box.centerY().toFloat() / uprightH.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+
+              putDouble("faceRatio", faceRatio.toDouble())
+              putDouble("centerX", mirroredCenterX.toDouble())
+              putDouble("centerY", centerY.toDouble())
+              putDouble("yaw", f.headEulerAngleY.toDouble())
+              putDouble("pitch", f.headEulerAngleX.toDouble())
+              putDouble("roll", f.headEulerAngleZ.toDouble())
+              f.leftEyeOpenProbability?.let { putDouble("leftEyeOpen", it.toDouble()) }
+              f.rightEyeOpenProbability?.let { putDouble("rightEyeOpen", it.toDouble()) }
+            } else {
+              putDouble("faceRatio", 0.0)
+              putDouble("centerX", 0.5)
+              putDouble("centerY", 0.5)
+              putDouble("yaw", 0.0)
+              putDouble("pitch", 0.0)
+              putDouble("roll", 0.0)
+            }
+          }
+          emitFaceFrame(payload)
+        }
+        .addOnFailureListener {
+          if (isReleased.get()) return@addOnFailureListener
+          val failCount = consecutiveMlFailures.incrementAndGet()
+          if (failCount == 5) {
+            emitError(
+              "MLKIT_ANALYSIS_FAILED",
+              "Face detection failed on camera frames. Please retry with good lighting.",
+            )
+          }
+        }
+        .addOnCompleteListener {
+          isAnalyzing.set(false)
+          imageProxy.close()
+        }
+    } catch (_: Throwable) {
+      isAnalyzing.set(false)
+      try { imageProxy.close() } catch (_: Throwable) {}
+    }
   }
 
   /**
@@ -443,8 +601,12 @@ class CoBuddyLivenessCameraView(
   }
 
   fun stopCamera() {
+    removeCallbacks(startRunnable)
     isBound = false
+    isStarting.set(false)
+    readyEmitted = false
     imageCapture = null
+    clearObservers()
     try {
       cameraProvider?.unbindAll()
     } catch (_: Throwable) {}
@@ -465,7 +627,8 @@ class CoBuddyLivenessCameraView(
 
   override fun onHostResume() {
     if (isActive && !isReleased.get() && isAttachedToWindow) {
-      startCamera()
+      removeCallbacks(startRunnable)
+      postDelayed(startRunnable, 150L)
     }
   }
 
@@ -490,15 +653,17 @@ class CoBuddyLivenessCameraView(
     post {
       if (id <= 0) return@post
       val surfaceId = UIManagerHelper.getSurfaceId(this)
+      @Suppress("DEPRECATION")
       val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(themedContext, id)
       dispatcher?.dispatchEvent(SimpleEvent(surfaceId, id, eventName, payload))
     }
   }
 
-  private fun emitReady() {
+  private fun emitReady(streamState: String) {
     val map = Arguments.createMap().apply {
       putString("cameraFacing", "front")
       putBoolean("ready", true)
+      putString("streamState", streamState)
     }
     dispatch("onCameraReady", map)
   }

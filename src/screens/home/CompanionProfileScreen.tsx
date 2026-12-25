@@ -1335,15 +1335,15 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             left: 0,
             right: 0,
             height: 96,
-            backgroundColor: _tc.glassBg,
+            backgroundColor: 'rgba(7,17,31,0.42)',
           },
           heroBottomScrim: {
             position: 'absolute',
             bottom: 0,
             left: 0,
             right: 0,
-            height: 72,
-            backgroundColor: _tc.glassBg,
+            height: 76,
+            backgroundColor: 'rgba(7,17,31,0.58)',
           },
           heroOverlay: {
             position: 'relative',
@@ -1369,11 +1369,11 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           heroName: {
             fontSize: 30,
             fontWeight: '800',
-            color: '#FFF',
+            color: _tc.textPrimary,
             letterSpacing: 0.3,
           },
           taglineText: {
-            color: 'rgba(212, 175, 55, 0.92)',
+            color: _tc.primary,
             fontSize: 15,
             fontWeight: '600',
           },
@@ -1383,7 +1383,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             gap: 6,
           },
           heroSubtitle: {
-            color: 'rgba(255,255,255,0.9)',
+            color: _tc.textSecondary,
             fontSize: 15,
             fontWeight: '500',
             flexShrink: 1,
@@ -1444,7 +1444,9 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             paddingHorizontal: 10,
             paddingVertical: 6,
             borderRadius: 14,
-            backgroundColor: _tc.glassBg,
+            backgroundColor: 'rgba(7,17,31,0.72)',
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.16)',
           },
           photoCounterPill: {
             flexDirection: 'row',
@@ -1453,7 +1455,9 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             paddingHorizontal: 10,
             paddingVertical: 5,
             borderRadius: 14,
-            backgroundColor: _tc.glassBg,
+            backgroundColor: 'rgba(7,17,31,0.72)',
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.16)',
           },
           photoCounterText: {
             color: '#FFF',

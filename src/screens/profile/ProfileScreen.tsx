@@ -163,10 +163,10 @@ export const ProfileScreen = () => {
             {/* Top Right Actions */}
             <View style={styles.heroActions}>
               <TouchableOpacity style={styles.heroBtn} activeOpacity={0.7} onPress={handleShareProfile} accessibilityRole="button" accessibilityLabel={t('a11yShare', 'Share')}>
-                <Icon name="share-variant" size={16} color={_tc.onPrimary} />
+                <Icon name="share-variant" size={16} color="#FFFFFF" />
               </TouchableOpacity>
               <TouchableOpacity style={styles.heroBtn} activeOpacity={0.7} onPress={() => navigation.navigate('EditProfileScreen')} accessibilityRole="button" accessibilityLabel={t('a11yEdit', 'Edit')}>
-                <Icon name="pencil" size={16} color={_tc.onPrimary} />
+                <Icon name="pencil" size={16} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
 
@@ -177,12 +177,12 @@ export const ProfileScreen = () => {
               <View style={styles.heroBadgesRow}>
                 {user.kycStatus === 'verified' && (
                   <View style={styles.kycBadge}>
-                    <Icon name="check-decagram" size={12} color={_tc.primary} />
+                    <Icon name="check-decagram" size={12} color="#D4AF37" />
                     <Text style={styles.kycBadgeText}>{t('kycVerified', 'Identity Verified')}</Text>
                   </View>
                 )}
                 <View style={styles.locationBadge}>
-                  <Icon name="map-marker" size={12} color={_tc.textSecondary} />
+                  <Icon name="map-marker" size={12} color="rgba(248,243,232,0.88)" />
                   <Text style={styles.locationText}>{user.location || t('locationUnavailable', 'Location not set')}</Text>
                 </View>
               </View>
@@ -474,25 +474,25 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           },
           heroImgBg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'flex-start', backgroundColor: '#121528' },
           heroAvatarPlaceholder: { marginTop: 28, width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(212,175,55,0.14)', borderWidth: 1.5, borderColor: 'rgba(212,175,55,0.45)', alignItems: 'center', justifyContent: 'center' },
-          heroGradient: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(11,13,26,0.44)' },
-          heroBottomScrim: { position: 'absolute', top: '36%', left: 0, right: 0, bottom: 0, backgroundColor: _tc.glassBg },
+          heroGradient: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(7,17,31,0.34)' },
+          heroBottomScrim: { position: 'absolute', top: '36%', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(7,17,31,0.78)' },
           heroActions: { position: 'absolute', top: 16, right: 16, flexDirection: 'row', gap: 10, zIndex: 2 },
-          heroBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.8)', alignItems: 'center', justifyContent: 'center' },
+          heroBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(11,13,26,0.72)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
           heroBottom: { position: 'absolute', bottom: 20, left: 20, right: 20, gap: 8, zIndex: 2 },
-          heroName: { fontSize: 28, fontWeight: 'bold', color: _tc.textPrimary, letterSpacing: 0.5 },
+          heroName: { fontSize: 28, fontWeight: 'bold', color: '#F8F3E8', letterSpacing: 0.5 },
           
           heroBadgesRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-          kycBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(212,175,55,0.15)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(212,175,55,0.3)' },
-          kycBadgeText: { fontSize: 11, fontWeight: 'bold', color: _tc.primary, textTransform: 'uppercase' },
+          kycBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(11,13,26,0.68)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(212,175,55,0.55)' },
+          kycBadgeText: { fontSize: 11, fontWeight: 'bold', color: '#D4AF37', textTransform: 'uppercase' },
           locationBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-          locationText: { fontSize: 12, color: _tc.textSecondary },
+          locationText: { fontSize: 12, color: 'rgba(248,243,232,0.88)' },
 
           langTagsRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
-          langTag: { backgroundColor: _tc.subtleTint, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: _tc.hairline },
-          langTagText: { fontSize: 11, color: _tc.textSecondary, fontWeight: '600' },
+          langTag: { backgroundColor: 'rgba(11,13,26,0.62)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
+          langTagText: { fontSize: 11, color: '#F8F3E8', fontWeight: '600' },
           
-          heroBio: { fontSize: 13, color: 'rgba(255,255,255,0.8)', lineHeight: 18 },
-          readMoreText: { fontSize: 12, color: _tc.primary, fontWeight: 'bold', marginTop: 2 },
+          heroBio: { fontSize: 13, color: 'rgba(248,243,232,0.9)', lineHeight: 18 },
+          readMoreText: { fontSize: 12, color: '#D4AF37', fontWeight: 'bold', marginTop: 2 },
 
           // Trust Score Card
           trustCard: {
@@ -570,7 +570,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           safetySub: { fontSize: 12, color: _tc.textSecondary },
           toggleTrack: { width: 48, height: 26, borderRadius: 13, backgroundColor: _tc.subtleTint, justifyContent: 'center', paddingHorizontal: 3 },
           toggleTrackOn: { backgroundColor: _tc.primary },
-          toggleThumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: _tc.background, alignSelf: 'flex-start', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 2, elevation: 2 },
+          toggleThumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF', alignSelf: 'flex-start', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 2, elevation: 2 },
           toggleThumbOn: { alignSelf: 'flex-end' },
 
           logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(239, 68, 68, 0.1)', paddingVertical: 16, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.3)', marginTop: 8 },
