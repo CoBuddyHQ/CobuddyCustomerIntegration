@@ -21,8 +21,14 @@ export interface CompanionCard {
   sessions?: number;
   rate?: string;
   distance?: string;
+  approximateDistanceKm?: number;
+  distanceLabel?: string;
+  serviceAreaLabel?: string | null;
   isOnline?: boolean;
   isAvailable?: boolean;
+  isBookable?: boolean;
+  acceptsBookNow?: boolean;
+  acceptsScheduled?: boolean;
   category?: string;
   gender?: string;
   avatar?: string | null;
@@ -151,6 +157,8 @@ export interface CompanionFilterParams {
   city?: string;
   minRating?: number;
   maxDistance?: number;
+  radiusKm?: number;
+  bookingMode?: 'book_now' | 'scheduled';
   lat?: number;
   lng?: number;
   isOnline?: boolean;

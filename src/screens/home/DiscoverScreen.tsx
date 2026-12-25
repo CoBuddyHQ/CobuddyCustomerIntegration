@@ -19,14 +19,12 @@ import { getCurrentDeviceLocation } from '../../services/deviceLocation';
 import { PermissionsAndroid, Platform, Alert } from 'react-native';
 import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-const FILTER_STATUS = ['All', 'Book Now', 'Schedule Later', 'Top Rated', 'Nearby'];
+const FILTER_STATUS = ['All', 'Top Rated'];
 const FILTER_STATUS_KEYS: Record<string, string> = {
   'All': 'quickFilters.all',
-  'Book Now': 'quickFilters.bookNow',
-  'Schedule Later': 'quickFilters.scheduleLater',
   'Top Rated': 'quickFilters.topRated',
-  'Nearby': 'quickFilters.nearby',
 };
+const BOOKING_RADIUS_PILLS = [3, 5, 10] as const;
 
 const GENDER_OPTIONS = ['Any', 'Male', 'Female'];
 const RATING_PILLS = [4.0, 4.5, 5.0];
@@ -40,17 +38,62 @@ export function clearDiscoveryScreenCache(): void {
   discoveryScreenCache.clear();
 }
 
-const EmptyCompanions = ({ onClear }: { onClear: () => void }) => {
+const EmptyCompanions = ({
+  bookingMode,
+  radiusKm,
+  onExpandRadius,
+  onSwitchScheduled,
+  onClear,
+}: {
+  bookingMode: 'book_now' | 'scheduled';
+  radiusKm: number;
+  onExpandRadius: () => void;
+  onSwitchScheduled: () => void;
+  onClear: () => void;
+}) => {
     const { colors: _tc, isDark: _isDark } = useThemeColors();
     const styles = useThemedStyles(_create_styles);
   const { t } = useTranslation(['discover']);
   return (
     <View style={styles.emptyContainer}>
       <Icon name="account-search-outline" size={48} color={_tc.border} />
-      <Text style={styles.emptyText}>{t('noCompanions', 'No companions found')}</Text>
-      <TouchableOpacity style={styles.clearAllBtn} onPress={onClear} accessibilityRole="button" accessibilityLabel={t('a11yClearFilters', 'Clear Filters')}>
-        <Text style={styles.clearAllBtnText}>{t('clearFilters', 'Clear Filters')}</Text>
-      </TouchableOpacity>
+      <Text style={styles.emptyText}>
+        {bookingMode === 'book_now'
+          ? t('noCompanionsNearby', `No online companions found within ${radiusKm} km right now.`)
+          : t('noCompanions', 'No companions found')}
+      </Text>
+      <View style={styles.emptyActions}>
+        {bookingMode === 'book_now' && radiusKm < 10 ? (
+          <TouchableOpacity
+            style={styles.emptyPrimaryBtn}
+            onPress={onExpandRadius}
+            accessibilityRole="button"
+            accessibilityLabel={t('a11yExpandRadius', 'Expand search radius to 10 km')}
+          >
+            <Text style={styles.emptyPrimaryBtnText}>{t('expandTo10Km', 'Expand to 10 km')}</Text>
+          </TouchableOpacity>
+        ) : null}
+        {bookingMode === 'book_now' ? (
+          <TouchableOpacity
+            style={styles.clearAllBtn}
+            onPress={onSwitchScheduled}
+            accessibilityRole="button"
+            accessibilityLabel={t('a11yTryScheduleLater', 'Try Schedule Later for the next 7 days')}
+          >
+            <Text style={styles.clearAllBtnText}>
+              {t('tryScheduleLater', 'Try Schedule Later (next 7 days)')}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+        <TouchableOpacity
+          style={styles.clearAllBtn}
+          onPress={onClear}
+          accessibilityRole="button"
+          accessibilityLabel={t('a11yClearFilters', 'Clear Filters')}
+        >
+          <Text style={styles.clearAllBtnText}>{t('clearFilters', 'Clear Filters')}</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 };
@@ -143,7 +186,10 @@ export const DiscoverScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'DiscoverScreen'>>();
   
+  const [bookingMode, setBookingMode] = useState<'book_now' | 'scheduled'>('book_now');
+  const [radiusKm, setRadiusKm] = useState<number>(5);
   const [activeStatus, setActiveStatus] = useState('All');
+  const [locationFallbackUsed, setLocationFallbackUsed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -180,7 +226,7 @@ export const DiscoverScreen = () => {
   const [customerCoords, setCustomerCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const requestVersion = useRef(0);
 
-  const ensureCustomerCoords = useCallback(async () => {
+  const ensureCustomerCoords = useCallback(async (promptIfDenied = false) => {
     if (customerCoords) return customerCoords;
     try {
       if (Platform.OS === 'android') {
@@ -189,11 +235,16 @@ export const DiscoverScreen = () => {
         const alreadyFine = await PermissionsAndroid.check(fine);
         const alreadyCoarse = await PermissionsAndroid.check(coarse);
         if (!alreadyFine && !alreadyCoarse) {
+          if (!promptIfDenied) {
+            setLocationFallbackUsed(true);
+            return null;
+          }
           const result = await PermissionsAndroid.requestMultiple([fine, coarse]);
           const ok =
             result[fine] === PermissionsAndroid.RESULTS.GRANTED ||
             result[coarse] === PermissionsAndroid.RESULTS.GRANTED;
           if (!ok) {
+            setLocationFallbackUsed(true);
             Alert.alert('Location Optional', 'Location access was declined. Showing companions in your selected city instead.');
             return null;
           }
@@ -202,8 +253,10 @@ export const DiscoverScreen = () => {
       const pos = await getCurrentDeviceLocation(6000);
       const coords = { latitude: pos.latitude, longitude: pos.longitude };
       setCustomerCoords(coords);
+      setLocationFallbackUsed(false);
       return coords;
     } catch {
+      setLocationFallbackUsed(true);
       return null;
     }
   }, [customerCoords]);
@@ -252,6 +305,7 @@ export const DiscoverScreen = () => {
   const clearAllFilters = () => {
     setSearchQuery('');
     setActiveStatus('All');
+    setRadiusKm(5);
     setAppliedActivity('');
     setAppliedGender('Any');
     setAppliedRating(1.0);
@@ -291,6 +345,8 @@ export const DiscoverScreen = () => {
     const isFirstPage = pageNumber === 1;
 
     const cacheKey = JSON.stringify({
+      bookingMode,
+      radiusKm: bookingMode === 'book_now' ? radiusKm : null,
       search: debouncedSearchQuery.trim(),
       category: appliedActivity,
       gender: appliedGender,
@@ -298,8 +354,8 @@ export const DiscoverScreen = () => {
       rating: appliedRating,
       distance: appliedDistance,
       status: activeStatus,
-      lat: customerCoords?.latitude ?? null,
-      lng: customerCoords?.longitude ?? null,
+      lat: bookingMode === 'book_now' ? (customerCoords?.latitude ?? null) : null,
+      lng: bookingMode === 'book_now' ? (customerCoords?.longitude ?? null) : null,
     });
 
     if (isFirstPage && !isRefresh) {
@@ -324,22 +380,24 @@ export const DiscoverScreen = () => {
       const params: any = {
         page: pageNumber,
         limit: 12,
+        bookingMode,
       };
       if (debouncedSearchQuery.trim()) params.search = debouncedSearchQuery.trim();
       if (appliedActivity) params.category = appliedActivity;
       if (appliedGender !== 'Any') params.gender = appliedGender.toLowerCase();
       if (appliedMaxPrice < 2000) params.maxPrice = appliedMaxPrice;
       if (appliedRating > 1.0) params.minRating = appliedRating;
-      const effectiveDistance = activeStatus === 'Nearby' && appliedDistance >= 50 ? 25 : appliedDistance;
-      if (effectiveDistance < 50) {
-        params.maxDistance = effectiveDistance;
-        const coords = customerCoords || (await ensureCustomerCoords());
+      if (bookingMode === 'book_now') {
+        params.isOnline = true;
+        const effectiveDistance = appliedDistance < 50 ? Math.min(appliedDistance, radiusKm) : radiusKm;
+        const coords = customerCoords || (await ensureCustomerCoords(false));
         if (coords) {
           params.lat = coords.latitude;
           params.lng = coords.longitude;
+          params.radiusKm = effectiveDistance;
+          params.maxDistance = effectiveDistance;
         }
       }
-      if (activeStatus === 'Book Now') params.isOnline = true;
       if (activeStatus === 'Top Rated') params.minRating = Math.max(appliedRating, 4.5);
 
       const res = await discoveryApi.getCompanions(params);
@@ -380,7 +438,7 @@ export const DiscoverScreen = () => {
         setLoadingMore(false);
       }
     }
-  }, [debouncedSearchQuery, appliedActivity, appliedGender, appliedMaxPrice, appliedRating, appliedDistance, activeStatus, customerCoords, ensureCustomerCoords]);
+  }, [bookingMode, radiusKm, debouncedSearchQuery, appliedActivity, appliedGender, appliedMaxPrice, appliedRating, appliedDistance, activeStatus, customerCoords, ensureCustomerCoords]);
 
   useFocusEffect(
     useCallback(() => {
@@ -445,13 +503,10 @@ export const DiscoverScreen = () => {
         if (!matchCategory && !matchAct) return false;
       }
       
-      // Quick status filters
-      if (activeStatus === 'Book Now' && !c.isOnline) return false;
-      if (activeStatus === 'Top Rated' && (c.rating ?? 0) < 4.9) return false;
-      if (activeStatus === 'Nearby') {
-        const distNum = parseFloat(String(c.distance || '999'));
-        if (!isNaN(distNum) && distNum > 3.0) return false;
-      }
+      // Mode & quick status filters (server-authoritative, mirrored defensively here)
+      if (bookingMode === 'book_now' && c.isOnline === false) return false;
+      if (bookingMode === 'scheduled' && (c as any).acceptsScheduled === false) return false;
+      if (activeStatus === 'Top Rated' && (c.rating ?? 0) < 4.5) return false;
       
       // Gender Filter
       if (appliedGender !== 'Any') {
@@ -470,9 +525,9 @@ export const DiscoverScreen = () => {
         if (!isNaN(rateValue) && rateValue > appliedMaxPrice) return false;
       }
 
-      // Max Distance Filter
-      if (appliedDistance < 50 && c.distance) {
-        const distValue = parseFloat(String(c.distance));
+      // Max Distance Filter (applies to Book Now only — Schedule Later ignores current GPS)
+      if (bookingMode === 'book_now' && appliedDistance < 50 && c.distance) {
+        const distValue = parseFloat(String(c.distance).replace(/[^0-9.]/g, ''));
         if (!isNaN(distValue) && distValue > appliedDistance) return false;
       }
       
@@ -490,7 +545,7 @@ export const DiscoverScreen = () => {
 
     return filtered;
   }, [
-    apiCompanions, searchQuery, appliedActivity, activeStatus, appliedGender, appliedRating, 
+    apiCompanions, bookingMode, searchQuery, appliedActivity, activeStatus, appliedGender, appliedRating, 
     appliedMaxPrice, appliedDistance, selectedInterests
   ]);
 
@@ -547,6 +602,85 @@ export const DiscoverScreen = () => {
             </TouchableOpacity>
           )}
         </View>
+
+        {/* Book Now / Schedule Later primary two-tab switcher */}
+        <View style={styles.modeTabs} accessibilityRole="tablist">
+          <TouchableOpacity
+            style={[styles.modeTab, bookingMode === 'book_now' && styles.modeTabActive]}
+            onPress={() => setBookingMode('book_now')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: bookingMode === 'book_now' }}
+            accessibilityLabel={t('quickFilters.bookNow', 'Book Now')}
+          >
+            <Icon
+              name="lightning-bolt"
+              size={16}
+              color={bookingMode === 'book_now' ? '#0A192F' : _tc.textSecondary}
+            />
+            <Text style={[styles.modeTabText, bookingMode === 'book_now' && styles.modeTabTextActive]}>
+              {t('quickFilters.bookNow', 'Book Now')}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.modeTab, bookingMode === 'scheduled' && styles.modeTabActive]}
+            onPress={() => setBookingMode('scheduled')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: bookingMode === 'scheduled' }}
+            accessibilityLabel={t('quickFilters.scheduleLater', 'Schedule Later')}
+          >
+            <Icon
+              name="calendar-clock"
+              size={16}
+              color={bookingMode === 'scheduled' ? '#0A192F' : _tc.textSecondary}
+            />
+            <Text style={[styles.modeTabText, bookingMode === 'scheduled' && styles.modeTabTextActive]}>
+              {t('quickFilters.scheduleLater', 'Schedule Later')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Radius pills (Book Now) & Privacy / Schedule caption */}
+        {bookingMode === 'book_now' ? (
+          <View style={styles.radiusRow}>
+            {BOOKING_RADIUS_PILLS.map((r) => (
+              <TouchableOpacity
+                key={r}
+                style={[styles.radiusPill, radiusKm === r && styles.radiusPillActive]}
+                onPress={() => {
+                  setRadiusKm(r);
+                  if (!customerCoords) {
+                    ensureCustomerCoords(true).catch(() => {});
+                  }
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Search within ${r} kilometers`}
+              >
+                <Text style={[styles.radiusPillText, radiusKm === r && styles.radiusPillTextActive]}>
+                  {r} km
+                </Text>
+              </TouchableOpacity>
+            ))}
+            {!customerCoords ? (
+              <TouchableOpacity
+                style={styles.gpsBtn}
+                onPress={() => { ensureCustomerCoords(true).catch(() => {}); }}
+                accessibilityRole="button"
+                accessibilityLabel="Enable location to sort by approximate distance"
+              >
+                <Icon name="crosshairs-gps" size={14} color={_tc.primary} />
+                <Text style={styles.gpsBtnText}>
+                  {locationFallbackUsed ? 'City mode · Use GPS' : 'Use GPS'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
+
+        <Text style={styles.privacyCaption}>
+          {bookingMode === 'book_now'
+            ? t('approximateDistanceNote', 'Approximate distance only — exact locations stay private.')
+            : t('scheduledAvailabilityNote', 'Showing verified Companions with 7-day slots — offline Companions included.')}
+        </Text>
 
         {/* Quick Status Filters */}
         <View style={styles.filtersWrapper}>
@@ -680,7 +814,18 @@ export const DiscoverScreen = () => {
               </View>
             ) : null
           }
-          ListEmptyComponent={<EmptyCompanions onClear={clearAllFilters} />}
+          ListEmptyComponent={
+            <EmptyCompanions
+              bookingMode={bookingMode}
+              radiusKm={radiusKm}
+              onExpandRadius={() => {
+                setRadiusKm(10);
+                setAppliedDistance(50);
+              }}
+              onSwitchScheduled={() => setBookingMode('scheduled')}
+              onClear={clearAllFilters}
+            />
+          }
         />
       )}
 
@@ -959,6 +1104,96 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           },
           clearSearchBtn: {
             padding: 4,
+          },
+          modeTabs: {
+            flexDirection: 'row',
+            backgroundColor: _isDark ? '#0A192F' : '#EEF1F6',
+            borderRadius: 12,
+            padding: 4,
+            marginBottom: 10,
+            borderWidth: 1,
+            borderColor: _isDark ? '#1E3354' : _tc.border,
+          },
+          modeTab: {
+            flex: 1,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            paddingVertical: 10,
+            borderRadius: 9,
+          },
+          modeTabActive: {
+            backgroundColor: '#D4AF37',
+          },
+          modeTabText: {
+            fontSize: 13,
+            fontWeight: '600',
+            color: _tc.textSecondary,
+          },
+          modeTabTextActive: {
+            color: '#0A192F',
+            fontWeight: '700',
+          },
+          radiusRow: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 6,
+          },
+          radiusPill: {
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            borderRadius: 16,
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.border,
+          },
+          radiusPillActive: {
+            backgroundColor: _isDark ? 'rgba(212, 175, 55, 0.22)' : '#0A192F',
+            borderColor: _isDark ? '#D4AF37' : '#0A192F',
+          },
+          radiusPillText: {
+            fontSize: 12,
+            fontWeight: '600',
+            color: _tc.textSecondary,
+          },
+          radiusPillTextActive: {
+            color: _isDark ? '#D4AF37' : '#FFFFFF',
+          },
+          gpsBtn: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            marginLeft: 'auto',
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+          },
+          gpsBtnText: {
+            fontSize: 12,
+            fontWeight: '600',
+            color: _tc.primary,
+          },
+          privacyCaption: {
+            fontSize: 11,
+            color: _tc.textSecondary,
+            marginBottom: 10,
+          },
+          emptyActions: {
+            width: '100%',
+            alignItems: 'center',
+            gap: 10,
+          },
+          emptyPrimaryBtn: {
+            paddingHorizontal: 24,
+            paddingVertical: 12,
+            backgroundColor: '#D4AF37',
+            borderRadius: 20,
+          },
+          emptyPrimaryBtnText: {
+            color: '#0A192F',
+            fontWeight: '700',
           },
           filtersWrapper: {
             marginBottom: 12,
