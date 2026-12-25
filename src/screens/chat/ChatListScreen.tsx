@@ -9,13 +9,12 @@ import {
   TouchableOpacity,
   StatusBar,
   Image,
-  Modal,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useNavigation, useFocusEffect} from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
-import { chatApi, bookingApi, Conversation } from '../../services/api';
+import { chatApi, Conversation } from '../../services/api';
 import { resolveCompanionMediaUrl } from '../../utils/chatMedia';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -37,30 +36,15 @@ export const ChatListScreen = () => {
   const { t } = useTranslation('chat.list');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
-  const [showNewMessageModal, setShowNewMessageModal] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [activeBookings, setActiveBookings] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchConversations = React.useCallback(async () => {
     try {
       const list = await chatApi.listConversations();
       if (list && Array.isArray(list)) {
-        setConversations(list);
-      }
-    } catch {}
-
-    try {
-      const list = await bookingApi.listBookings('accepted');
-      if (list && Array.isArray(list)) {
-        setActiveBookings(
-          list.map(b => ({
-            id: b.id,
-            name: b.companionName || 'Companion',
-            role: b.activityName || b.activity || 'Meetup Experience',
-            companionId: b.companionId,
-          })),
-        );
+        // Keep support/concierge threads separate from booking conversations
+        setConversations(list.filter((c: any) => c?.type !== 'concierge' && !c?.isConcierge));
       }
     } catch {}
   }, []);
@@ -81,11 +65,19 @@ export const ChatListScreen = () => {
     const shortBookingRef = c.bookingId
       ? String(c.bookingId).replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase()
       : '';
+    const canMessage =
+      typeof c.canMessage === 'boolean'
+        ? c.canMessage
+        : c.status === 'active' && Boolean(c.bookingId);
+    const isPast =
+      typeof c.isPast === 'boolean'
+        ? c.isPast
+        : !canMessage || c.status === 'read_only' || c.status === 'closed';
     const fallbackPreview = c.activity || c.activityName
       ? `${c.activity || c.activityName}${shortBookingRef ? ` · #${shortBookingRef}` : ''}`
       : shortBookingRef
-        ? `Booking #${shortBookingRef} · Tap to chat`
-        : 'Tap to chat';
+        ? `Booking #${shortBookingRef} · Tap to view`
+        : 'Tap to view history';
     return {
       id: c.id,
       conversationId: c.id,
@@ -96,204 +88,157 @@ export const ChatListScreen = () => {
       lastMessage: c.lastMessage || fallbackPreview,
       time: c.lastMessageAt
         ? new Date(c.lastMessageAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        : 'Now',
+        : '',
       unread: c.unreadCount || 0,
-      isOnline: !!c.isOnline,
+      isOnline: canMessage && !!c.isOnline,
+      canMessage,
+      isPast,
       activity: c.activity || c.activityName,
       isTyping: false,
       readReceipt: '' as string,
+      shortBookingRef,
     };
   });
 
+  const activeBookingChats = displayChats.filter((c) => c.canMessage);
+  const pastBookingChats = displayChats.filter((c) => !c.canMessage);
 
+  const renderChatRow = (chat: (typeof displayChats)[number], index: number, list: typeof displayChats) => (
+    <React.Fragment key={chat.id}>
+      <TouchableOpacity
+        style={styles.convoItem}
+        onPress={() =>
+          navigation.navigate('CompanionChatScreen', {
+            conversationId: chat.id,
+            companionName: chat.name,
+            bookingId: chat.bookingId,
+            companionId: chat.companionId,
+            isOnline: chat.isOnline,
+          })
+        }
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={`${chat.name}${chat.isPast ? ', read-only history' : ''}`}
+      >
+        <View style={[styles.convoAvatar, chat.isPast && { opacity: 0.72 }]}>
+          {chat.avatarUrl ? (
+            <Image
+              source={{ uri: chat.avatarUrl }}
+              style={{ width: 46, height: 46, borderRadius: 23 }}
+            />
+          ) : (
+            <Text style={styles.convoAvatarText}>{chat.name.charAt(0)}</Text>
+          )}
+          {chat.isOnline && <View style={styles.convoOnlineDot} />}
+        </View>
+
+        <View style={styles.convoMeta}>
+          <View style={styles.convoMetaRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, marginRight: 8 }}>
+              <Text style={[styles.convoName, chat.unread > 0 && { color: _tc.primary }]} numberOfLines={1}>
+                {chat.name}
+              </Text>
+              {chat.isPast ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: _tc.subtleTint }}>
+                  <Icon name="lock-outline" size={11} color={_tc.textSecondary} />
+                  <Text style={{ fontSize: 10, color: _tc.textSecondary, fontWeight: '600' }}>Read-only</Text>
+                </View>
+              ) : null}
+            </View>
+            <Text style={[styles.convoTime, chat.unread > 0 && { color: _tc.primary, fontWeight: 'bold' }]}>{chat.time}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text
+              style={[styles.convoPreview, chat.unread > 0 && { color: _tc.textPrimary, opacity: 1, fontWeight: '500' }]}
+              numberOfLines={1}
+            >
+              {chat.shortBookingRef ? `#${chat.shortBookingRef} · ` : ''}{chat.lastMessage}
+            </Text>
+            {chat.unread > 0 && (
+              <View style={styles.unreadBadge}>
+                <Text style={styles.unreadText}>{chat.unread}</Text>
+              </View>
+            )}
+          </View>
+        </View>
+      </TouchableOpacity>
+      {index < list.length - 1 && <View style={styles.chatDivider} />}
+    </React.Fragment>
+  );
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <StatusBar barStyle={_isDark ? 'light-content' : 'dark-content'} backgroundColor={_tc.background} />
 
-      {/* ── Polished Theme Header ── */}
+      {/* ── Header (Booking-scoped chats only; no generic compose button) ── */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>{t('headerTitle', 'Messages')}</Text>
-        <TouchableOpacity style={styles.headerIconBtn} activeOpacity={0.7} onPress={() => setShowNewMessageModal(true)} accessibilityRole="button" accessibilityLabel={t('a11yEdit', 'Edit')}>
-          <Icon name="square-edit-outline" size={24} color={_tc.textPrimary} />
-          {/* Ye dot tab dikhega jab koi naya notification/message compose action pending ho, ya isko hata bhi sakte hain */}
-          {/* <View style={styles.headerNotifDot} /> */}
-        </TouchableOpacity>
       </View>
 
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={_tc.primary} colors={[_tc.primary]} />}>
-
-        {/* ── Live Support Card (Pinned Concierge) ── */}
-        <View style={styles.liveCardShadow}>
-          <View style={styles.liveCard}>
-            <View style={styles.liveCardGlow} />
-            
-            <View style={styles.liveCardTop}>
-              <View style={styles.liveIconWrap}>
-                <Icon name="shield-star" size={26} color={_tc.primary} />
-              </View>
-              <View style={styles.liveBadge}>
-                <View style={styles.liveDot} />
-                <Text style={styles.liveBadgeText}>{t('liveBadgeText', 'Online Now')}</Text>
-              </View>
-            </View>
-
-            <Text style={styles.liveCardTitle}>{t('liveCardTitle', 'CoBuddy Concierge')}</Text>
-            <Text style={styles.liveCardSub}>{t('connectWithADedicatedSpecialist', 'Start a support conversation. Response timing is not guaranteed.')}</Text>
-
-            <TouchableOpacity
-              style={styles.startBtn}
-              onPress={() => navigation.navigate('ConciergeChatScreen')}
-              activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('a11yStartConversation', 'Start Conversation')}>
-              <Icon name="message-text" size={18} color={_tc.onPrimary} />
-              <Text style={styles.startBtnText}>{t('startBtnText', 'Start Conversation')}</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={{height: 12}} />
-
-        {/* ── Active Conversations List ── */}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={_tc.primary} colors={[_tc.primary]} />}
+      >
+        {/* ── Active Booking Chats ── */}
         <View style={styles.convoHeader}>
-          <Text style={styles.convoHeaderLabel}>{t('convoHeaderLabel', 'ACTIVE CONVERSATIONS')}</Text>
+          <Text style={styles.convoHeaderLabel}>{t('convoHeaderLabel', 'ACTIVE BOOKING CHATS')}</Text>
         </View>
 
-        {displayChats.length === 0 ? (
-          <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingHorizontal: 24 }}>
+        {activeBookingChats.length === 0 ? (
+          <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 20, paddingHorizontal: 24 }}>
             <Icon name="chat-outline" size={44} color={_tc.textSecondary} style={{ marginBottom: 10, opacity: 0.65 }} />
-            <Text style={{ color: _tc.textPrimary, fontSize: 16, fontWeight: '600', marginBottom: 4 }}>No messages yet</Text>
+            <Text style={{ color: _tc.textPrimary, fontSize: 16, fontWeight: '600', marginBottom: 4 }}>No active booking chats</Text>
             <Text style={{ color: _tc.textSecondary, fontSize: 13, textAlign: 'center', lineHeight: 19 }}>
-              Your conversations with confirmed companions will appear here.
+              Chat and voice calling unlock automatically after companion acceptance and verified payment.
             </Text>
           </View>
         ) : (
-          displayChats.map((chat, index) => (
-          <React.Fragment key={chat.id}>
-            <TouchableOpacity
-              style={styles.convoItem}
-              onPress={() => navigation.navigate('CompanionChatScreen', { conversationId: chat.id, companionName: chat.name, bookingId: chat.bookingId, companionId: chat.companionId, isOnline: chat.isOnline })}
-              activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={t('a11yGoToCompanionchat', 'Go to CompanionChat')}>
-              
-              <View style={styles.convoAvatar}>
-                {chat.avatarUrl ? (
-                  <Image
-                    source={{ uri: chat.avatarUrl }}
-                    style={{ width: 46, height: 46, borderRadius: 23 }}
-                  />
-                ) : (
-                  <Text style={styles.convoAvatarText}>{chat.name.charAt(0)}</Text>
-                )}
-                {chat.isOnline && <View style={styles.convoOnlineDot} />}
-              </View>
+          activeBookingChats.map((chat, index) => renderChatRow(chat, index, activeBookingChats))
+        )}
 
-              <View style={styles.convoMeta}>
-                <View style={styles.convoMetaRow}>
-                  <Text style={[styles.convoName, chat.unread > 0 && {color: _tc.primary}]}>{chat.name}</Text>
-                  <Text style={[styles.convoTime, chat.unread > 0 && {color: _tc.primary, fontWeight: 'bold'}]}>{chat.time}</Text>
-                </View>
-                <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'}}>
-                  <View style={{flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8}}>
-                    {/* Read Receipt Icon */}
-                    {chat.readReceipt === 'read' && (
-                      <Icon name="check-all" size={14} color={_tc.primary} style={{marginRight: 4}} />
-                    )}
-                    {chat.readReceipt === 'delivered' && (
-                      <Icon name="check-all" size={14} color={_tc.textSecondary} style={{marginRight: 4}} />
-                    )}
-                    {chat.readReceipt === 'sent' && (
-                      <Icon name="check" size={14} color={_tc.textSecondary} style={{marginRight: 4}} />
-                    )}
-                    
-                    {chat.isTyping ? (
-                      <Text style={[styles.convoPreview, {color: _tc.primary, fontStyle: 'italic'}]}>{t('typing', 'typing...')}</Text>
-                    ) : (
-                      <Text style={[styles.convoPreview, chat.unread > 0 && {color: _tc.textPrimary, opacity: 1, fontWeight: '500'}]} numberOfLines={1}>
-                        {chat.lastMessage}
-                      </Text>
-                    )}
-                  </View>
+        {/* ── Past Chats (Read-only) ── */}
+        {pastBookingChats.length > 0 ? (
+          <>
+            <View style={[styles.convoHeader, { marginTop: 24 }]}>
+              <Text style={styles.convoHeaderLabel}>PAST CHATS (READ-ONLY)</Text>
+            </View>
+            {pastBookingChats.map((chat, index) => renderChatRow(chat, index, pastBookingChats))}
+          </>
+        ) : null}
 
-                  {chat.unread > 0 && (
-                    <View style={styles.unreadBadge}>
-                      <Text style={styles.unreadText}>{chat.unread}</Text>
-                    </View>
-                  )}
-                </View>
-              </View>
-            </TouchableOpacity>
-            
-            {/* Divider between chats */}
-            {index < displayChats.length - 1 && <View style={styles.chatDivider} />}
-          </React.Fragment>
-        )))}
-
-        <View style={{height: 32}} />
-      </ScrollView>
-
-      {/* ── New Message Modal ── */}
-      <Modal
-        visible={showNewMessageModal}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setShowNewMessageModal(false)}
-      >
-        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowNewMessageModal(false)} accessibilityRole="button" accessibilityLabel={t('a11yCloseNewMessageDialog', 'Close new message dialog')}>
-          <View style={styles.modalContent} onStartShouldSetResponder={() => true}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>{t('newMessageTitle', 'New Message')}</Text>
-            <Text style={styles.modalSub}>{t('newMessageSub', 'Select an active booking to start a conversation.')}</Text>
-            
-            {activeBookings.length === 0 ? (
-              <View style={{ paddingVertical: 24, alignItems: 'center' }}>
-                <Text style={{ color: _tc.textSecondary, textAlign: 'center' }}>
-                  No active bookings available to chat with yet.
-                </Text>
-              </View>
-            ) : (
-              activeBookings.map(bk => (
-                <TouchableOpacity 
-                  key={bk.id} 
-                  style={styles.newChatOption}
-                  activeOpacity={0.8}
-                  onPress={async () => {
-                    setShowNewMessageModal(false);
-                    try {
-                      const conv = await chatApi.getOrCreateCompanionConversation(bk.companionId, bk.id);
-                      navigation.navigate('CompanionChatScreen', {
-                        conversationId: conv?.id,
-                        companionName: bk.name,
-                        bookingId: bk.id,
-                        companionId: bk.companionId,
-                        isOnline: (conv as any)?.isOnline || false,
-                      });
-                    } catch {
-                      navigation.navigate('CompanionChatScreen', {
-                        companionName: bk.name,
-                        bookingId: bk.id,
-                        companionId: bk.companionId,
-                      });
-                    }
-                  }} accessibilityRole="button" accessibilityLabel={t('a11yStartChatWith', 'Start chat with {{name}}', { name: bk.name })}
-                >
-                  <View style={styles.newChatAvatar}>
-                     <Text style={styles.newChatAvatarText}>{bk.name.charAt(0)}</Text>
-                     {bk.online && <View style={styles.newChatOnlineDot} />}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.newChatName}>{bk.name}</Text>
-                    <Text style={styles.newChatRole}>{bk.role}</Text>
-                  </View>
-                  <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
-                </TouchableOpacity>
-              ))
-            )}
+        {/* ── Separate Help & Support Entry (no fake Online Now badge) ── */}
+        <TouchableOpacity
+          style={{
+            marginTop: 28,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            padding: 16,
+            borderRadius: 16,
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: _tc.border,
+            minHeight: 56,
+          }}
+          activeOpacity={0.8}
+          onPress={() => navigation.navigate('ConciergeChatScreen')}
+          accessibilityRole="button"
+          accessibilityLabel="Help and Support"
+        >
+          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: _tc.primarySubtle, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="headset" size={20} color={_tc.primary} />
           </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: _tc.textPrimary, fontSize: 14, fontWeight: '700' }}>Need help with a booking?</Text>
+            <Text style={{ color: _tc.textSecondary, fontSize: 12, marginTop: 2 }}>Open Help & Support (separate from booking chats)</Text>
+          </View>
+          <Icon name="chevron-right" size={20} color={_tc.textSecondary} />
         </TouchableOpacity>
-      </Modal>
+
+        <View style={{ height: 32 }} />
+      </ScrollView>
     </SafeAreaView>
   );
 };

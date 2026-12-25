@@ -9,6 +9,7 @@ export interface ChatLifecycleHandlers {
   onRead?: (payload: any) => void;
   onEdited?: (payload: any) => void;
   onDeleted?: (payload: any) => void;
+  onLocked?: (payload: any) => void;
 }
 
 class ChatSocketService {
@@ -123,6 +124,9 @@ class ChatSocketService {
     });
     this.socket.on('message_deleted', (payload: any) => {
       this.lifecycleHandlers.onDeleted?.(payload);
+    });
+    this.socket.on('conversation_locked', (payload: any) => {
+      this.lifecycleHandlers.onLocked?.(payload);
     });
     this.socket.on('call_signal', handleCallSignal);
     this.socket.on('booking_location_updated', (payload: any) => {
