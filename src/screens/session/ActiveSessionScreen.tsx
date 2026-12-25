@@ -26,7 +26,8 @@ import { mapsApi, type RoutePoint } from '../../services/api/maps.api';
 import { chatSocketService } from '../../services/socket/chatSocket.service';
 import { LiveBookingMapCard } from '../../components/map/LiveBookingMapCard';
 import { theme } from '../../theme';
-import { BASE_URL, sessionApi as liveSessions, walletApi } from '../../services/api';
+import { sessionApi as liveSessions, walletApi } from '../../services/api';
+import { resolveCheckoutUrl } from '../../services/api/payment.api';
 import { DeviceCoordinates, startDeviceLocationWatch } from '../../services/deviceLocation';
 import { isConfirmedTerminalSession } from '../../utils/sessionTerminalStatus';
 import {
@@ -270,12 +271,6 @@ export const ActiveSessionScreen = () => {
   const [walletCredits, setWalletCredits] = useState<{ testCredits: number; paidCredits: number } | null>(null);
   const extRequestLockRef = useRef(false);
 
-  const resolveCheckoutUrl = (checkoutPath?: string | null): string | null => {
-    if (!checkoutPath || !checkoutPath.startsWith('/')) return null;
-    const base = BASE_URL.replace(/\/+$/, '');
-    return `${base}${checkoutPath}`;
-  };
-
   const applyServerClockFromSession = React.useCallback((next: any) => {
     if (!next) return;
     if (next.serverTime) {
@@ -391,12 +386,18 @@ export const ActiveSessionScreen = () => {
     const appSub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void refreshExtensions();
     });
+    const urlSub = Linking.addEventListener('url', ({ url }) => {
+      if (url && url.startsWith('cobuddy://payment/result')) {
+        void refreshExtensions();
+      }
+    });
     const poll = setInterval(() => {
       if (AppState.currentState === 'active') void refreshExtensions();
     }, 4500);
 
     return () => {
       appSub.remove();
+      urlSub.remove();
       clearInterval(poll);
       chatSocketService.setSessionLifecycleHandlers({});
     };

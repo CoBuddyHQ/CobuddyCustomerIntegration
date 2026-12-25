@@ -4,7 +4,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { sessionApi, type Session } from '../../services/api';
-import { resolveSessionClock } from '../../utils/sessionClock';
+import { computeRemainingSeconds, computeServerOffsetMs, resolveSessionClock } from '../../utils/sessionClock';
 import { formatPublicBookingId } from '../../utils/bookingPresentation';
 import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
@@ -26,6 +26,7 @@ export const ResumeSessionBanner: React.FC = () => {
   const navigation = useNavigation<any>();
   const [liveSession, setLiveSession] = useState<Session | null>(null);
   const [tickNow, setTickNow] = useState(() => Date.now());
+  const serverOffsetMsRef = useRef(0);
   const fetchLockRef = useRef(false);
   const isMountedRef = useRef(true);
 
@@ -40,6 +41,9 @@ export const ResumeSessionBanner: React.FC = () => {
       const terminalBooking = ['completed', 'cancelled', 'expired', 'declined', 'no_show'].includes(bookingSt);
       const isAwaiting = st === 'checked_in';
       const hasValidClock = isAwaiting ? true : Boolean(resolveSessionClock(cur));
+      if (cur?.serverTime) {
+        serverOffsetMsRef.current = computeServerOffsetMs(cur.serverTime);
+      }
       if (cur?.id && LIVE_SESSION_STATUSES.has(st) && !cur.endedAt && !terminalBooking && hasValidClock) {
         setLiveSession((prev) => {
           if (
@@ -47,6 +51,7 @@ export const ResumeSessionBanner: React.FC = () => {
             prev.id === cur.id &&
             prev.status === cur.status &&
             prev.startedAt === cur.startedAt &&
+            prev.endsAt === cur.endsAt &&
             prev.durationMinutes === cur.durationMinutes &&
             prev.extensionMinutes === cur.extensionMinutes &&
             prev.endedAt === cur.endedAt &&
@@ -108,8 +113,9 @@ export const ResumeSessionBanner: React.FC = () => {
 
   const awaitingCode = liveSession.status === 'checked_in';
   const clock = awaitingCode ? null : resolveSessionClock(liveSession);
-  const elapsedSec = clock ? Math.max(0, Math.floor((tickNow - clock.startedAtMs) / 1000)) : null;
-  const remainingSec = clock && elapsedSec !== null ? Math.max(0, clock.durationSeconds - elapsedSec) : null;
+  const serverNow = tickNow + serverOffsetMsRef.current;
+  const elapsedSec = clock ? Math.max(0, Math.floor((serverNow - clock.startedAtMs) / 1000)) : null;
+  const remainingSec = clock ? computeRemainingSeconds(clock, serverOffsetMsRef.current, tickNow) : null;
   const publicRef = formatPublicBookingId((liveSession as any).bookingRef ?? liveSession.booking?.bookingRef);
 
   return (
