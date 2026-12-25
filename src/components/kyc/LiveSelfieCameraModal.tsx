@@ -234,7 +234,7 @@ export const LiveSelfieCameraModal: React.FC<LiveSelfieCameraModalProps> = ({
           'Front camera preview is not streaming frames yet. Close other camera apps and tap Retry.',
         );
       }
-    }, 6000);
+    }, 15000);
     return () => clearTimeout(timer);
   }, [visible, permState, appActive, cameraKey]);
 

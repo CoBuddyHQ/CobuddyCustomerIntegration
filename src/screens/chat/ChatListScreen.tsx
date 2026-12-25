@@ -77,23 +77,33 @@ export const ChatListScreen = () => {
     setRefreshing(false);
   };
 
-  const displayChats = conversations.map((c: any) => ({
-    id: c.id,
-    conversationId: c.id,
-    bookingId: c.bookingId,
-    name: c.displayName || c.companionName || 'Companion',
-    companionId: c.companionId || '',
-    avatarUrl: resolveCompanionMediaUrl(c.avatar || c.companionAvatar || null),
-    lastMessage: c.lastMessage || 'Tap to chat',
-    time: c.lastMessageAt
-      ? new Date(c.lastMessageAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      : 'Now',
-    unread: c.unreadCount || 0,
-    isOnline: !!c.isOnline,
-    activity: c.activity || c.activityName,
-    isTyping: false,
-    readReceipt: '' as string,
-  }));
+  const displayChats = conversations.map((c: any) => {
+    const shortBookingRef = c.bookingId
+      ? String(c.bookingId).replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase()
+      : '';
+    const fallbackPreview = c.activity || c.activityName
+      ? `${c.activity || c.activityName}${shortBookingRef ? ` · #${shortBookingRef}` : ''}`
+      : shortBookingRef
+        ? `Booking #${shortBookingRef} · Tap to chat`
+        : 'Tap to chat';
+    return {
+      id: c.id,
+      conversationId: c.id,
+      bookingId: c.bookingId,
+      name: c.displayName || c.companionName || 'Companion',
+      companionId: c.companionId || '',
+      avatarUrl: resolveCompanionMediaUrl(c.avatar || c.companionAvatar || null),
+      lastMessage: c.lastMessage || fallbackPreview,
+      time: c.lastMessageAt
+        ? new Date(c.lastMessageAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : 'Now',
+      unread: c.unreadCount || 0,
+      isOnline: !!c.isOnline,
+      activity: c.activity || c.activityName,
+      isTyping: false,
+      readReceipt: '' as string,
+    };
+  });
 
 
 
