@@ -8,17 +8,17 @@
 
 The **CoBuddy Customer Mobile App** is the flagship cross-platform mobile application for customers seeking vetted, trusted companions for social activities, dining, events, city tours, and lifestyle experiences. Built on modern **React Native** and **TypeScript**, the app features real-time companion discovery, secure multi-step booking lifecycles, KYC identity verification, in-app chat, payment processing, and safety emergency dispatch.
 
-### Signed Android beta [v1.0.57](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.57)
+### Signed Android beta [v1.0.58](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.58)
 
-[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.57/CoBuddy-Customer_v1.0.57-arm64-v8a.apk) (56.39 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.119](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.119)
+[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.58/CoBuddy-Customer_v1.0.58-arm64-v8a.apk) (56.41 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.120](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.120)
 
 For a 64-bit ARM phone, choose **arm64-v8a**. Choose **x86_64** for an x86_64 emulator. Use **Universal** for 32-bit devices or if you are unsure. Install one APK per app.
 
 | Android device | Download and checksum |
 |:--|:--|
-| 64-bit ARM phone (`arm64-v8a`) | [Download 56.39 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.57/CoBuddy-Customer_v1.0.57-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.57/CoBuddy-Customer_v1.0.57-arm64-v8a.apk.sha256) |
-| x86_64 emulator | [Download 61.82 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.57/CoBuddy-Customer_v1.0.57-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.57/CoBuddy-Customer_v1.0.57-x86_64.apk.sha256) |
-| Universal | [Download 162.29 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.57/CoBuddy-Customer-v1.0.57.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.57/CoBuddy-Customer-v1.0.57.apk.sha256) |
+| 64-bit ARM phone (`arm64-v8a`) | [Download 56.41 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.58/CoBuddy-Customer_v1.0.58-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.58/CoBuddy-Customer_v1.0.58-arm64-v8a.apk.sha256) |
+| x86_64 emulator | [Download 61.83 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.58/CoBuddy-Customer_v1.0.58-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.58/CoBuddy-Customer_v1.0.58-x86_64.apk.sha256) |
+| Universal | [Download 162.31 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.58/CoBuddy-Customer-v1.0.58.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.58/CoBuddy-Customer-v1.0.58.apk.sha256) |
 
 ---
 
@@ -470,7 +470,7 @@ npx tsc --noEmit
 
 ## 24. December 25, 2026 (Batch 7 Deployed) — Native Front-Camera ML Kit Liveness, Contrast Sweep & DigiLocker/OTP Fixes
 
-* **Published**: [v1.0.54](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.54) (`23cd387`, run `51656994577` **success**, ARM64 `56.39 MB` / x86_64 `61.82 MB` / Universal `162.29 MB`, 16 KB alignment verified) · Paired Companion: [v1.0.115](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.115) (`e93c997`, run `51660167360` **success**) · Azure deploys: Customer BE `ceb1673` (`51656971307`, `/health` `200`), Companion BE `bdff811` (`51656980860`, `/health` `200`).
+* **Published**: [v1.0.54](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.54) (`23cd387`, run `51656994577` **success**, ARM64 `56.41 MB` / x86_64 `61.83 MB` / Universal `162.31 MB`, 16 KB alignment verified) · Paired Companion: [v1.0.115](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.115) (`e93c997`, run `51660167360` **success**) · Azure deploys: Customer BE `ceb1673` (`51656971307`, `/health` `200`), Companion BE `bdff811` (`51656980860`, `/health` `200`).
 * **In-App Front-Camera Liveness (`CoBuddyLivenessCamera*`, `FaceOvalOverlayView.kt`, `LiveSelfieCameraModal.tsx`, `livenessGuide.ts`)**: Replaced external system camera picker on `SelfieCaptureScreen` and `LivenessDetectionScreen` with CameraX `1.4.2` + bundled Google ML Kit `16.1.7` (`DEFAULT_FRONT_CAMERA` only, zero rear fallback), animated `EVEN_ODD` oval cutout + clockwise progress arc, real-time yaw/pitch/blink/lighting/blur/single-face state machine (never advances on timer alone), single auto-capture into private `cacheDir`, immediate resource release, and temp-file cleanup.
 * **Theme Contrast, OTP & DigiLocker UX**: Swept 169 foreground `color: _tc.background` → `_tc.onPrimary` tokens across 65 files plus `AppLockGate`, `SkeletonLoader`, `DiscoverScreen`, `GlassCard`, `ThemedAlertHost`, `CompanionCardSkeleton`, `SafetySettingsScreen`, and `AccountSettingsScreen`; added permanent `themeCoverageGuard.test.ts`; fixed `OTPInput` keyboard dismiss/refocus; fixed `DocumentVerificationScreen` CTA clipping, `onPrimary` spinner, friendly `503` message + `Switch to Upload Photo` fallback; fixed `BookingSummaryScreen` KYC-redirect contrast.
 * **Status**: Typecheck, Jest, Kotlin compile, and CI release builds **PASS**. Real physical Android device tests (front camera, rotation, low light, spoof replay) remain **NOT TESTED** until tested on an attached phone.
