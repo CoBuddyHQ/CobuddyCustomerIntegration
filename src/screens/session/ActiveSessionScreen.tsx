@@ -1044,19 +1044,19 @@ export const ActiveSessionScreen = () => {
                 <>
                   {extCheckoutUrl && (
                     <TouchableOpacity
-                      style={[styles.primaryBtn, { flex: 1, paddingVertical: 10 }]}
+                      style={{ width: '100%', minHeight: 44, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: _tc.primary, alignItems: 'center', justifyContent: 'center' }}
                       onPress={() => { void Linking.openURL(extCheckoutUrl); }}
                       accessibilityRole="button"
                     >
-                      <Text style={styles.primaryBtnText}>Open Checkout</Text>
+                      <Text numberOfLines={1} style={{ color: _tc.onPrimary, fontWeight: '700', fontSize: 14 }}>Open Checkout</Text>
                     </TouchableOpacity>
                   )}
                   <TouchableOpacity
-                    style={[styles.primaryBtn, { flex: 1, paddingVertical: 10, backgroundColor: 'transparent', borderWidth: 1, borderColor: _tc.primary }]}
+                    style={{ flex: 1, minWidth: 130, minHeight: 42, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: 'transparent', borderWidth: 1, borderColor: _tc.primary, alignItems: 'center', justifyContent: 'center' }}
                     onPress={() => void refreshExtensions()}
                     accessibilityRole="button"
                   >
-                    <Text style={[styles.primaryBtnText, { color: _tc.primary }]}>Refresh Status</Text>
+                    <Text numberOfLines={1} style={{ color: _tc.primary, fontWeight: '700', fontSize: 13 }}>Refresh Status</Text>
                   </TouchableOpacity>
                 </>
               )}

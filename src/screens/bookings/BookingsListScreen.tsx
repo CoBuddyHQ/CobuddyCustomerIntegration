@@ -58,10 +58,14 @@ export const BookingsListScreen = () => {
     const publicRef = formatPublicBookingId((b as any).bookingRef);
     const refId = publicRef;
     const st = (b.status as string)?.toLowerCase();
+    const paySt = String((b as any).paymentStatus || '').toLowerCase();
+    const isPaid = paySt === 'completed' || paySt === 'paid';
 
     let displayStatus = 'Awaiting Reply';
-    if (st === 'accepted' || st === 'confirmed') {
-      displayStatus = 'Accepted';
+    if (st === 'confirmed') {
+      displayStatus = isPaid ? 'Confirmed · Paid' : 'Confirmed';
+    } else if (st === 'accepted') {
+      displayStatus = isPaid ? 'Paid' : 'Accepted';
     } else if (st === 'payment_pending') {
       displayStatus = 'Payment Pending';
     } else if (st === 'in_progress' || st === 'active' || st === 'started') {
@@ -117,7 +121,13 @@ export const BookingsListScreen = () => {
     let bgColor = _tc.surface;
     let icon = 'clock-outline';
 
-    if (status === 'Accepted' || status === 'In Progress') {
+    if (
+      status === 'Accepted' ||
+      status === 'Confirmed' ||
+      status === 'Confirmed · Paid' ||
+      status === 'Paid' ||
+      status === 'In Progress'
+    ) {
       color = _tc.success;
       bgColor = 'rgba(16, 185, 129, 0.15)';
       icon = status === 'In Progress' ? 'play-circle-outline' : 'check-decagram-outline';
