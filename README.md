@@ -8,17 +8,17 @@
 
 The **CoBuddy Customer Mobile App** is the flagship cross-platform mobile application for customers seeking vetted, trusted companions for social activities, dining, events, city tours, and lifestyle experiences. Built on modern **React Native** and **TypeScript**, the app features real-time companion discovery, secure multi-step booking lifecycles, KYC identity verification, in-app chat, payment processing, and safety emergency dispatch.
 
-### Signed Android beta [v1.0.54](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.54)
+### Signed Android beta [v1.0.57](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.57)
 
-[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.54/CoBuddy-Customer_v1.0.54-arm64-v8a.apk) (56.39 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.115](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.115)
+[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.57/CoBuddy-Customer_v1.0.57-arm64-v8a.apk) (56.39 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.119](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.119)
 
 For a 64-bit ARM phone, choose **arm64-v8a**. Choose **x86_64** for an x86_64 emulator. Use **Universal** for 32-bit devices or if you are unsure. Install one APK per app.
 
 | Android device | Download and checksum |
 |:--|:--|
-| 64-bit ARM phone (`arm64-v8a`) | [Download 56.39 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.54/CoBuddy-Customer_v1.0.54-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.54/CoBuddy-Customer_v1.0.54-arm64-v8a.apk.sha256) |
-| x86_64 emulator | [Download 61.82 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.54/CoBuddy-Customer_v1.0.54-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.54/CoBuddy-Customer_v1.0.54-x86_64.apk.sha256) |
-| Universal | [Download 162.29 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.54/CoBuddy-Customer-v1.0.54.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.54/CoBuddy-Customer-v1.0.54.apk.sha256) |
+| 64-bit ARM phone (`arm64-v8a`) | [Download 56.39 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.57/CoBuddy-Customer_v1.0.57-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.57/CoBuddy-Customer_v1.0.57-arm64-v8a.apk.sha256) |
+| x86_64 emulator | [Download 61.82 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.57/CoBuddy-Customer_v1.0.57-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.57/CoBuddy-Customer_v1.0.57-x86_64.apk.sha256) |
+| Universal | [Download 162.29 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.57/CoBuddy-Customer-v1.0.57.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.57/CoBuddy-Customer-v1.0.57.apk.sha256) |
 
 ---
 
