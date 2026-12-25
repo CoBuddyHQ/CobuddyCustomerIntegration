@@ -117,46 +117,60 @@ describe('Step 7: PaymentScreen real checkout, double-tap guard & reopen recover
       checkoutPath: '/payments/checkout/order_live_77?token=tok_1',
     });
     const openUrlSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(true as any);
+    const { NativeModules, Platform } = require('react-native');
+    const originalOS = Platform.OS;
+    const originalNativeRzp = NativeModules.CoBuddyRazorpay;
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    NativeModules.CoBuddyRazorpay = {
+      openCheckout: jest.fn().mockRejectedValue({ code: 'E_RAZORPAY_CANCELLED', message: 'Closed' }),
+    };
 
     let tree!: renderer.ReactTestRenderer;
-    await act(async () => {
-      tree = renderer.create(<PaymentScreen />);
-      await flushPromises();
-    });
+    try {
+      await act(async () => {
+        tree = renderer.create(<PaymentScreen />);
+        await flushPromises();
+      });
 
-    expect(extractText(tree.toJSON())).toContain('CB-9X2M4K7P');
+      expect(extractText(tree.toJSON())).toContain('CB-9X2M4K7P');
 
-    const payBtn = tree.root.find(
-      (n) => typeof n.props?.onPress === 'function' && /Pay Now\s+₹/i.test(String(n.props.accessibilityLabel || '')),
-    );
+      const payBtn = tree.root.find(
+        (n) => typeof n.props?.onPress === 'function' && /Pay Now\s+₹/i.test(String(n.props.accessibilityLabel || '')),
+      );
 
-    // Double-tap concurrently — must only execute createBookingOrder ONCE
-    await act(async () => {
-      const p1 = payBtn.props.onPress();
-      const p2 = payBtn.props.onPress();
-      await Promise.all([p1, p2]);
-      await flushPromises();
-    });
+      // Double-tap concurrently — must only execute createBookingOrder ONCE and NEVER open external browser
+      await act(async () => {
+        const p1 = payBtn.props.onPress();
+        const p2 = payBtn.props.onPress();
+        await Promise.all([p1, p2]);
+        await flushPromises();
+      });
 
-    expect(confirmBypassSpy).not.toHaveBeenCalled();
-    expect(createOrderSpy).toHaveBeenCalledTimes(1);
-    expect(openUrlSpy).toHaveBeenCalledWith(expect.stringContaining('/payments/checkout/order_live_77?token=tok_1'));
-    expect(extractText(tree.toJSON())).toContain('Checkout in Progress');
-    expect(extractText(tree.toJSON())).not.toContain('Payment successful');
+      expect(confirmBypassSpy).not.toHaveBeenCalled();
+      expect(createOrderSpy).toHaveBeenCalledTimes(1);
+      expect(NativeModules.CoBuddyRazorpay.openCheckout).toHaveBeenCalledTimes(1);
+      expect(openUrlSpy).not.toHaveBeenCalled();
+      expect(extractText(tree.toJSON())).toContain('Checkout in Progress');
+      expect(extractText(tree.toJSON())).not.toContain('Payment successful');
 
-    // App returns to foreground after Razorpay verified server-side -> Payment successful shows
-    await act(async () => {
-      mockAppStateCallbacks.forEach((cb) => cb('active'));
-      await flushPromises();
-    });
+      // App returns to foreground after Razorpay verified server-side -> Payment successful shows
+      await act(async () => {
+        mockAppStateCallbacks.forEach((cb) => cb('active'));
+        await flushPromises();
+      });
 
-    expect(getBookingSpy).toHaveBeenCalledTimes(3);
-    expect(latestOrderSpy).toHaveBeenCalledTimes(2);
-    expect(extractText(tree.toJSON())).toContain('Payment successful');
-
-    await act(async () => {
-      tree.unmount();
-    });
+      expect(getBookingSpy).toHaveBeenCalledTimes(3);
+      expect(latestOrderSpy).toHaveBeenCalledTimes(2);
+      expect(extractText(tree.toJSON())).toContain('Payment successful');
+    } finally {
+      Object.defineProperty(Platform, 'OS', { value: originalOS, configurable: true });
+      NativeModules.CoBuddyRazorpay = originalNativeRzp;
+      if (tree) {
+        await act(async () => {
+          tree.unmount();
+        });
+      }
+    }
   });
 
   it('flags stale price changes cleanly before launching checkout and shows reconciliation state if order paid before booking confirmed', async () => {

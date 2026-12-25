@@ -1,5 +1,4 @@
-import { Linking, NativeModules, Platform } from 'react-native';
-import { resolveCheckoutUrl } from '../services/api/payment.api';
+import { NativeModules, Platform } from 'react-native';
 
 export interface RazorpayNativeSuccess {
   razorpay_order_id: string;
@@ -27,8 +26,7 @@ export type InAppCheckoutOutcome =
   | { status: 'success'; payload: RazorpayNativeSuccess }
   | { status: 'cancelled'; reason: string }
   | { status: 'failed'; reason: string }
-  | { status: 'external_wallet'; wallet: string }
-  | { status: 'opened_browser'; url: string };
+  | { status: 'external_wallet'; wallet: string };
 
 interface NativeCoBuddyRazorpay {
   openCheckout: (options: Record<string, any>) => Promise<{
@@ -69,13 +67,16 @@ export function buildRazorpayCheckoutOptions(
   const isTestMode = Boolean(
     order.isTestMode || String(order.keyId || '').startsWith('rzp_test_'),
   );
+  // Privacy rule: NEVER send real customer name/phone/email to Razorpay Test Mode.
   const prefill: Record<string, string> = {};
-  const cleanName = options.prefill?.name?.trim();
-  const cleanContact = normalizeContact(options.prefill?.phone);
-  const cleanEmail = options.prefill?.email?.trim();
-  if (cleanName) prefill.name = cleanName;
-  if (cleanContact) prefill.contact = cleanContact;
-  if (cleanEmail) prefill.email = cleanEmail;
+  if (!isTestMode) {
+    const cleanName = options.prefill?.name?.trim();
+    const cleanContact = normalizeContact(options.prefill?.phone);
+    const cleanEmail = options.prefill?.email?.trim();
+    if (cleanName) prefill.name = cleanName;
+    if (cleanContact) prefill.contact = cleanContact;
+    if (cleanEmail) prefill.email = cleanEmail;
+  }
 
   return {
     key: order.keyId,
@@ -105,7 +106,7 @@ export function buildRazorpayCheckoutOptions(
 /**
  * Opens official Razorpay Checkout natively INSIDE the KoBuddy app (Flipkart/JioMart style),
  * supporting native UPI app intents (PhonePe / Paytm / GPay / BHIM) with automatic return.
- * Falls back to hosted browser checkout only if the native module is absent (e.g., Jest/legacy build).
+ * Fail-closed: NEVER falls back to an external browser (Chrome/WebView Browser Tester).
  */
 export async function openInAppRazorpayCheckout(
   order: InAppCheckoutOrder,
@@ -116,45 +117,48 @@ export async function openInAppRazorpayCheckout(
   } = {},
 ): Promise<InAppCheckoutOutcome> {
   const nativeMod = getNativeModule();
-  if (nativeMod && order.keyId && order.orderId) {
-    try {
-      const rzpOptions = buildRazorpayCheckoutOptions(order, options);
-      const res = await nativeMod.openCheckout(rzpOptions);
-      if (res?.external_wallet) {
-        return { status: 'external_wallet', wallet: res.external_wallet };
-      }
-      if (
-        res?.razorpay_order_id &&
-        res?.razorpay_payment_id &&
-        res?.razorpay_signature
-      ) {
-        return {
-          status: 'success',
-          payload: {
-            razorpay_order_id: res.razorpay_order_id,
-            razorpay_payment_id: res.razorpay_payment_id,
-            razorpay_signature: res.razorpay_signature,
-          },
-        };
-      }
-      return {
-        status: 'failed',
-        reason: 'Incomplete payment response received. Check payment status before retrying.',
-      };
-    } catch (err: any) {
-      const code = String(err?.code || '');
-      const msg = String(err?.message || 'Payment was not completed.');
-      if (code === 'E_RAZORPAY_CANCELLED') {
-        return { status: 'cancelled', reason: msg };
-      }
-      return { status: 'failed', reason: msg };
+  if (!nativeMod) {
+    return {
+      status: 'failed',
+      reason: 'In-app Razorpay Checkout is unavailable in this build. Please update the app.',
+    };
+  }
+  if (!order.keyId || !order.orderId) {
+    return {
+      status: 'failed',
+      reason: 'Payment order is missing required Razorpay checkout details. Please retry.',
+    };
+  }
+  try {
+    const rzpOptions = buildRazorpayCheckoutOptions(order, options);
+    const res = await nativeMod.openCheckout(rzpOptions);
+    if (res?.external_wallet) {
+      return { status: 'external_wallet', wallet: res.external_wallet };
     }
+    if (
+      res?.razorpay_order_id &&
+      res?.razorpay_payment_id &&
+      res?.razorpay_signature
+    ) {
+      return {
+        status: 'success',
+        payload: {
+          razorpay_order_id: res.razorpay_order_id,
+          razorpay_payment_id: res.razorpay_payment_id,
+          razorpay_signature: res.razorpay_signature,
+        },
+      };
+    }
+    return {
+      status: 'failed',
+      reason: 'Incomplete payment response received. Check payment status before retrying.',
+    };
+  } catch (err: any) {
+    const code = String(err?.code || '');
+    const msg = String(err?.message || 'Payment was not completed.');
+    if (code === 'E_RAZORPAY_CANCELLED') {
+      return { status: 'cancelled', reason: msg };
+    }
+    return { status: 'failed', reason: msg };
   }
-
-  const checkoutUrl = resolveCheckoutUrl(order.checkoutPath);
-  if (!checkoutUrl) {
-    throw new Error('Official Razorpay Checkout URL is unavailable from Customer Backend.');
-  }
-  await Linking.openURL(checkoutUrl);
-  return { status: 'opened_browser', url: checkoutUrl };
 }

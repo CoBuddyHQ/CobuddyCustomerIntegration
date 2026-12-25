@@ -166,11 +166,8 @@ export const AddMoneyScreen = () => {
         Alert.alert('Top-up Failed', outcome.reason || 'Payment was not completed.');
       } else if (outcome.status === 'cancelled') {
         Alert.alert('Checkout Closed', 'Top-up checkout was cancelled before payment completed.');
-      } else if (outcome.status === 'opened_browser') {
-        Alert.alert(
-          order.isTestMode ? 'Test Checkout Opened (No Real Charge)' : 'Checkout Opened',
-          'Complete payment in Razorpay Checkout. Return here afterward and your wallet balance will update automatically once verified.',
-        );
+      } else if (outcome.status === 'external_wallet') {
+        Alert.alert('Complete in Wallet App', `Finish payment in ${outcome.wallet}, then refresh your balance.`);
       }
     } catch (e: any) {
       Alert.alert(

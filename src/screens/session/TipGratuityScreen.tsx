@@ -138,11 +138,8 @@ export const TipGratuityScreen = () => {
         Alert.alert('Tip Payment Failed', outcome.reason || 'No charge was completed.');
       } else if (outcome.status === 'cancelled') {
         Alert.alert('Checkout Closed', 'Tip checkout was cancelled before payment completed.');
-      } else if (outcome.status === 'opened_browser') {
-        Alert.alert(
-          order.isTestMode ? 'Test Checkout Opened (No Real Charge)' : 'Checkout Opened',
-          'Complete your tip payment in official Razorpay Checkout. Return here afterward to verify status automatically.',
-        );
+      } else if (outcome.status === 'external_wallet') {
+        Alert.alert('Complete in Wallet App', `Finish payment in ${outcome.wallet}, then tap Check Status.`);
       }
     } catch (e: any) {
       Alert.alert(

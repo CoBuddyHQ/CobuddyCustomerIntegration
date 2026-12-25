@@ -749,38 +749,34 @@ export const PaymentScreen: React.FC = () => {
               >
                 <Text style={{ color: _tc.onPrimary, fontWeight: '700', fontSize: 12 }}>Check Payment Status</Text>
               </TouchableOpacity>
-              {(activeOrderSnapshot || activeCheckoutUrl) && !PAYMENT_TEST_MODE ? (
+              {activeOrderSnapshot && !PAYMENT_TEST_MODE ? (
                 <TouchableOpacity
                   onPress={() => {
                     void (async () => {
-                      if (activeOrderSnapshot) {
-                        setIsProcessing(true);
-                        setPaymentError(null);
-                        try {
-                          const outcome = await openInAppRazorpayCheckout(activeOrderSnapshot, {
-                            description: activeOrderSnapshot.description || 'KoBuddy Session Payment',
-                            prefill: { name: authUser?.name, phone: authUser?.phone, email: authUser?.email },
-                            notes: bookingId ? { bookingId } : undefined,
-                          });
-                          if (!isMountedRef.current) return;
-                          if (outcome.status === 'success') {
-                            await verifyBookingPayment({ ...outcome.payload, bookingId });
-                            await syncAuthoritativePaymentState(false);
-                          } else if (outcome.status === 'failed') {
-                            await markOrderFailed(activeOrderSnapshot.orderId, outcome.reason).catch(() => {});
-                            setPaymentError(outcome.reason);
-                          } else if (outcome.status === 'cancelled') {
-                            setPaymentError('Checkout closed before payment completed.');
-                          }
-                        } catch (e: any) {
-                          if (isMountedRef.current) {
-                            setPaymentError(e?.response?.data?.message || e?.message || 'Could not reopen checkout.');
-                          }
-                        } finally {
-                          if (isMountedRef.current) setIsProcessing(false);
+                      setIsProcessing(true);
+                      setPaymentError(null);
+                      try {
+                        const outcome = await openInAppRazorpayCheckout(activeOrderSnapshot, {
+                          description: activeOrderSnapshot.description || 'KoBuddy Session Payment',
+                          prefill: { name: authUser?.name, phone: authUser?.phone, email: authUser?.email },
+                          notes: bookingId ? { bookingId } : undefined,
+                        });
+                        if (!isMountedRef.current) return;
+                        if (outcome.status === 'success') {
+                          await verifyBookingPayment({ ...outcome.payload, bookingId });
+                          await syncAuthoritativePaymentState(false);
+                        } else if (outcome.status === 'failed') {
+                          await markOrderFailed(activeOrderSnapshot.orderId, outcome.reason).catch(() => {});
+                          setPaymentError(outcome.reason);
+                        } else if (outcome.status === 'cancelled') {
+                          setPaymentError('Checkout closed before payment completed.');
                         }
-                      } else if (activeCheckoutUrl) {
-                        await Linking.openURL(activeCheckoutUrl);
+                      } catch (e: any) {
+                        if (isMountedRef.current) {
+                          setPaymentError(e?.response?.data?.message || e?.message || 'Could not reopen checkout.');
+                        }
+                      } finally {
+                        if (isMountedRef.current) setIsProcessing(false);
                       }
                     })();
                   }}

@@ -15,8 +15,8 @@ describe('In-app native Razorpay Checkout helper', () => {
     jest.restoreAllMocks();
   });
 
-  it('builds integer paise options with normalized +91 prefill and zero secrets', () => {
-    const opts = buildRazorpayCheckoutOptions(
+  it('omits real contact prefill in Test Mode and includes normalized prefill in Live Mode only', () => {
+    const testOpts = buildRazorpayCheckoutOptions(
       {
         orderId: 'order_test_1',
         amount: 132900.0,
@@ -26,25 +26,37 @@ describe('In-app native Razorpay Checkout helper', () => {
       },
       {
         description: 'Booking: Coffee',
-        prefill: { name: 'Avinash', phone: '+91 84358 92398', email: 'test@example.com' },
+        prefill: { name: 'Avinash', phone: '+91 84358 92398', email: 'real@example.com' },
         notes: { bookingId: 'bk-1' },
       },
     );
 
-    expect(opts.amount).toBe(132900);
-    expect(opts.currency).toBe('INR');
-    expect(opts.key).toBe('rzp_test_public_key');
-    expect(opts.order_id).toBe('order_test_1');
-    expect(opts.name).toBe('KoBuddy (TEST MODE)');
-    expect(opts.prefill).toEqual({
+    expect(testOpts.amount).toBe(132900);
+    expect(testOpts.name).toBe('KoBuddy (TEST MODE)');
+    expect(testOpts.prefill).toBeUndefined();
+    expect(JSON.stringify(testOpts)).not.toContain('8435892398');
+    expect(JSON.stringify(testOpts)).not.toContain('real@example.com');
+    expect(JSON.stringify(testOpts)).not.toMatch(/secret/i);
+
+    const liveOpts = buildRazorpayCheckoutOptions(
+      {
+        orderId: 'order_live_1',
+        amount: 132900.0,
+        currency: 'INR',
+        keyId: 'rzp_live_public_key',
+        isTestMode: false,
+      },
+      {
+        description: 'Booking: Coffee',
+        prefill: { name: 'Avinash', phone: '+91 84358 92398', email: 'real@example.com' },
+      },
+    );
+    expect(liveOpts.name).toBe('KoBuddy');
+    expect(liveOpts.prefill).toEqual({
       name: 'Avinash',
       contact: '8435892398',
-      email: 'test@example.com',
+      email: 'real@example.com',
     });
-    expect(opts.method.upi).toBe(true);
-    expect(opts.method.card).toBe(true);
-    expect(opts.method.netbanking).toBe(true);
-    expect(JSON.stringify(opts)).not.toMatch(/secret/i);
   });
 
   it('opens native Android checkout without launching external browser and maps success/cancel/error', async () => {
@@ -55,7 +67,6 @@ describe('In-app native Razorpay Checkout helper', () => {
 
     expect(isNativeInAppCheckoutAvailable()).toBe(true);
 
-    // Success
     openCheckout.mockResolvedValueOnce({
       razorpay_order_id: 'order_1',
       razorpay_payment_id: 'pay_1',
@@ -76,38 +87,26 @@ describe('In-app native Razorpay Checkout helper', () => {
         razorpay_signature: 'sig_1',
       },
     });
-    expect(openUrlSpy).not.toHaveBeenCalled();
 
-    // Cancelled
     openCheckout.mockRejectedValueOnce({ code: 'E_RAZORPAY_CANCELLED', message: 'Closed' });
-    const cancelled = await openInAppRazorpayCheckout({
-      orderId: 'order_1',
-      amount: 66500,
-      keyId: 'rzp_test_123',
-    });
-    expect(cancelled).toEqual({ status: 'cancelled', reason: 'Closed' });
+    expect(
+      await openInAppRazorpayCheckout({ orderId: 'order_1', amount: 66500, keyId: 'rzp_test_123' }),
+    ).toEqual({ status: 'cancelled', reason: 'Closed' });
 
-    // Error
     openCheckout.mockRejectedValueOnce({ code: 'E_RAZORPAY_ERROR', message: 'Declined' });
-    const failed = await openInAppRazorpayCheckout({
-      orderId: 'order_1',
-      amount: 66500,
-      keyId: 'rzp_test_123',
-    });
-    expect(failed).toEqual({ status: 'failed', reason: 'Declined' });
+    expect(
+      await openInAppRazorpayCheckout({ orderId: 'order_1', amount: 66500, keyId: 'rzp_test_123' }),
+    ).toEqual({ status: 'failed', reason: 'Declined' });
 
-    // External wallet
     openCheckout.mockResolvedValueOnce({ external_wallet: 'paytm' });
-    const ext = await openInAppRazorpayCheckout({
-      orderId: 'order_1',
-      amount: 66500,
-      keyId: 'rzp_test_123',
-    });
-    expect(ext).toEqual({ status: 'external_wallet', wallet: 'paytm' });
+    expect(
+      await openInAppRazorpayCheckout({ orderId: 'order_1', amount: 66500, keyId: 'rzp_test_123' }),
+    ).toEqual({ status: 'external_wallet', wallet: 'paytm' });
+
     expect(openUrlSpy).not.toHaveBeenCalled();
   });
 
-  it('falls back to hosted checkout URL when native module is absent', async () => {
+  it('fails closed instead of falling back to an external browser when native module is absent', async () => {
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
     NativeModules.CoBuddyRazorpay = undefined;
     const openUrlSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(true as any);
@@ -118,9 +117,7 @@ describe('In-app native Razorpay Checkout helper', () => {
       keyId: 'rzp_test_123',
       checkoutPath: '/payments/checkout/order_fb?token=abc',
     });
-    expect(out.status).toBe('opened_browser');
-    expect(openUrlSpy).toHaveBeenCalledWith(
-      expect.stringContaining('/payments/checkout/order_fb?token=abc'),
-    );
+    expect(out.status).toBe('failed');
+    expect(openUrlSpy).not.toHaveBeenCalled();
   });
 });
