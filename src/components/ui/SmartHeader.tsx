@@ -79,8 +79,8 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           },
           titleContainer: {
             position: 'absolute',
-            left: 0,
-            right: 0,
+            left: 56,
+            right: 56,
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 1,
@@ -91,7 +91,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             color: _tc.textPrimary,
           },
           rightContainer: {
-            width: 40,
+            minWidth: 40,
             alignItems: 'flex-end',
             justifyContent: 'center',
             zIndex: 2,

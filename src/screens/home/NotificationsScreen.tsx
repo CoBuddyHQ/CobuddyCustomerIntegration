@@ -298,7 +298,7 @@ export const NotificationsScreen = () => {
         rightAction={
           notifications.some(n => !n.isRead) ? (
             <TouchableOpacity onPress={handleMarkAllRead} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yMarkAllRead', 'Mark all read')}>
-              <Text style={styles.markReadText}>{t('markAllRead', 'Mark all read')}</Text>
+              <Text numberOfLines={1} style={styles.markReadText}>{t('markAllRead', 'Mark all read')}</Text>
             </TouchableOpacity>
           ) : undefined
         }

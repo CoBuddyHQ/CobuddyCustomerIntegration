@@ -389,7 +389,7 @@ export const ProfileScreen = () => {
             { id: 'saved', icon: 'bookmark-outline', label: t('stats.savedChecklists', 'Saved Companions'), sub: t('stats.savedChecklistsSub', 'Your favorite companions'), action: () => navigation.navigate('SavedProfilesScreen') },
             { id: 'refer', icon: 'account-multiple-plus-outline', label: t('stats.referAFriend', 'Refer a Friend'), sub: t('stats.referAFriendSub', 'Invite trusted members'), action: () => navigation.navigate('ReferFriendScreen') },
           ].map((item, i, arr) => (
-            <TouchableOpacity key={item.id} style={[styles.linkRow, i < arr.length - 1 && styles.linkRowBorder]} onPress={item.action} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yOpenItem', 'Open {{label}}', { label: item.label })}>
+            <TouchableOpacity key={item.id} style={[styles.linkRow, i < arr.length - 1 && styles.linkRowBorder]} onPress={item.action} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={/^open\s/i.test(item.label) ? item.label : t('a11yOpenItem', 'Open {{label}}', { label: item.label })}>
               <View style={styles.linkIconBox}>
                 <Icon name={item.icon} size={18} color={_tc.primary} />
               </View>
@@ -409,7 +409,7 @@ export const ProfileScreen = () => {
             { id: 'settings', icon: 'cog-outline', label: t('profile.settingsHub', 'Settings'), sub: 'Appearance, Security, App Lock, Language & Legal', action: () => navigation.navigate('SettingsHubScreen') },
             { id: 'safety', icon: 'shield-check-outline', label: t('openSafetyHub', 'Safety Hub'), sub: 'SOS emergency trigger, incidents & trusted contacts', action: () => navigation.navigate('SafetySupportStack', { screen: 'SafetyHubScreen' }) },
           ].map((item, i, arr) => (
-            <TouchableOpacity key={item.id} style={[styles.linkRow, i < arr.length - 1 && styles.linkRowBorder]} onPress={item.action} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={t('a11yOpenItem', 'Open {{label}}', { label: item.label })}>
+            <TouchableOpacity key={item.id} style={[styles.linkRow, i < arr.length - 1 && styles.linkRowBorder]} onPress={item.action} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={/^open\s/i.test(item.label) ? item.label : t('a11yOpenItem', 'Open {{label}}', { label: item.label })}>
               <View style={styles.linkIconBox}>
                 <Icon name={item.icon} size={18} color={_tc.primary} />
               </View>

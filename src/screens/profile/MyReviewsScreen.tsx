@@ -54,7 +54,7 @@ export const MyReviewsScreen = () => {
                   <Text style={styles.scoreTotal}>/5</Text>
               </View>
             )}
-            <Text style={styles.reviewsCount}>{t('reviews.basedOn', 'Based on ')}{reviews.length} {t('reviews.submitted', 'reviews submitted')}</Text>
+            <Text style={styles.reviewsCount}>{t('reviews.basedOn', 'Based on ')}{reviews.length} {t('reviews.received', reviews.length === 1 ? 'review received' : 'reviews received')}</Text>
         </View>
 
         <View style={styles.trustBanner}>

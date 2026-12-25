@@ -4,7 +4,7 @@
   "clearImageCache": "Clear Image Cache",
   "clearImageCacheDesc": "Frees up space without deleting data.",
   "clearOfflineData": "Clear Offline Data",
-  "clearOfflineDataDesc": "Removes saved checklists and chat history.",
+  "clearOfflineDataDesc": "Removes saved companions and chat history.",
   "dataStorage": "Data & Storage",
   "storageUsage": "Storage Usage",
   "cacheLegend": "Cache",
