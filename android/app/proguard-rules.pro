@@ -8,3 +8,10 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+
+# Razorpay native checkout callback retention (official SDK).
+-keepattributes *Annotation*
+-keep class com.razorpay.** {*;}
+-keepclasseswithmembers class * {
+    public void onPayment*(...);
+}

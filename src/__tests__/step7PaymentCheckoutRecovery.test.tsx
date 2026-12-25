@@ -10,6 +10,8 @@ import * as walletApi from '../services/api/wallet.api';
 import { useAuthStore } from '../store/slices/authStore';
 
 const mockGoBack = jest.fn();
+const mockRazorpayOpen = jest.fn();
+jest.mock('react-native-razorpay', () => ({ default: {open: (...args: any[]) => mockRazorpayOpen(...args)} }));
 const mockAppStateCallbacks: Array<(state: string) => void> = [];
 
 jest.mock('../config/releaseBuild', () => ({ PAYMENT_TEST_MODE: false }));
@@ -66,7 +68,7 @@ describe('Step 7: PaymentScreen real checkout, double-tap guard & reopen recover
     });
   });
 
-  it('launches hosted Razorpay checkout without calling confirmBookingPayment and recovers confirmed state on resume', async () => {
+  it('opens native Razorpay checkout, verifies server signature, and recovers confirmed state without opening Chrome', async () => {
     const confirmBypassSpy = jest.spyOn(paymentApi, 'confirmBookingPayment');
     const getBookingSpy = jest
       .spyOn(bookingApi, 'getBooking')
@@ -117,6 +119,9 @@ describe('Step 7: PaymentScreen real checkout, double-tap guard & reopen recover
       checkoutPath: '/payments/checkout/order_live_77?token=tok_1',
     });
     const openUrlSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(true as any);
+    const proof = {razorpay_order_id: 'order_live_77', razorpay_payment_id: 'pay_verified_77', razorpay_signature: 'a'.repeat(64)};
+    mockRazorpayOpen.mockResolvedValueOnce(proof);
+    const verify = jest.spyOn(paymentApi, 'verifyBookingPayment').mockResolvedValue({message: 'verified', bookingStatus: 'confirmed', paymentId: proof.razorpay_payment_id});
 
     let tree!: renderer.ReactTestRenderer;
     await act(async () => {
@@ -140,15 +145,10 @@ describe('Step 7: PaymentScreen real checkout, double-tap guard & reopen recover
 
     expect(confirmBypassSpy).not.toHaveBeenCalled();
     expect(createOrderSpy).toHaveBeenCalledTimes(1);
-    expect(openUrlSpy).toHaveBeenCalledWith(expect.stringContaining('/payments/checkout/order_live_77?token=tok_1'));
-    expect(extractText(tree.toJSON())).toContain('Checkout in Progress');
-    expect(extractText(tree.toJSON())).not.toContain('Payment successful');
-
-    // App returns to foreground after Razorpay verified server-side -> Payment successful shows
-    await act(async () => {
-      mockAppStateCallbacks.forEach((cb) => cb('active'));
-      await flushPromises();
-    });
+    expect(openUrlSpy).not.toHaveBeenCalled();
+    expect(mockRazorpayOpen).toHaveBeenCalledTimes(1);
+    expect(mockRazorpayOpen).toHaveBeenCalledWith(expect.objectContaining({key: 'rzp_test_key', order_id: 'order_live_77', amount: 100000, currency: 'INR'}));
+    expect(verify).toHaveBeenCalledWith({...proof, bookingId: 'bk-pay-1'});
 
     expect(getBookingSpy).toHaveBeenCalledTimes(3);
     expect(latestOrderSpy).toHaveBeenCalledTimes(2);

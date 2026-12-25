@@ -27,7 +27,8 @@ import { chatSocketService } from '../../services/socket/chatSocket.service';
 import { LiveBookingMapCard } from '../../components/map/LiveBookingMapCard';
 import { theme } from '../../theme';
 import { sessionApi as liveSessions, walletApi } from '../../services/api';
-import { resolveCheckoutUrl } from '../../services/api/payment.api';
+import { verifyExtensionPayment } from '../../services/api/payment.api';
+import { completeNativeRazorpay } from '../../services/nativeRazorpay';
 import { DeviceCoordinates, startDeviceLocationWatch } from '../../services/deviceLocation';
 import { isConfirmedTerminalSession } from '../../utils/sessionTerminalStatus';
 import {
@@ -265,7 +266,6 @@ export const ActiveSessionScreen = () => {
   const [extQuote, setExtQuote] = useState<SessionExtensionQuote | null>(null);
   const [extQuoteLoading, setExtQuoteLoading] = useState(false);
   const [extActionLoading, setExtActionLoading] = useState<string | null>(null);
-  const [extCheckoutUrl, setExtCheckoutUrl] = useState<string | null>(null);
   const [extCountdownSecs, setExtCountdownSecs] = useState(0);
   const [extError, setExtError] = useState<string | null>(null);
   const [walletCredits, setWalletCredits] = useState<{ testCredits: number; paidCredits: number } | null>(null);
@@ -370,13 +370,10 @@ export const ActiveSessionScreen = () => {
         if (ext && (ext.sessionId === sessionData.id || ext.bookingId === sessionData.bookingId)) {
           if (ext.status === 'PAID') {
             setActiveExtension(null);
-            setExtCheckoutUrl(null);
             Alert.alert('Session Extended!', `Added +${ext.extraMinutes} min. Both timers are now synced.`);
           } else if (ext.status === 'CANCELLED') {
             setActiveExtension(null);
-            setExtCheckoutUrl(null);
           } else {
-            if (ext.status === 'DECLINED') setExtCheckoutUrl(null);
             setActiveExtension(ext);
           }
         }
@@ -463,7 +460,6 @@ export const ActiveSessionScreen = () => {
     try {
       await liveSessions.cancelSessionExtension(sessionData.id, activeExtension.id);
       setActiveExtension(null);
-      setExtCheckoutUrl(null);
     } catch (e: any) {
       Alert.alert('Unable to Cancel', e?.response?.data?.message || e?.message || 'Please retry.');
       void refreshExtensions();
@@ -489,16 +485,15 @@ export const ActiveSessionScreen = () => {
       if (res.paid && res.session) {
         applyServerClockFromSession(res.session);
         setActiveExtension(null);
-        setExtCheckoutUrl(null);
         Alert.alert('Session Extended!', `Added +${activeExtension.extraMinutes} min. Both timers are now synced.`);
         return;
       }
-      if (res.order?.checkoutPath) {
-        const url = resolveCheckoutUrl(res.order.checkoutPath);
-        if (!url) throw new Error('Razorpay Checkout URL unavailable.');
+      if (method === 'razorpay' && res.order) {
         setActiveExtension(res.extension);
-        setExtCheckoutUrl(url);
-        await Linking.openURL(url);
+        await completeNativeRazorpay(res.order, verifyExtensionPayment);
+        await refreshExtensions();
+      } else if (method === 'razorpay') {
+        throw new Error('Secure payment order unavailable. Refresh Status before retrying.');
       }
     } catch (e: any) {
       Alert.alert(
@@ -1043,15 +1038,14 @@ export const ActiveSessionScreen = () => {
               )}
               {activeExtension.status === 'PAYMENT_PENDING' && (
                 <>
-                  {extCheckoutUrl && (
-                    <TouchableOpacity
+                  <TouchableOpacity
                       style={{ width: '100%', minHeight: 44, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: _tc.primary, alignItems: 'center', justifyContent: 'center' }}
-                      onPress={() => { void Linking.openURL(extCheckoutUrl); }}
+                      onPress={() => void handlePayExtension('razorpay')}
+                      disabled={Boolean(extActionLoading)}
                       accessibilityRole="button"
                     >
                       <Text numberOfLines={1} style={{ color: _tc.onPrimary, fontWeight: '700', fontSize: 14 }}>Open Checkout</Text>
                     </TouchableOpacity>
-                  )}
                   <TouchableOpacity
                     style={{ flex: 1, minWidth: 130, minHeight: 42, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: 'transparent', borderWidth: 1, borderColor: _tc.primary, alignItems: 'center', justifyContent: 'center' }}
                     onPress={() => void refreshExtensions()}

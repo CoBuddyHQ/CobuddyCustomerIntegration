@@ -152,3 +152,9 @@ export const verifyTipPayment = async (
   const res = await apiClient.post('/payments/tip/verify', data);
   return res.data;
 };
+
+// Verify native session extension checkout using the backend signature/capture gate.
+export const verifyExtensionPayment = async (data: PaymentVerificationData): Promise<{message: string; extensionId: string; paymentId: string; duplicate?: boolean}> => {
+  const res = await apiClient.post('/payments/extension/verify', data);
+  return res.data;
+};
