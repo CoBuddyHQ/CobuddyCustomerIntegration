@@ -185,6 +185,7 @@ export const SettingsHubScreen = () => {
                         fontSize: 12,
                         fontWeight: selected ? '700' : '600',
                         color: selected ? colors.primary : colors.textPrimary,
+                        textAlign: 'center',
                       }}
                     >
                       {opt.label === 'System' ? 'System Default' : `${opt.label} Mode`}

@@ -28,7 +28,7 @@ const CustomSwitch = ({ value, onValueChange, disabled = false, label }: { value
             onPress={() => !disabled && onValueChange && onValueChange(!value)}
             style={[
                 styles.switchContainer, 
-                { backgroundColor: value ? (disabled ? 'rgba(212,175,55,0.5)' : _tc.primary) : 'rgba(255,255,255,0.1)' }
+                { backgroundColor: value ? (disabled ? 'rgba(212,175,55,0.5)' : _tc.primary) : (_isDark ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.18)') }
             ]} accessibilityRole="button" accessibilityLabel={label || 'Toggle switch'}
         >
             <Animated.View style={[

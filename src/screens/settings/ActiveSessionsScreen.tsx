@@ -138,7 +138,7 @@ export const ActiveSessionsScreen = () => {
   const renderSessionCard = (session: Session) => (
       <View key={session.id} style={[styles.sessionCard, session.isCurrentDevice && styles.currentSessionCard]}>
           <View style={styles.sessionHeader}>
-              <View style={[styles.iconWrap, { backgroundColor: session.isCurrentDevice ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255,255,255,0.05)' }]}>
+              <View style={[styles.iconWrap, { backgroundColor: session.isCurrentDevice ? 'rgba(16, 185, 129, 0.12)' : (_isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.06)') }]}>
                   <Icon name={getDeviceIcon(session.deviceType)} size={24} color={session.isCurrentDevice ? _tc.success : _tc.textPrimary} />
               </View>
               <View style={styles.sessionTextContent}>

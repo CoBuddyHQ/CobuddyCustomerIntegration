@@ -26,7 +26,7 @@ const CustomSwitch = ({ value, onValueChange, label }: { value: boolean, onValue
             onPress={() => onValueChange(!value)}
             style={[
                 styles.switchContainer, 
-                { backgroundColor: value ? _tc.primary : 'rgba(255,255,255,0.1)' }
+                { backgroundColor: value ? _tc.primary : (_isDark ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.18)') }
             ]} accessibilityRole="button" accessibilityLabel={label || 'Toggle switch'}
         >
             <Animated.View style={[
@@ -53,7 +53,7 @@ const PermissionItem: React.FC<PermissionItemProps> = ({ icon, title, descriptio
     return (
     <View style={styles.permissionCard}>
         <View style={styles.permissionHeader}>
-            <View style={[styles.iconWrap, { backgroundColor: isGranted ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255,255,255,0.05)' }]}>
+            <View style={[styles.iconWrap, { backgroundColor: isGranted ? 'rgba(16, 185, 129, 0.12)' : (_isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.06)') }]}>
                 <Icon name={icon} size={22} color={isGranted ? _tc.success : _tc.textPrimary} />
             </View>
             <View style={styles.permissionTextContent}>
