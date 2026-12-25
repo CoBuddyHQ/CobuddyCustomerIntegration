@@ -1390,18 +1390,18 @@ export const ActiveSessionScreen = () => {
 
 const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create({
           root: { flex: 1, backgroundColor: _tc.background },
-          header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: _tc.border },
+          header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 14, gap: 8, borderBottomWidth: 1, borderBottomColor: _tc.border },
           
-          liveBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(16, 185, 129, 0.15)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, gap: 6 },
+          liveBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(16, 185, 129, 0.15)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, gap: 5, flexShrink: 1 },
           liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: _tc.success },
-          liveText: { color: _tc.success, fontSize: 12, fontWeight: 'bold', letterSpacing: 1 },
+          liveText: { color: _tc.success, fontSize: 11, fontWeight: 'bold', letterSpacing: 0.6 },
 
-          timeoutBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(245, 158, 11, 0.2)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, gap: 6 },
+          timeoutBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(245, 158, 11, 0.2)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, gap: 5, flexShrink: 1 },
           timeoutDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: _tc.warning },
-          timeoutText: { color: _tc.warning, fontSize: 12, fontWeight: 'bold', letterSpacing: 1 },
+          timeoutText: { color: _tc.warning, fontSize: 11, fontWeight: 'bold', letterSpacing: 0.6 },
           
-          sosBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: _tc.error, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, gap: 6, shadowColor: _tc.error, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
-          sosBtnText: { color: _tc.onPrimary, fontSize: 13, fontWeight: '900', letterSpacing: 0.5 },
+          sosBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: _tc.error, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, gap: 5, flexShrink: 0, shadowColor: _tc.error, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 },
+          sosBtnText: { color: _tc.onPrimary, fontSize: 11, fontWeight: '900', letterSpacing: 0.4 },
           
           content: { padding: 20, gap: 24, paddingBottom: 40 },
           

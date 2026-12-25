@@ -55,6 +55,8 @@ export const DataCacheScreen = () => {
   const [cacheSize, setCacheSize] = useState('Calculating...');
   const [mediaSize, setMediaSize] = useState('0 B');
   const [totalSize, setTotalSize] = useState('0 B');
+  const [cacheBytesCount, setCacheBytesCount] = useState(0);
+  const [mediaBytesCount, setMediaBytesCount] = useState(0);
   const [autoDownload, setAutoDownload] = useState(true);
   const [uploadQuality, setUploadQuality] = useState('Standard');
   const [showQualitySheet, setShowQualitySheet] = useState(false);
@@ -63,6 +65,8 @@ export const DataCacheScreen = () => {
     try {
       const keys = await AsyncStorage.getAllKeys();
       if (keys.length === 0) {
+        setCacheBytesCount(0);
+        setMediaBytesCount(0);
         setCacheSize('0 B');
         setMediaSize('0 B');
         setTotalSize('0 B');
@@ -79,10 +83,14 @@ export const DataCacheScreen = () => {
           cacheBytes += size;
         }
       }
+      setCacheBytesCount(cacheBytes);
+      setMediaBytesCount(mediaBytes);
       setCacheSize(formatBytes(cacheBytes));
       setMediaSize(formatBytes(mediaBytes));
       setTotalSize(formatBytes(cacheBytes + mediaBytes));
     } catch {
+      setCacheBytesCount(0);
+      setMediaBytesCount(0);
       setCacheSize('0 B');
       setMediaSize('0 B');
       setTotalSize('0 B');
@@ -197,9 +205,20 @@ export const DataCacheScreen = () => {
             <Text style={styles.storageCardTitle}>{t('storageUsage', 'Storage Usage')}</Text>
             
             <View style={styles.barContainer}>
-                <View style={[styles.barSegment, { flex: 0.15, backgroundColor: _tc.primary }]} />
-                <View style={[styles.barSegment, { flex: 0.35, backgroundColor: _tc.warning }]} />
-                <View style={[styles.barSegment, { flex: 0.5, backgroundColor: _isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)' }]} />
+                {(() => {
+                  const total = Math.max(0, cacheBytesCount + mediaBytesCount);
+                  if (total === 0) {
+                    return <View style={[styles.barSegment, { flex: 1, backgroundColor: _isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)' }]} />;
+                  }
+                  const cacheFlex = cacheBytesCount > 0 ? Math.max(0.04, cacheBytesCount / total) : 0;
+                  const mediaFlex = mediaBytesCount > 0 ? Math.max(0.04, mediaBytesCount / total) : 0;
+                  return (
+                    <>
+                      {cacheFlex > 0 && <View style={[styles.barSegment, { flex: cacheFlex, backgroundColor: _tc.primary }]} />}
+                      {mediaFlex > 0 && <View style={[styles.barSegment, { flex: mediaFlex, backgroundColor: _tc.warning }]} />}
+                    </>
+                  );
+                })()}
             </View>
 
             <View style={styles.legendContainer}>

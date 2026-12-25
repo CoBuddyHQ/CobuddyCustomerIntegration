@@ -106,7 +106,7 @@ export const LiveBookingMapCard: React.FC<Props> = ({
         const wx = ((tx % (maxTile + 1)) + (maxTile + 1)) % (maxTile + 1);
         list.push({
           key: `${zoom}-${tx}-${ty}`,
-          url: `https://a.basemaps.cartocdn.com/${isDark ? 'dark_all' : 'light_all'}/${zoom}/${wx}/${ty}.png`,
+          url: `https://tile.openstreetmap.org/${zoom}/${wx}/${ty}.png`,
           left: tx * TILE_SIZE - centerPx.x + cardWidth / 2,
           top: ty * TILE_SIZE - centerPx.y + height / 2,
         });
@@ -152,11 +152,16 @@ export const LiveBookingMapCard: React.FC<Props> = ({
         {!offline && !tileError && tiles.map((t) => (
           <Image
             key={t.key}
-            source={{ uri: t.url }}
+            source={{ uri: t.url, headers: { 'User-Agent': 'CoBuddyApp/1.0 (+https://github.com/CoBuddyHQ)' } }}
             style={{ position: 'absolute', width: TILE_SIZE, height: TILE_SIZE, left: t.left, top: t.top }}
             onError={() => setTileError(true)}
           />
         ))}
+        {!offline && !tileError && (
+          <View style={{ position: 'absolute', left: 6, bottom: 4, backgroundColor: 'rgba(11,14,23,0.6)', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
+            <Text style={{ color: '#F8FAFC', fontSize: 9 }}>© OpenStreetMap</Text>
+          </View>
+        )}
         {(offline || tileError) && (
           <View style={styles.centerOverlay}>
             <Icon name="wifi-off" size={24} color="#F59E0B" />
