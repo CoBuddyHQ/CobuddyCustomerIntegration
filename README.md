@@ -1,4 +1,4 @@
-﻿# CoBuddy Customer Mobile Application — React Native & TypeScript
+# CoBuddy Customer Mobile Application — React Native & TypeScript
 
 [![React Native](https://img.shields.io/badge/React%20Native-0.86.0-61DAFB?style=flat-square&logo=react)](https://reactnative.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-3178C6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
@@ -8,17 +8,17 @@
 
 The **CoBuddy Customer Mobile App** is the flagship cross-platform mobile application for customers seeking vetted, trusted companions for social activities, dining, events, city tours, and lifestyle experiences. Built on modern **React Native** and **TypeScript**, the app features real-time companion discovery, secure multi-step booking lifecycles, KYC identity verification, in-app chat, payment processing, and safety emergency dispatch.
 
-### Signed Android beta [v1.0.53](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.53)
+### Signed Android beta [v1.0.54](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.54)
 
-[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.53/CoBuddy-Customer_v1.0.53-arm64-v8a.apk) (45.29 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.107](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.107)
+[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.54/CoBuddy-Customer_v1.0.54-arm64-v8a.apk) (56.39 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.115](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.115)
 
 For a 64-bit ARM phone, choose **arm64-v8a**. Choose **x86_64** for an x86_64 emulator. Use **Universal** for 32-bit devices or if you are unsure. Install one APK per app.
 
 | Android device | Download and checksum |
 |:--|:--|
-| 64-bit ARM phone (`arm64-v8a`) | [Download 45.29 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.53/CoBuddy-Customer_v1.0.53-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.53/CoBuddy-Customer_v1.0.53-arm64-v8a.apk.sha256) |
-| x86_64 emulator | [Download 49.80 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.53/CoBuddy-Customer_v1.0.53-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.53/CoBuddy-Customer_v1.0.53-x86_64.apk.sha256) |
-| Universal | [Download 131.40 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.53/CoBuddy-Customer-v1.0.53.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.53/CoBuddy-Customer-v1.0.53.apk.sha256) |
+| 64-bit ARM phone (`arm64-v8a`) | [Download 56.39 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.54/CoBuddy-Customer_v1.0.54-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.54/CoBuddy-Customer_v1.0.54-arm64-v8a.apk.sha256) |
+| x86_64 emulator | [Download 61.82 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.54/CoBuddy-Customer_v1.0.54-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.54/CoBuddy-Customer_v1.0.54-x86_64.apk.sha256) |
+| Universal | [Download 162.29 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.54/CoBuddy-Customer-v1.0.54.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.54/CoBuddy-Customer-v1.0.54.apk.sha256) |
 
 ---
 
@@ -465,3 +465,12 @@ npx tsc --noEmit
 
 - **Appearance (Light / Dark / System Default)**: Both Customer and Companion apps now persist a 3-mode theme preference (`light`, `dark`, `system`) across restarts and account sessions, reacting immediately to OS theme changes via `Appearance.addChangeListener`. Replaced hardcoded dark-only colors in `GitHubUpdatePrompt`, `LiveBookingMapCard` (plus dark/light CartoDB tiles), and Companion `ActiveSessionScreen`. Added optional `CoBuddySystemUi` Android system-bar sync (takes effect on rebuilt APKs).
 - **Companion Identity & KYC Status Screen**: `Profile > More > Identity Verification (KYC)` now opens a read-only `IdentityVerificationStatusScreen` backed by `kycSummary` in `GET /companion/kyc/status` — showing separate statuses for Aadhaar/Govt ID, Selfie/Liveness, PAN, Bank payout, and UPI payout, masked details only, sandbox/demo badge, rejection reason + resubmit, remaining steps, and retry on network errors (never auto-restarts KYC when verified).
+
+---
+
+## 24. December 25, 2026 (Batch 7 Deployed) — Native Front-Camera ML Kit Liveness, Contrast Sweep & DigiLocker/OTP Fixes
+
+* **Published**: [v1.0.54](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.54) (`23cd387`, run `51656994577` **success**, ARM64 `56.39 MB` / x86_64 `61.82 MB` / Universal `162.29 MB`, 16 KB alignment verified) · Paired Companion: [v1.0.115](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.115) (`e93c997`, run `51660167360` **success**) · Azure deploys: Customer BE `ceb1673` (`51656971307`, `/health` `200`), Companion BE `bdff811` (`51656980860`, `/health` `200`).
+* **In-App Front-Camera Liveness (`CoBuddyLivenessCamera*`, `FaceOvalOverlayView.kt`, `LiveSelfieCameraModal.tsx`, `livenessGuide.ts`)**: Replaced external system camera picker on `SelfieCaptureScreen` and `LivenessDetectionScreen` with CameraX `1.4.2` + bundled Google ML Kit `16.1.7` (`DEFAULT_FRONT_CAMERA` only, zero rear fallback), animated `EVEN_ODD` oval cutout + clockwise progress arc, real-time yaw/pitch/blink/lighting/blur/single-face state machine (never advances on timer alone), single auto-capture into private `cacheDir`, immediate resource release, and temp-file cleanup.
+* **Theme Contrast, OTP & DigiLocker UX**: Swept 169 foreground `color: _tc.background` → `_tc.onPrimary` tokens across 65 files plus `AppLockGate`, `SkeletonLoader`, `DiscoverScreen`, `GlassCard`, `ThemedAlertHost`, `CompanionCardSkeleton`, `SafetySettingsScreen`, and `AccountSettingsScreen`; added permanent `themeCoverageGuard.test.ts`; fixed `OTPInput` keyboard dismiss/refocus; fixed `DocumentVerificationScreen` CTA clipping, `onPrimary` spinner, friendly `503` message + `Switch to Upload Photo` fallback; fixed `BookingSummaryScreen` KYC-redirect contrast.
+* **Status**: Typecheck, Jest, Kotlin compile, and CI release builds **PASS**. Real physical Android device tests (front camera, rotation, low light, spoof replay) remain **NOT TESTED** until tested on an attached phone.
