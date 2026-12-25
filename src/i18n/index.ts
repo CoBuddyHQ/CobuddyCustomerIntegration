@@ -106,10 +106,7 @@ import walletTransactionDetail from './locales/en/wallet/transactionDetail.json'
 import walletTransactionHistory from './locales/en/wallet/transactionHistory.json';
 import walletPaymentMethods from './locales/en/wallet/paymentMethods.json';
 import walletAddPaymentMethod from './locales/en/wallet/addPaymentMethod.json';
-import walletAddBankAccount from './locales/en/wallet/addBankAccount.json';
 import walletAddMoney from './locales/en/wallet/addMoney.json';
-import walletWithdrawMoney from './locales/en/wallet/withdrawMoney.json';
-import walletWithdrawalMethods from './locales/en/wallet/withdrawalMethods.json';
 
 const resources = {
   en: {
@@ -179,10 +176,7 @@ const resources = {
     'wallet.transactionHistory': walletTransactionHistory,
     'wallet.paymentMethods': walletPaymentMethods,
     'wallet.addPaymentMethod': walletAddPaymentMethod,
-    'wallet.addBankAccount': walletAddBankAccount,
     'wallet.addMoney': walletAddMoney,
-    'wallet.withdrawMoney': walletWithdrawMoney,
-    'wallet.withdrawalMethods': walletWithdrawalMethods,
     'verify.document': verifyDocument,
     'verify.kycIntro': verifyKycIntro,
     'verify.liveness': verifyLiveness,
@@ -272,10 +266,7 @@ i18n.use(initReactI18next).init({
     'wallet.transactionHistory',
     'wallet.paymentMethods',
     'wallet.addPaymentMethod',
-    'wallet.addBankAccount',
     'wallet.addMoney',
-    'wallet.withdrawMoney',
-    'wallet.withdrawalMethods',
     'verify.document',
     'verify.kycIntro',
     'verify.liveness',

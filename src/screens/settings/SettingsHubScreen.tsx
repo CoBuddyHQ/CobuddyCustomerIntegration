@@ -62,7 +62,13 @@ export const SettingsHubScreen = () => {
     }, []),
   );
 
-  const langLabel = appLangCode.toLowerCase().startsWith('hi') ? 'Hindi (IN)' : 'English (US)';
+  const activeLang = (i18n.language || 'en').toLowerCase();
+  const savedIsHindi = appLangCode.toLowerCase().startsWith('hi');
+  const langLabel = activeLang.startsWith('hi')
+    ? 'Hindi (IN)'
+    : savedIsHindi
+      ? 'English (Hindi coming soon)'
+      : 'English (US)';
 
   // Organized with zero duplicates: all security & privacy controls stay together.
   const SETTING_SECTIONS: MenuSection[] = [

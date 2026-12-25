@@ -87,11 +87,14 @@ export const BookingsListScreen = () => {
       rating: (b as any).companionRating ? Number((b as any).companionRating).toFixed(1) : '—',
       activity: b.activityName || b.activity || 'Experience Meetup',
       date: b.date ? new Date(b.date).toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short' }) : 'Today',
-      time: `${formattedTime} (${b.durationHours || b.duration || 1} hrs)`,
+      time: formattedTime,
       venue: typeof b.venue === 'object' ? ((b.venue as any)?.name || 'Public Venue') : (b.venueName || b.venue || 'Public Venue'),
       price: (b.pricing?.totalAmount || b.totalAmount) ? `₹${b.pricing?.totalAmount || b.totalAmount}` : '₹—',
       displayStatus,
-      duration: `${b.durationHours || b.duration || 1} hrs`,
+      duration: (() => {
+        const hrs = Number(b.durationHours || b.duration || 1);
+        return `${hrs} ${hrs === 1 ? 'hr' : 'hrs'}`;
+      })(),
     };
   });
 

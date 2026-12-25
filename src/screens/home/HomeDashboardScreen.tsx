@@ -165,7 +165,7 @@ export const HomeDashboardScreen = () => {
       <View style={styles.topBar}>
         <View style={styles.topLeft}>
           <View style={styles.logoBadge}>
-            <Text style={styles.logoBadgeText}>C</Text>
+            <Text style={styles.logoBadgeText}>KB</Text>
           </View>
           <Text style={styles.logoText}>{t('appName', 'CoBuddy')}</Text>
         </View>
@@ -473,8 +473,9 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           },
           logoBadgeText: {
             color: _tc.primary,
-            fontSize: 18,
+            fontSize: 13,
             fontWeight: 'bold',
+            letterSpacing: 0.5,
           },
           logoText: {
             fontSize: 20,
