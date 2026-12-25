@@ -11,7 +11,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { profileApi, kycApi } from './api';
-import { useAuthStore } from '../store/slices/authStore';
+import { nextKycSyncSeq, useAuthStore } from '../store/slices/authStore';
 
 export type FlowType = 'ONBOARDING' | 'KYC' | 'BOOKING' | 'SESSION' | 'PAYMENT';
 
@@ -211,9 +211,13 @@ export const FlowTracker = {
     livenessSubmitted: boolean;
   }> {
     try {
+      const authState = useAuthStore.getState?.();
+      const expectedUserId = authState?.user?.id ?? null;
+      const requestSeq = typeof nextKycSyncSeq === 'function' ? nextKycSyncSeq() : undefined;
       const lastScreen = await this.getActiveScreen();
       const kycData = await kycApi.getKycStatus();
       const status = (kycData as any).status || 'unverified';
+      authState?.applyAuthoritativeKycStatus?.(status, { expectedUserId, requestSeq });
       const documentSubmitted =
         typeof (kycData as any).documentSubmitted === 'boolean'
           ? (kycData as any).documentSubmitted

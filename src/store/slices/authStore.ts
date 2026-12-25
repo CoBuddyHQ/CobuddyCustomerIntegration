@@ -11,8 +11,9 @@
 
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { authApi, profileApi, TokenStorage, setLogoutListener } from '../../services/api';
+import { authApi, kycApi, profileApi, TokenStorage, setLogoutListener } from '../../services/api';
 import type { VerifyOtpResponse } from '../../services/api/auth.api';
+import type { KycStatus as KycStatusResponse } from '../../services/api/kyc.api';
 import { retryMsg91Otp, sendMsg91Otp, verifyMsg91Otp } from '../../services/auth/msg91Widget';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import type { CustomerFromAuth } from '../../services/api';
@@ -30,6 +31,31 @@ function resetCustomerSessionStores(): void {
 }
 
 export type KycStatus = 'unverified' | 'pending' | 'verified' | 'rejected';
+
+export interface KycRefreshResult {
+  ok: boolean;
+  status: KycStatus;
+  rawStatus?: string;
+  stale?: boolean;
+  data?: KycStatusResponse;
+  error?: unknown;
+}
+
+let kycSyncSeq = 0;
+let lastAppliedKycSeq = 0;
+
+export function normalizeKycStatus(raw?: string | null): KycStatus {
+  const normalized = String(raw || '').trim().toLowerCase();
+  if (normalized === 'approved' || normalized === 'verified') return 'verified';
+  if (normalized === 'pending' || normalized === 'processing' || normalized === 'in_review') return 'pending';
+  if (normalized === 'rejected' || normalized === 'resubmit') return 'rejected';
+  return 'unverified';
+}
+
+export function nextKycSyncSeq(): number {
+  kycSyncSeq += 1;
+  return kycSyncSeq;
+}
 
 export interface AuthUser {
   id: string;
@@ -99,9 +125,24 @@ export interface AuthState {
   completeOnboarding: (data?: any) => Promise<void>;
 
   /**
-   * Update KYC status in store (called after kyc.api calls).
+   * Update KYC status in store and persist into the cached user snapshot.
    */
   setKycStatus: (status: KycStatus) => void;
+
+  /**
+   * Safely apply an authoritative server KYC status with account + stale-response guards.
+   * Returns the normalized status if applied, or null if discarded as stale/wrong-account.
+   */
+  applyAuthoritativeKycStatus: (
+    rawStatus: string | null | undefined,
+    options?: { expectedUserId?: string | null; requestSeq?: number; persist?: boolean },
+  ) => KycStatus | null;
+
+  /**
+   * Fetch authoritative GET /kyc/status and synchronize authStore + TokenStorage.
+   * Fail-closed on network/API errors (never promotes to verified).
+   */
+  refreshKycStatus: () => Promise<KycRefreshResult>;
 
   /**
    * Update user fields in store without a full auth cycle
@@ -127,12 +168,7 @@ const mapCustomer = (c: CustomerFromAuth): AuthUser => ({
   kycStatus: c.kycStatus,
 });
 
-const toKycStatus = (raw?: string): KycStatus => {
-  if (raw === 'approved' || raw === 'verified') return 'verified';
-  if (raw === 'pending' || raw === 'processing') return 'pending';
-  if (raw === 'rejected') return 'rejected';
-  return 'unverified';
-};
+const toKycStatus = normalizeKycStatus;
 
 // ─── Store ────────────────────────────────────────────────────────────────────
 export const useAuthStore = create<AuthState>((set, get) => {
@@ -185,6 +221,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
         require('./accountStatusStore').useAccountStatusStore?.getState?.().clearAccountStatus?.();
       } catch {}
       resetCustomerSessionStores();
+      kycSyncSeq += 1;
+      lastAppliedKycSeq = kycSyncSeq;
       set({
         token: null,
         user: null,
@@ -206,6 +244,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
         if (prevUserId && prevUserId !== user.id) {
           resetCustomerSessionStores();
         }
+        kycSyncSeq += 1;
+        lastAppliedKycSeq = kycSyncSeq;
         await TokenStorage.setTokens(payload.accessToken, payload.refreshToken);
         await TokenStorage.setUser(user);
         const isOnboardingComplete = Boolean(
@@ -427,7 +467,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
                 user,
                 isAuthenticated: true,
                 isOnboardingComplete: Boolean(user.isOnboardingComplete ?? false),
-                kycStatus: user.kycStatus as any,
+                kycStatus: toKycStatus(user.kycStatus),
                 isHydrated: true,
               });
             } else {
@@ -460,7 +500,78 @@ export const useAuthStore = create<AuthState>((set, get) => {
     },
 
     // ─── setKycStatus ─────────────────────────────────────────────────────────
-    setKycStatus: (status) => set({ kycStatus: status }),
+    setKycStatus: (status) => {
+      const seq = nextKycSyncSeq();
+      lastAppliedKycSeq = seq;
+      const currentUser = get().user;
+      const updatedUser = currentUser ? { ...currentUser, kycStatus: status } : null;
+      set({ kycStatus: status, user: updatedUser });
+      if (updatedUser) {
+        void TokenStorage.setUser(updatedUser).catch(() => {});
+      }
+    },
+
+    // ─── applyAuthoritativeKycStatus ──────────────────────────────────────────
+    applyAuthoritativeKycStatus: (rawStatus, options) => {
+      const currentUser = get().user;
+      if (options?.expectedUserId && currentUser?.id !== options.expectedUserId) {
+        return null;
+      }
+      if (options?.expectedUserId === null && currentUser?.id) {
+        return null;
+      }
+      if (typeof options?.requestSeq === 'number' && options.requestSeq < lastAppliedKycSeq) {
+        return null;
+      }
+      if (typeof options?.requestSeq === 'number') {
+        lastAppliedKycSeq = options.requestSeq;
+      } else {
+        const seq = nextKycSyncSeq();
+        lastAppliedKycSeq = seq;
+      }
+      const normalized = normalizeKycStatus(rawStatus);
+      const updatedUser = currentUser ? { ...currentUser, kycStatus: normalized } : null;
+      set({ kycStatus: normalized, user: updatedUser });
+      if (updatedUser && options?.persist !== false) {
+        void TokenStorage.setUser(updatedUser).catch(() => {});
+      }
+      return normalized;
+    },
+
+    // ─── refreshKycStatus ─────────────────────────────────────────────────────
+    refreshKycStatus: async () => {
+      const expectedUserId = get().user?.id ?? null;
+      const requestSeq = nextKycSyncSeq();
+      try {
+        const data = await kycApi.getKycStatus();
+        const rawStatus = (data as any)?.status;
+        const applied = get().applyAuthoritativeKycStatus(rawStatus, {
+          expectedUserId,
+          requestSeq,
+        });
+        if (applied === null) {
+          return {
+            ok: false,
+            stale: true,
+            status: get().kycStatus,
+            rawStatus,
+            data,
+          };
+        }
+        return {
+          ok: true,
+          status: applied,
+          rawStatus,
+          data,
+        };
+      } catch (error) {
+        return {
+          ok: false,
+          status: get().kycStatus,
+          error,
+        };
+      }
+    },
 
     // ─── updateUser ───────────────────────────────────────────────────────────
     updateUser: (updates) => set((state) => ({

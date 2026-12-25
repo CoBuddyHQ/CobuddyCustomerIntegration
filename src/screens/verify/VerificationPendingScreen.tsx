@@ -1,14 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { kycApi } from '../../services/api';
 import type { KycStatus } from '../../services/api/kyc.api';
+import { nextKycSyncSeq, useAuthStore } from '../../store/slices/authStore';
 import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export const VerificationPendingScreen = () => {
@@ -19,25 +20,44 @@ export const VerificationPendingScreen = () => {
   const [kycStatus, setKycStatus] = useState<KycStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const activeReqRef = useRef(0);
 
-  useEffect(() => {
-    let isMounted = true;
-    const loadStatus = async () => {
-      setIsLoading(true);
-      setLoadError(false);
-      try {
-        const result = await kycApi.getKycStatus();
-        if (isMounted) setKycStatus(result);
-      } catch {
-        if (isMounted) setLoadError(true);
-      } finally {
-        if (isMounted) setIsLoading(false);
+  const loadStatus = useCallback(async () => {
+    const localReqId = activeReqRef.current + 1;
+    activeReqRef.current = localReqId;
+    const authState = useAuthStore.getState?.();
+    const expectedUserId = authState?.user?.id ?? null;
+    const requestSeq = typeof nextKycSyncSeq === 'function' ? nextKycSyncSeq() : undefined;
+    setIsLoading(true);
+    setLoadError(false);
+    try {
+      const result = await kycApi.getKycStatus();
+      if (activeReqRef.current !== localReqId) return;
+      const applied = authState?.applyAuthoritativeKycStatus?.(result?.status, {
+        expectedUserId,
+        requestSeq,
+      });
+      if (applied === null) return;
+      setKycStatus(result);
+    } catch {
+      if (activeReqRef.current === localReqId) {
+        setLoadError(true);
       }
-    };
-    loadStatus();
-    return () => { isMounted = false; };
-  }, [attempt]);
+    } finally {
+      if (activeReqRef.current === localReqId) {
+        setIsLoading(false);
+      }
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadStatus();
+      return () => {
+        activeReqRef.current += 1;
+      };
+    }, [loadStatus]),
+  );
 
   const verified = kycStatus?.status === 'verified' || kycStatus?.status === 'approved';
   const reviewSteps = [
@@ -130,7 +150,7 @@ export const VerificationPendingScreen = () => {
             </Text>
           </View>
           {loadError ? (
-            <TouchableOpacity onPress={() => setAttempt((current) => current + 1)} accessibilityRole="button">
+            <TouchableOpacity onPress={() => void loadStatus()} accessibilityRole="button">
               <Text style={styles.statusBadgeValue}>Retry</Text>
             </TouchableOpacity>
           ) : null}

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useCallback, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTranslation } from 'react-i18next';
 import { theme } from '../../theme';
@@ -57,11 +57,57 @@ export const BookingSummaryScreen = () => {
   const submitLockRef = useRef(false);
   const [submitError, setSubmitError] = useState('');
   const [submitErrorRefId, setSubmitErrorRefId] = useState('');
-  const [conflictType, setConflictType] = useState<'none' | 'price_changed' | 'slot_unavailable' | 'kyc_required'>('none');
+  const [kycSyncError, setKycSyncError] = useState('');
+  const [isRefreshingKyc, setIsRefreshingKyc] = useState(false);
+  const [conflictType, setConflictType] = useState<'none' | 'price_changed' | 'slot_unavailable' | 'kyc_required' | 'kyc_mismatch'>('none');
+  const conflictTypeRef = useRef(conflictType);
+  conflictTypeRef.current = conflictType;
   const normalizedKycStatus = String(kycStatus || '').toLowerCase();
-  const isKycVerified = normalizedKycStatus === 'verified';
-  const showKycGate = !isKycVerified || conflictType === 'kyc_required';
+  const isKycVerified = normalizedKycStatus === 'verified' || normalizedKycStatus === 'approved';
+  const showKycGate = !isKycVerified || conflictType === 'kyc_required' || conflictType === 'kyc_mismatch';
+
+  const refreshAuthoritativeKyc = useCallback(async () => {
+    const refresh = useAuthStore.getState?.().refreshKycStatus;
+    if (!refresh) return null;
+    setIsRefreshingKyc(true);
+    try {
+      const res = await refresh();
+      if (res.stale) return res;
+      if (!res.ok) {
+        setKycSyncError('Could not verify your latest KYC status. Tap Retry before sending.');
+        return res;
+      }
+      setKycSyncError('');
+      if (res.status === 'verified') {
+        if (conflictTypeRef.current === 'kyc_required') {
+          setConflictType('none');
+          setSubmitError('');
+          setSubmitErrorRefId('');
+        }
+      } else {
+        setConflictType((prev) => (prev === 'kyc_mismatch' ? 'kyc_required' : prev));
+      }
+      return res;
+    } finally {
+      setIsRefreshingKyc(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshAuthoritativeKyc();
+    }, [refreshAuthoritativeKyc]),
+  );
+
   const kycNotice = (() => {
+    if (conflictType === 'kyc_mismatch') {
+      return {
+        icon: 'shield-alert-outline',
+        title: 'Verification Status Mismatch',
+        body: submitError || 'Your profile shows Verified, but the booking request was rejected (403). Retry in a moment or contact support if this persists.',
+        cta: 'Retry Status Check',
+      };
+    }
     if (conflictType === 'kyc_required') {
       return {
         icon: 'shield-check-outline',
@@ -70,26 +116,26 @@ export const BookingSummaryScreen = () => {
         cta: 'Complete KYC Verification',
       };
     }
-    if (normalizedKycStatus === 'pending') {
+    if (normalizedKycStatus === 'pending' || normalizedKycStatus === 'processing' || normalizedKycStatus === 'in_review') {
       return {
         icon: 'shield-sync-outline',
         title: 'Verification In Progress',
-        body: 'Your KYC verification is under review. Booking requests unlock once approved, and your details stay saved.',
+        body: kycSyncError || 'Your KYC verification is under review. Booking requests unlock once approved, and your details stay saved.',
         cta: 'Check KYC Status',
       };
     }
-    if (normalizedKycStatus === 'rejected') {
+    if (normalizedKycStatus === 'rejected' || normalizedKycStatus === 'resubmit') {
       return {
         icon: 'shield-alert-outline',
         title: 'Verification Needs Attention',
-        body: 'Your previous KYC submission was not approved. Please re-verify your identity to send booking requests.',
+        body: kycSyncError || 'Your previous KYC submission was not approved. Please re-verify your identity to send booking requests.',
         cta: 'Re-verify Identity',
       };
     }
     return {
       icon: 'shield-check-outline',
       title: 'Identity Verification Required',
-      body: 'Complete your KYC verification before sending a booking request. Your booking details stay saved.',
+      body: kycSyncError || 'Complete your KYC verification before sending a booking request. Your booking details stay saved.',
       cta: 'Complete KYC Verification',
     };
   })();
@@ -249,9 +295,22 @@ export const BookingSummaryScreen = () => {
         setConflictType('slot_unavailable');
         setSubmitError(details.displayText);
       } else if (details.statusCode === 403 && (errCode === 'KYC_REQUIRED' || /kyc/i.test(details.displayText || ''))) {
-        setConflictType('kyc_required');
-        setSubmitErrorRefId(details.requestId ? details.requestId.slice(0, 8) : '');
-        setSubmitError('Complete your KYC verification to send booking requests. Your selected details are saved here.');
+        const refId = details.requestId ? details.requestId.slice(0, 8) : '';
+        setSubmitErrorRefId(refId);
+        const recheck = await useAuthStore.getState?.().refreshKycStatus?.();
+        if (recheck?.ok && recheck.status === 'verified') {
+          setConflictType('kyc_mismatch');
+          setSubmitError(
+            'Your profile reports Verified, but the server denied this booking request (403). Your draft and consent are saved — please retry or contact support.',
+          );
+        } else {
+          setConflictType('kyc_required');
+          setSubmitError(
+            recheck && !recheck.ok
+              ? 'Could not confirm your latest KYC status after the server required verification. Your selected details stay saved — please retry.'
+              : 'Complete your KYC verification to send booking requests. Your selected details are saved here.',
+          );
+        }
       } else if (details.isTimeout) {
         setSubmitError(
           `Request timed out before confirmation (${details.requestId ? `Ref ${details.requestId}` : 'HTTP 408'}). Check My Bookings before retrying to avoid duplicate requests.`,
@@ -437,6 +496,18 @@ export const BookingSummaryScreen = () => {
               )}
             </View>
           </View>
+        ) : kycSyncError ? (
+          <TouchableOpacity
+            onPress={() => void refreshAuthoritativeKyc()}
+            style={styles.errorNoticeCard}
+            accessibilityRole="button"
+          >
+            <Icon name="refresh" size={20} color={_tc.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.errorNoticeText}>{kycSyncError}</Text>
+              <Text style={styles.inlineActionText}>Tap to retry status check</Text>
+            </View>
+          </TouchableOpacity>
         ) : quoteFailed && !isLoadingQuote ? (
           <TouchableOpacity
             onPress={() => setQuoteRefresh((v) => v + 1)}
@@ -455,8 +526,18 @@ export const BookingSummaryScreen = () => {
 
         {showKycGate ? (
           <TouchableOpacity
-            style={styles.nextBtn}
-            onPress={() => navigation.navigate('KYCStack' as any)}
+            style={[styles.nextBtn, isRefreshingKyc && styles.nextBtnDisabled]}
+            disabled={isRefreshingKyc}
+            onPress={() => {
+              if (conflictType === 'kyc_mismatch') {
+                setConflictType('none');
+                setSubmitError('');
+                setSubmitErrorRefId('');
+                void refreshAuthoritativeKyc();
+                return;
+              }
+              navigation.navigate('KYCStack' as any);
+            }}
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel={kycNotice.cta}

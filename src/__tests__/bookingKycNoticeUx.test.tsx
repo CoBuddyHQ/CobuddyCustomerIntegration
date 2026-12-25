@@ -7,8 +7,13 @@ import { bookingApi } from '../services/api';
 
 const mockNavigate = jest.fn();
 let mockKycStatus: string = 'unverified';
+const mockRefreshKycStatus = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (cb: () => void | (() => void)) => {
+    const ReactLib = require('react');
+    ReactLib.useEffect(() => cb(), [cb]);
+  },
   useNavigation: () => ({ navigate: mockNavigate, canGoBack: () => true, goBack: jest.fn() }),
   useRoute: () => ({
     params: {
@@ -32,9 +37,15 @@ jest.mock('../services/flowTracker', () => ({ FlowTracker: { saveActiveScreen: j
 jest.mock('../store/slices/bookingStore', () => ({
   useBookingStore: () => ({ draftBooking: null }),
 }));
-jest.mock('../store/slices/authStore', () => ({
-  useAuthStore: () => ({ kycStatus: mockKycStatus, user: { id: 'cust-1' } }),
-}));
+jest.mock('../store/slices/authStore', () => {
+  const hook: any = () => ({ kycStatus: mockKycStatus, user: { id: 'cust-1' } });
+  hook.getState = () => ({
+    kycStatus: mockKycStatus,
+    user: { id: 'cust-1' },
+    refreshKycStatus: mockRefreshKycStatus,
+  });
+  return { useAuthStore: hook };
+});
 jest.mock('../services/api', () => ({
   bookingApi: {
     getBookingPriceQuote: jest.fn(),
@@ -76,6 +87,10 @@ describe('BookingSummaryScreen KYC notice UX', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockKycStatus = 'unverified';
+    mockRefreshKycStatus.mockImplementation(async () => ({
+      ok: true,
+      status: mockKycStatus === 'approved' ? 'verified' : mockKycStatus,
+    }));
     jest.mocked(bookingApi.getBookingPriceQuote).mockResolvedValue({
       baseRate: 500,
       durationHours: 2,
@@ -162,6 +177,8 @@ describe('BookingSummaryScreen KYC notice UX', () => {
     expect(sendBtn).toBeDefined();
     expect(sendBtn!.props.disabled).toBe(false);
 
+    // Server genuinely revoked KYC to pending when POST /bookings returned 403
+    mockRefreshKycStatus.mockResolvedValueOnce({ ok: true, status: 'pending' });
     await act(async () => {
       await sendBtn!.props.onPress();
       await flush();
@@ -191,5 +208,53 @@ describe('BookingSummaryScreen KYC notice UX', () => {
     });
     expect(getAllText(tree!)).toContain('Send Request');
     expect(getAllText(tree!)).not.toContain('Identity Verification Required');
+  });
+
+  it('shows Verification Status Mismatch (not Verified loop) when 403 occurs while /kyc/status still reports verified', async () => {
+    mockKycStatus = 'verified';
+    mockRefreshKycStatus.mockResolvedValue({ ok: true, status: 'verified' });
+    jest.mocked(bookingApi.createBooking).mockRejectedValueOnce(makeAxios403('abcdef12-3456-7890-abcd-ef1234567890'));
+
+    await act(async () => {
+      tree = renderer.create(<BookingSummaryScreen />);
+      await flush();
+    });
+
+    const safetyRow = tree!.root
+      .findAllByType(TouchableOpacity)
+      .find((el) => String(el.props.accessibilityLabel || '').includes('public pl'));
+    await act(async () => {
+      safetyRow!.props.onPress();
+    });
+
+    const sendBtn = tree!.root
+      .findAllByType(TouchableOpacity)
+      .find((el) => el.props.accessibilityLabel === 'Send Request');
+    await act(async () => {
+      await sendBtn!.props.onPress();
+      await flush();
+    });
+
+    const text = getAllText(tree!);
+    expect(text).toContain('Verification Status Mismatch');
+    expect(text).toContain('Retry Status Check');
+    expect(text).toContain('Ref: abcdef12');
+    expect(text).not.toContain('Check KYC Status');
+    expect(text).not.toContain('Send Request');
+  });
+
+  it('remains fail-closed and preserves draft/retry notice when authoritative KYC refresh fails', async () => {
+    mockKycStatus = 'pending';
+    mockRefreshKycStatus.mockResolvedValue({ ok: false, status: 'pending', error: new Error('network down') });
+
+    await act(async () => {
+      tree = renderer.create(<BookingSummaryScreen />);
+      await flush();
+    });
+
+    const text = getAllText(tree!);
+    expect(text).toContain('Verification In Progress');
+    expect(text).toContain('Could not verify your latest KYC status');
+    expect(text).not.toContain('Send Request');
   });
 });

@@ -1,12 +1,13 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useAuthStore } from '../../store/slices/authStore';
 import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export const VerificationSuccessScreen = () => {
@@ -16,6 +17,35 @@ export const VerificationSuccessScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
+  const [syncWarning, setSyncWarning] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const verifyWithServer = useCallback(async () => {
+    const refresh = useAuthStore.getState?.().refreshKycStatus;
+    if (!refresh) return;
+    setIsRefreshing(true);
+    const res = await refresh();
+    setIsRefreshing(false);
+    if (res.stale) return;
+    if (!res.ok) {
+      setSyncWarning('Could not re-confirm your latest KYC status right now. Your booking screen will re-check before submitting.');
+      return;
+    }
+    setSyncWarning(null);
+    if (res.status === 'pending') {
+      navigation.replace('VerificationPendingScreen' as any);
+    } else if (res.status === 'rejected') {
+      navigation.replace('VerificationRejectedScreen' as any);
+    } else if (res.status !== 'verified') {
+      navigation.replace('KYCIntroScreen' as any);
+    }
+  }, [navigation]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void verifyWithServer();
+    }, [verifyWithServer]),
+  );
 
   useEffect(() => {
     Animated.parallel([
@@ -79,6 +109,18 @@ export const VerificationSuccessScreen = () => {
       </View>
 
       <View style={styles.bottomBar}>
+        {syncWarning ? (
+          <TouchableOpacity
+            onPress={() => void verifyWithServer()}
+            disabled={isRefreshing}
+            accessibilityRole="button"
+            style={{ marginBottom: 12, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: _tc.warning, backgroundColor: _tc.warningSubtle }}
+          >
+            <Text style={{ fontSize: 12, color: _tc.textPrimary, textAlign: 'center' }}>
+              {syncWarning} {isRefreshing ? '' : 'Tap to retry.'}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
         <TouchableOpacity
           style={styles.btn}
           onPress={handleContinue}
