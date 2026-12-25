@@ -120,4 +120,50 @@ describe('In-app native Razorpay Checkout helper', () => {
     expect(out.status).toBe('failed');
     expect(openUrlSpy).not.toHaveBeenCalled();
   });
+
+  it('strictly whitelists only the 3 Razorpay proof fields across booking, top-up, tip, and extension verify APIs', async () => {
+    const apiClient = require('../services/api/apiClient').default;
+    const paymentApi = require('../services/api/payment.api');
+    const postSpy = jest.spyOn(apiClient, 'post').mockResolvedValue({ data: { ok: true } });
+
+    const dirtyPayload: any = {
+      razorpay_order_id: 'order_clean_1',
+      razorpay_payment_id: 'pay_clean_1',
+      razorpay_signature: 'sig_clean_1',
+      bookingId: 'bk-must-be-stripped',
+      amount: 1329,
+      extra: 'nope',
+    };
+
+    await paymentApi.verifyBookingPayment(dirtyPayload);
+    await paymentApi.verifyWalletTopup(dirtyPayload);
+    await paymentApi.verifyTipPayment(dirtyPayload);
+    await paymentApi.verifyExtensionPayment(dirtyPayload);
+
+    const expectedBody = {
+      razorpay_order_id: 'order_clean_1',
+      razorpay_payment_id: 'pay_clean_1',
+      razorpay_signature: 'sig_clean_1',
+    };
+    expect(postSpy).toHaveBeenNthCalledWith(1, '/payments/verify', expectedBody);
+    expect(postSpy).toHaveBeenNthCalledWith(2, '/payments/add-money/verify', expectedBody);
+    expect(postSpy).toHaveBeenNthCalledWith(3, '/payments/tip/verify', expectedBody);
+    expect(postSpy).toHaveBeenNthCalledWith(4, '/payments/extension/verify', expectedBody);
+
+    for (const call of postSpy.mock.calls) {
+      expect(Object.keys(call[1] as Record<string, unknown>).sort()).toEqual([
+        'razorpay_order_id',
+        'razorpay_payment_id',
+        'razorpay_signature',
+      ]);
+    }
+
+    await expect(
+      paymentApi.verifyBookingPayment({
+        razorpay_order_id: 'order_only',
+        razorpay_payment_id: '',
+        razorpay_signature: 'sig',
+      }),
+    ).rejects.toThrow(/Incomplete Razorpay verification proof/i);
+  });
 });

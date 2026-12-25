@@ -39,9 +39,11 @@ export const AddMoneyScreen = () => {
   const [isLoadingBalance, setIsLoadingBalance] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const [pendingTopupOrderId, setPendingTopupOrderId] = useState<string | null>(null);
+  const [awaitingVerification, setAwaitingVerification] = useState(false);
   const userId = useAuthStore((s) => s.user?.id);
   const pendingTopupKey = userId ? `wallet_topup_pending_${userId}` : null;
   const topupLockRef = useRef(false);
+  const verifyTopupLockRef = useRef(false);
 
   const checkPendingTopup = useCallback(async () => {
     if (!pendingTopupKey) return;
@@ -49,23 +51,29 @@ export const AddMoneyScreen = () => {
       const raw = await AsyncStorage.getItem(pendingTopupKey);
       if (!raw) {
         setPendingTopupOrderId(null);
+        setAwaitingVerification(false);
         return;
       }
-      const parsed = JSON.parse(raw) as { orderId?: string; amount?: number };
+      const parsed = JSON.parse(raw) as { orderId?: string; amount?: number; awaitingVerification?: boolean };
       if (!parsed?.orderId) return;
       setPendingTopupOrderId(parsed.orderId);
+      setAwaitingVerification(Boolean(parsed.awaitingVerification));
       const ord = await paymentApi.getOrderStatus(parsed.orderId);
       if (ord?.status === 'paid') {
         await AsyncStorage.removeItem(pendingTopupKey).catch(() => {});
         setPendingTopupOrderId(null);
+        setAwaitingVerification(false);
         const wb = await walletApi.getWalletBalance().catch(() => null);
         if (wb?.balance !== undefined) setCurrentBalance(wb.balance);
         Alert.alert('Money Added!', 'Your wallet top-up was verified by the Customer Backend.', [
           { text: 'Done', onPress: () => smartGoBack() },
         ]);
+      } else if (ord?.providerPending) {
+        setAwaitingVerification(true);
       } else if (ord?.status === 'failed') {
         await AsyncStorage.removeItem(pendingTopupKey).catch(() => {});
         setPendingTopupOrderId(null);
+        setAwaitingVerification(false);
         Alert.alert('Top-up Failed', 'Previous top-up attempt did not complete. You can try again.');
       }
     } catch {
@@ -116,7 +124,7 @@ export const AddMoneyScreen = () => {
 
   const handleProceed = async () => {
     const val = parseInt(amount, 10);
-    if (!amount || isNaN(val) || val < 100 || isProcessing || topupLockRef.current) return;
+    if (!amount || isNaN(val) || val < 100 || isProcessing || awaitingVerification || topupLockRef.current || verifyTopupLockRef.current) return;
     topupLockRef.current = true;
     setIsProcessing(true);
     try {
@@ -148,25 +156,62 @@ export const AddMoneyScreen = () => {
         },
       );
       if (outcome.status === 'success') {
-        const verified = await paymentApi.verifyWalletTopup({
-          ...outcome.payload,
-          amount: val,
-        });
-        setPendingTopupOrderId(null);
-        if (pendingTopupKey) await AsyncStorage.removeItem(pendingTopupKey).catch(() => {});
-        if (typeof verified?.balance === 'number') {
-          setCurrentBalance(verified.balance);
+        if (verifyTopupLockRef.current) return;
+        verifyTopupLockRef.current = true;
+        try {
+          if (outcome.payload.razorpay_order_id !== order.orderId) {
+            setAwaitingVerification(true);
+            Alert.alert('Payment received — checking confirmation', 'Order reference mismatch. Do not pay again; tap Verify Status below.');
+            return;
+          }
+          if (pendingTopupKey) {
+            await AsyncStorage.setItem(
+              pendingTopupKey,
+              JSON.stringify({
+                orderId: order.orderId,
+                paymentId: outcome.payload.razorpay_payment_id,
+                amount: val,
+                awaitingVerification: true,
+                updatedAt: Date.now(),
+              }),
+            ).catch(() => {});
+          }
+          setAwaitingVerification(true);
+          try {
+            const verified = await paymentApi.verifyWalletTopup({
+              razorpay_order_id: outcome.payload.razorpay_order_id,
+              razorpay_payment_id: outcome.payload.razorpay_payment_id,
+              razorpay_signature: outcome.payload.razorpay_signature,
+            });
+            setPendingTopupOrderId(null);
+            setAwaitingVerification(false);
+            if (pendingTopupKey) await AsyncStorage.removeItem(pendingTopupKey).catch(() => {});
+            if (typeof verified?.balance === 'number') {
+              setCurrentBalance(verified.balance);
+            }
+            Alert.alert(
+              order.isTestMode ? 'Credits Added (Test Mode)' : 'Top-up Successful',
+              `₹${val} has been verified and credited to your CoBuddy Credits.`,
+            );
+          } catch {
+            // Provider reported success — keep locked and reconcile via backend status check.
+            Alert.alert(
+              'Payment received — checking confirmation',
+              'Do not pay again. Tap the pending banner below to refresh authoritative server confirmation.',
+            );
+            void checkPendingTopup();
+          }
+        } finally {
+          verifyTopupLockRef.current = false;
         }
-        Alert.alert(
-          order.isTestMode ? 'Credits Added (Test Mode)' : 'Top-up Successful',
-          `₹${val} has been verified and credited to your CoBuddy Credits.`,
-        );
       } else if (outcome.status === 'failed') {
         await paymentApi.markOrderFailed(order.orderId, outcome.reason).catch(() => {});
         Alert.alert('Top-up Failed', outcome.reason || 'Payment was not completed.');
+        void checkPendingTopup();
       } else if (outcome.status === 'cancelled') {
         Alert.alert('Checkout Closed', 'Top-up checkout was cancelled before payment completed.');
       } else if (outcome.status === 'external_wallet') {
+        setAwaitingVerification(true);
         Alert.alert('Complete in Wallet App', `Finish payment in ${outcome.wallet}, then refresh your balance.`);
       }
     } catch (e: any) {
@@ -280,7 +325,9 @@ export const AddMoneyScreen = () => {
                     style={{ marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: 'rgba(212,175,55,0.1)', borderWidth: 1, borderColor: 'rgba(212,175,55,0.35)' }}
                   >
                     <Text style={{ color: _tc.primary, fontSize: 12, fontWeight: '700' }}>
-                      Pending Top-up ({pendingTopupOrderId}) — Tap to Verify Status
+                      {awaitingVerification
+                        ? `Payment received — checking confirmation (${pendingTopupOrderId})`
+                        : `Pending Top-up (${pendingTopupOrderId}) — Tap to Verify Status`}
                     </Text>
                   </TouchableOpacity>
                 ) : null}
@@ -291,13 +338,15 @@ export const AddMoneyScreen = () => {
 
       <View style={styles.footer}>
           <TouchableOpacity 
-              style={[styles.proceedBtn, (!amount || parseInt(amount, 10) < 100 || isProcessing) ? styles.proceedBtnDisabled : null]}
-              disabled={!amount || parseInt(amount, 10) < 100 || isProcessing}
+              style={[styles.proceedBtn, (!amount || parseInt(amount, 10) < 100 || isProcessing || awaitingVerification) ? styles.proceedBtnDisabled : null]}
+              disabled={!amount || parseInt(amount, 10) < 100 || isProcessing || awaitingVerification}
               activeOpacity={0.8}
               onPress={handleProceed} accessibilityRole="button" accessibilityLabel={t('a11yProceedToPay', 'Proceed to pay')}
           >
               <Text style={styles.proceedText}>
-                {isProcessing
+                {awaitingVerification
+                  ? 'Checking Confirmation…'
+                  : isProcessing
                   ? 'Processing...'
                   : amount && parseInt(amount, 10) >= 100
                     ? `Add ₹${parseInt(amount, 10).toLocaleString('en-IN')}`

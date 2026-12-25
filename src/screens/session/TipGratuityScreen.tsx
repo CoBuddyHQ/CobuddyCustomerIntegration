@@ -37,10 +37,12 @@ export const TipGratuityScreen = () => {
   const [selectedTip, setSelectedTip] = useState<number | null>(null);
   const [customTip, setCustomTip] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [awaitingVerification, setAwaitingVerification] = useState(false);
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
   const [resolvedSessionId, setResolvedSessionId] = useState<string | null>(route.params?.sessionId || null);
 
   const customInputRef = useRef<TextInput>(null);
+  const tipVerifyLockRef = useRef(false);
   const TIPS = [100, 200, 500];
 
   useEffect(() => {
@@ -55,6 +57,7 @@ export const TipGratuityScreen = () => {
       const ord = await paymentApi.getOrderStatus(pendingOrderId);
       if (ord?.status === 'paid') {
         setPendingOrderId(null);
+        setAwaitingVerification(false);
         Alert.alert(
           'Tip Verified!',
           `Your gratuity tip payment (${ord.paymentId || pendingOrderId}) was verified by the server.`,
@@ -71,8 +74,11 @@ export const TipGratuityScreen = () => {
             },
           ],
         );
+      } else if (ord?.providerPending) {
+        setAwaitingVerification(true);
       } else if (ord?.status === 'failed') {
         setPendingOrderId(null);
+        setAwaitingVerification(false);
         Alert.alert('Tip Payment Failed', 'Your previous tip payment did not complete. You can retry.');
       }
     } catch {
@@ -89,7 +95,7 @@ export const TipGratuityScreen = () => {
 
   const handlePayTip = async () => {
     const amount = selectedTip === -1 ? parseInt(customTip, 10) || 0 : selectedTip || 0;
-    if (amount <= 0 || isSubmitting) return;
+    if (amount <= 0 || isSubmitting || awaitingVerification || tipVerifyLockRef.current) return;
 
     setIsSubmitting(true);
     try {
@@ -127,18 +133,44 @@ export const TipGratuityScreen = () => {
         },
       );
       if (outcome.status === 'success') {
-        await paymentApi.verifyTipPayment(outcome.payload);
-        setPendingOrderId(null);
-        Alert.alert(
-          order.isTestMode ? 'Tip Verified (Test Mode)' : 'Tip Sent!',
-          `Thank you! Your ₹${amount} gratuity has been verified.`,
-        );
+        if (tipVerifyLockRef.current) return;
+        tipVerifyLockRef.current = true;
+        try {
+          if (outcome.payload.razorpay_order_id !== order.orderId) {
+            setAwaitingVerification(true);
+            Alert.alert('Payment received — checking confirmation', 'Order reference mismatch. Do not pay again — tap Check Status.');
+            return;
+          }
+          setAwaitingVerification(true);
+          try {
+            await paymentApi.verifyTipPayment({
+              razorpay_order_id: outcome.payload.razorpay_order_id,
+              razorpay_payment_id: outcome.payload.razorpay_payment_id,
+              razorpay_signature: outcome.payload.razorpay_signature,
+            });
+            setPendingOrderId(null);
+            setAwaitingVerification(false);
+            Alert.alert(
+              order.isTestMode ? 'Tip Verified (Test Mode)' : 'Tip Sent!',
+              `Thank you! Your ₹${amount} gratuity has been verified.`,
+            );
+          } catch {
+            Alert.alert(
+              'Payment received — checking confirmation',
+              'Do not pay again. Tap the pending banner to verify server confirmation.',
+            );
+            void checkPendingTipOrder();
+          }
+        } finally {
+          tipVerifyLockRef.current = false;
+        }
       } else if (outcome.status === 'failed') {
         await paymentApi.markOrderFailed(order.orderId, outcome.reason).catch(() => {});
         Alert.alert('Tip Payment Failed', outcome.reason || 'No charge was completed.');
       } else if (outcome.status === 'cancelled') {
         Alert.alert('Checkout Closed', 'Tip checkout was cancelled before payment completed.');
       } else if (outcome.status === 'external_wallet') {
+        setAwaitingVerification(true);
         Alert.alert('Complete in Wallet App', `Finish payment in ${outcome.wallet}, then tap Check Status.`);
       }
     } catch (e: any) {
@@ -238,7 +270,9 @@ export const TipGratuityScreen = () => {
               style={styles.pendingBanner}
             >
               <Text style={styles.pendingText}>
-                Tip checkout open ({pendingOrderId}) — Tap to verify status
+                {awaitingVerification
+                  ? `Payment received — checking confirmation (${pendingOrderId})`
+                  : `Tip checkout open (${pendingOrderId}) — Tap to verify status`}
               </Text>
             </TouchableOpacity>
           ) : null}
@@ -254,14 +288,14 @@ export const TipGratuityScreen = () => {
 
       <View style={styles.bottomBar}>
         <TouchableOpacity
-          style={[styles.primaryBtn, (isPayDisabled || isSubmitting) && { opacity: 0.5 }]}
-          disabled={isPayDisabled || isSubmitting}
+          style={[styles.primaryBtn, (isPayDisabled || isSubmitting || awaitingVerification) && { opacity: 0.5 }]}
+          disabled={isPayDisabled || isSubmitting || awaitingVerification}
           onPress={() => void handlePayTip()}
           accessibilityRole="button"
           accessibilityLabel={t('a11yPayTip', 'Pay tip amount')}
         >
           <Text style={styles.primaryBtnText}>
-            {isSubmitting ? 'Opening Checkout...' : getButtonLabel()}
+            {awaitingVerification ? 'Checking Confirmation…' : isSubmitting ? 'Opening Checkout...' : getButtonLabel()}
           </Text>
         </TouchableOpacity>
       </View>

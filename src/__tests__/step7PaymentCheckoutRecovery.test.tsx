@@ -289,4 +289,179 @@ describe('Step 7: PaymentScreen real checkout, double-tap guard & reopen recover
       tree.unmount();
     });
   });
+
+  it('sends only 3 proof fields on capture, locks Retry/Cancel during HTTP 400 recovery, and reconciles to confirmed', async () => {
+    const getBookingSpy = jest
+      .spyOn(bookingApi, 'getBooking')
+      .mockResolvedValueOnce({
+        id: 'bk-pay-1',
+        bookingRef: 'CB-DD7KJJWN',
+        companionId: 'comp-1',
+        companionName: 'QA Buddy',
+        activityName: 'Coffee',
+        status: 'accepted',
+        paymentStatus: 'pending',
+        totalAmount: 1329,
+        pricing: { durationHours: 1, baseRate: 999, baseTotal: 999, platformFee: 150, taxAmount: 180, totalAmount: 1329 },
+      } as any)
+      .mockResolvedValueOnce({
+        id: 'bk-pay-1',
+        bookingRef: 'CB-DD7KJJWN',
+        companionId: 'comp-1',
+        companionName: 'QA Buddy',
+        activityName: 'Coffee',
+        status: 'accepted',
+        paymentStatus: 'pending',
+        totalAmount: 1329,
+        pricing: { durationHours: 1, baseRate: 999, baseTotal: 999, platformFee: 150, taxAmount: 180, totalAmount: 1329 },
+      } as any)
+      .mockResolvedValueOnce({
+        id: 'bk-pay-1',
+        bookingRef: 'CB-DD7KJJWN',
+        companionId: 'comp-1',
+        companionName: 'QA Buddy',
+        activityName: 'Coffee',
+        status: 'accepted',
+        paymentStatus: 'pending',
+        totalAmount: 1329,
+        pricing: { durationHours: 1, baseRate: 999, baseTotal: 999, platformFee: 150, taxAmount: 180, totalAmount: 1329 },
+      } as any)
+      .mockResolvedValueOnce({
+        id: 'bk-pay-1',
+        bookingRef: 'CB-DD7KJJWN',
+        companionId: 'comp-1',
+        companionName: 'QA Buddy',
+        activityName: 'Coffee',
+        status: 'confirmed',
+        paymentStatus: 'completed',
+        totalAmount: 1329,
+        pricing: { durationHours: 1, baseRate: 999, baseTotal: 999, platformFee: 150, taxAmount: 180, totalAmount: 1329 },
+      } as any);
+
+    jest
+      .spyOn(paymentApi, 'getLatestBookingOrder')
+      .mockResolvedValueOnce({
+        bookingId: 'bk-pay-1',
+        bookingStatus: 'accepted',
+        paymentStatus: 'pending',
+        totalAmount: 1329,
+        order: null,
+      })
+      .mockResolvedValueOnce({
+        bookingId: 'bk-pay-1',
+        bookingStatus: 'accepted',
+        paymentStatus: 'pending',
+        totalAmount: 1329,
+        providerPending: true,
+        order: { orderId: 'order_cap_400', status: 'created', amount: 1329, currency: 'INR', isTestMode: true },
+      })
+      .mockResolvedValueOnce({
+        bookingId: 'bk-pay-1',
+        bookingStatus: 'confirmed',
+        paymentStatus: 'completed',
+        totalAmount: 1329,
+        order: {
+          orderId: 'order_cap_400',
+          paymentId: 'pay_cap_400',
+          status: 'paid',
+          amount: 1329,
+          currency: 'INR',
+          isTestMode: true,
+        },
+      });
+
+    const createOrderSpy = jest.spyOn(paymentApi, 'createBookingOrder').mockResolvedValue({
+      orderId: 'order_cap_400',
+      amount: 132900,
+      currency: 'INR',
+      keyId: 'rzp_test_key',
+      isTestMode: true,
+    });
+    const verifySpy = jest
+      .spyOn(paymentApi, 'verifyBookingPayment')
+      .mockRejectedValueOnce(new Error('property bookingId should not exist'));
+
+    const { NativeModules, Platform } = require('react-native');
+    const originalOS = Platform.OS;
+    const originalNativeRzp = NativeModules.CoBuddyRazorpay;
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    NativeModules.CoBuddyRazorpay = {
+      openCheckout: jest.fn().mockResolvedValueOnce({
+        razorpay_order_id: 'order_cap_400',
+        razorpay_payment_id: 'pay_cap_400',
+        razorpay_signature: 'sig_cap_400',
+      }),
+    };
+
+    let tree!: renderer.ReactTestRenderer;
+    try {
+      await act(async () => {
+        tree = renderer.create(<PaymentScreen />);
+        await flushPromises();
+      });
+
+      const payBtn = tree.root.find(
+        (n) => typeof n.props?.onPress === 'function' && /Pay Now\s+₹/i.test(String(n.props.accessibilityLabel || '')),
+      );
+
+      await act(async () => {
+        await payBtn.props.onPress();
+        await flushPromises();
+      });
+
+      // Exact 3 whitelisted fields — NO bookingId!
+      expect(verifySpy).toHaveBeenCalledTimes(1);
+      expect(verifySpy).toHaveBeenCalledWith({
+        razorpay_order_id: 'order_cap_400',
+        razorpay_payment_id: 'pay_cap_400',
+        razorpay_signature: 'sig_cap_400',
+      });
+      expect(Object.keys(verifySpy.mock.calls[0][0]).sort()).toEqual([
+        'razorpay_order_id',
+        'razorpay_payment_id',
+        'razorpay_signature',
+      ]);
+
+      // Persisted awaitingVerification marker survives restart
+      const persistedRaw = await AsyncStorage.getItem('payment_pending_cust-pay-1_bk-pay-1');
+      expect(persistedRaw).toBeTruthy();
+      expect(JSON.parse(persistedRaw as string)).toMatchObject({
+        orderId: 'order_cap_400',
+        paymentId: 'pay_cap_400',
+        awaitingVerification: true,
+      });
+
+      const textWhilePending = extractText(tree.toJSON());
+      expect(textWhilePending).toContain('Payment received — checking confirmation');
+      expect(textWhilePending).not.toContain('Retry Pay');
+      expect(textWhilePending).not.toContain('Cancel Attempt');
+      expect(textWhilePending).not.toContain('Reopen Checkout');
+      expect(textWhilePending).not.toContain('Payment successful');
+
+      // Calling Pay handler again must be ignored while awaitingVerification
+      await act(async () => {
+        await payBtn.props.onPress();
+        await flushPromises();
+      });
+      expect(createOrderSpy).toHaveBeenCalledTimes(1);
+
+      // Foreground server reconciliation confirms the booking once
+      await act(async () => {
+        mockAppStateCallbacks.forEach((cb) => cb('active'));
+        await flushPromises();
+      });
+
+      expect(getBookingSpy).toHaveBeenCalledTimes(4);
+      expect(extractText(tree.toJSON())).toContain('Payment successful');
+      expect(await AsyncStorage.getItem('payment_pending_cust-pay-1_bk-pay-1')).toBeNull();
+    } finally {
+      Object.defineProperty(Platform, 'OS', { value: originalOS, configurable: true });
+      NativeModules.CoBuddyRazorpay = originalNativeRzp;
+      if (tree) {
+        await act(async () => {
+          tree.unmount();
+        });
+      }
+    }
+  });
 });

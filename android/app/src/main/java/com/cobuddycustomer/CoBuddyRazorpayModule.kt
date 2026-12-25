@@ -2,8 +2,10 @@ package com.cobuddycustomer
 
 import android.app.Activity
 import android.content.Intent
+import android.util.Log
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -20,24 +22,31 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * In-app Razorpay Checkout native module (com.razorpay:checkout).
+ * In-app Razorpay Checkout native module (com.razorpay:checkout:1.6.41).
  * Keeps checkout inside the CoBuddy Customer app (no external Chrome redirect)
  * while supporting native UPI app intents (PhonePe, Paytm, GPay, BHIM) with automatic return.
  *
- * Security: Never stores or accepts Razorpay key secrets; only public keyId + server-created orderId.
+ * Security & Lifecycle:
+ * - Never stores or accepts Razorpay key secrets; only public keyId + server-created orderId.
+ * - Guards duplicate onActivityResult / SDK callbacks with synchronized single-settlement promise.
+ * - Logs sanitized error codes only (no signatures, keys, phone numbers, or emails).
  */
 class CoBuddyRazorpayModule(
   private val reactContext: ReactApplicationContext,
 ) : ReactContextBaseJavaModule(reactContext),
   ActivityEventListener,
+  LifecycleEventListener,
   PaymentResultWithDataListener,
   ExternalWalletListener {
 
+  private val lock = Any()
   private var pendingPromise: Promise? = null
   private var lastOrderId: String? = null
+  private var handledResultForCurrentCheckout = false
 
   init {
     reactContext.addActivityEventListener(this)
+    reactContext.addLifecycleEventListener(this)
     try {
       Checkout.preload(reactContext.applicationContext)
     } catch (_: Throwable) {
@@ -54,10 +63,13 @@ class CoBuddyRazorpayModule(
 
   @ReactMethod
   fun openCheckout(options: ReadableMap, promise: Promise) {
-    if (pendingPromise != null) {
-      promise.reject("E_CHECKOUT_BUSY", "A Razorpay checkout session is already open.")
-      return
+    synchronized(lock) {
+      if (pendingPromise != null) {
+        promise.reject("E_CHECKOUT_BUSY", "A Razorpay checkout session is already open.")
+        return
+      }
     }
+
     val activity = reactContext.currentActivity
     if (activity == null || activity.isFinishing || activity.isDestroyed) {
       promise.reject("E_NO_ACTIVITY", "App screen is not ready to open checkout. Please retry.")
@@ -71,17 +83,22 @@ class CoBuddyRazorpayModule(
       return
     }
 
-    if (!optionsJson.has("key") || optionsJson.optString("key").isBlank()) {
+    val keyId = optionsJson.optString("key")
+    val orderId = optionsJson.optString("order_id")
+    if (keyId.isBlank()) {
       promise.reject("E_MISSING_KEY", "Payment key is missing from server order response.")
       return
     }
-    if (!optionsJson.has("order_id") || optionsJson.optString("order_id").isBlank()) {
+    if (orderId.isBlank()) {
       promise.reject("E_MISSING_ORDER", "Payment order ID is missing.")
       return
     }
 
-    pendingPromise = promise
-    lastOrderId = optionsJson.optString("order_id").takeIf { it.isNotBlank() }
+    synchronized(lock) {
+      pendingPromise = promise
+      lastOrderId = orderId
+      handledResultForCurrentCheckout = false
+    }
 
     activity.runOnUiThread {
       try {
@@ -91,20 +108,50 @@ class CoBuddyRazorpayModule(
         }
         activity.startActivityForResult(intent, Checkout.RZP_REQUEST_CODE)
       } catch (e: Exception) {
-        val p = consumePromise()
-        p?.reject("E_LAUNCH_FAILED", e.message ?: "Unable to launch in-app Razorpay Checkout.")
+        Log.w(TAG, "Checkout launch failed: ${e.javaClass.simpleName}")
+        consumePromise()?.reject("E_LAUNCH_FAILED", e.message ?: "Unable to launch in-app Razorpay Checkout.")
       }
     }
   }
 
   override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
     if (requestCode != Checkout.RZP_REQUEST_CODE) return
-    val targetActivity = reactContext.currentActivity ?: activity
+
+    synchronized(lock) {
+      if (pendingPromise == null || handledResultForCurrentCheckout) {
+        // Ignore duplicate/stray activity results so Checkout.handleActivityResult never re-fires SDK dialogs.
+        return
+      }
+      handledResultForCurrentCheckout = true
+    }
+
+    if (resultCode == Activity.RESULT_OK && data == null) {
+      Log.w(TAG, "Checkout returned RESULT_OK with null intent data")
+      consumePromise()?.reject(
+        "E_INCOMPLETE_RESULT",
+        "Payment status is pending verification. Do not pay again.",
+      )
+      return
+    }
+
+    val targetActivity = if (!activity.isDestroyed) activity else reactContext.currentActivity
+    if (targetActivity == null) {
+      consumePromise()?.reject(
+        "E_NO_ACTIVITY",
+        "Payment status is pending verification. Check status before retrying.",
+      )
+      return
+    }
+
     try {
+      @Suppress("DEPRECATION")
       Checkout.handleActivityResult(targetActivity, requestCode, resultCode, data, this, this)
     } catch (e: Exception) {
-      val p = consumePromise()
-      p?.reject("E_RESULT_ERROR", e.message ?: "Failed to process Razorpay checkout result.")
+      Log.w(TAG, "handleActivityResult threw ${e.javaClass.simpleName} (resultCode=$resultCode)")
+      consumePromise()?.reject(
+        "E_RESULT_ERROR",
+        "Payment status could not be read locally. Check payment status before retrying.",
+      )
     }
   }
 
@@ -112,24 +159,54 @@ class CoBuddyRazorpayModule(
     // Deep links handled by MainActivity / JS Linking
   }
 
+  override fun onHostResume() {}
+
+  override fun onHostPause() {}
+
+  override fun onHostDestroy() {
+    // Ensure a destroyed host never leaves a JS promise permanently dangling.
+    consumePromise()?.reject(
+      "E_HOST_DESTROYED",
+      "Payment screen closed. Reopen booking to verify payment status before retrying.",
+    )
+  }
+
   override fun onPaymentSuccess(razorpayPaymentId: String?, paymentData: PaymentData?) {
-    val p = consumePromise() ?: return
+    val expectedOrder: String?
+    val p: Promise
+    synchronized(lock) {
+      expectedOrder = lastOrderId
+      p = pendingPromise ?: return
+      pendingPromise = null
+      lastOrderId = null
+    }
+
     val raw = paymentData?.data
     val paymentId = raw?.optString("razorpay_payment_id")?.takeIf { it.isNotBlank() }
       ?: razorpayPaymentId
       ?: ""
     val orderId = raw?.optString("razorpay_order_id")?.takeIf { it.isNotBlank() }
       ?: paymentData?.orderId
-      ?: lastOrderId
+      ?: expectedOrder
       ?: ""
     val signature = raw?.optString("razorpay_signature")?.takeIf { it.isNotBlank() }
       ?: paymentData?.signature
       ?: ""
 
     if (paymentId.isBlank() || orderId.isBlank() || signature.isBlank()) {
+      Log.w(TAG, "onPaymentSuccess missing fields (hasPay=${paymentId.isNotBlank()}, hasOrder=${orderId.isNotBlank()}, hasSig=${signature.isNotBlank()})")
       p.reject(
         "E_INCOMPLETE_SIGNATURE",
         "Razorpay returned an incomplete payment response. Check payment status before retrying.",
+      )
+      return
+    }
+
+    if (!expectedOrder.isNullOrBlank() && orderId != expectedOrder) {
+      Log.w(TAG, "onPaymentSuccess order mismatch detected")
+      p.reject(
+        "E_ORDER_MISMATCH",
+        "Returned order ID did not match the initiated order. Do not pay again — check status.",
       )
       return
     }
@@ -139,13 +216,11 @@ class CoBuddyRazorpayModule(
       putString("razorpay_order_id", orderId)
       putString("razorpay_signature", signature)
     }
-    lastOrderId = null
     p.resolve(map)
   }
 
   override fun onPaymentError(code: Int, description: String?, paymentData: PaymentData?) {
     val p = consumePromise() ?: return
-    lastOrderId = null
     val rawDesc = description?.trim().orEmpty()
     val safeDesc = if (rawDesc.startsWith("{")) {
       try {
@@ -161,6 +236,7 @@ class CoBuddyRazorpayModule(
       rawDesc
     }
 
+    Log.w(TAG, "onPaymentError code=$code canceled=${code == Checkout.PAYMENT_CANCELED}")
     if (code == Checkout.PAYMENT_CANCELED) {
       p.reject(
         "E_RAZORPAY_CANCELLED",
@@ -176,7 +252,6 @@ class CoBuddyRazorpayModule(
 
   override fun onExternalWalletSelected(walletName: String?, paymentData: PaymentData?) {
     val p = consumePromise() ?: return
-    lastOrderId = null
     val map = Arguments.createMap().apply {
       putString("external_wallet", walletName ?: "external_wallet")
     }
@@ -184,9 +259,12 @@ class CoBuddyRazorpayModule(
   }
 
   private fun consumePromise(): Promise? {
-    val current = pendingPromise
-    pendingPromise = null
-    return current
+    synchronized(lock) {
+      val current = pendingPromise
+      pendingPromise = null
+      lastOrderId = null
+      return current
+    }
   }
 
   private fun readableMapToJson(readableMap: ReadableMap): JSONObject {
@@ -233,5 +311,9 @@ class CoBuddyRazorpayModule(
       }
     }
     return array
+  }
+
+  companion object {
+    private const val TAG = "CoBuddyRazorpay"
   }
 }

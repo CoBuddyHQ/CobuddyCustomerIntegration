@@ -270,8 +270,10 @@ export const ActiveSessionScreen = () => {
   const [extCheckoutUrl, setExtCheckoutUrl] = useState<string | null>(null);
   const [extCountdownSecs, setExtCountdownSecs] = useState(0);
   const [extError, setExtError] = useState<string | null>(null);
+  const [extAwaitingVerification, setExtAwaitingVerification] = useState(false);
   const [walletCredits, setWalletCredits] = useState<{ testCredits: number; paidCredits: number } | null>(null);
   const extRequestLockRef = useRef(false);
+  const extVerifyLockRef = useRef(false);
 
   const applyServerClockFromSession = React.useCallback((next: any) => {
     if (!next) return;
@@ -305,7 +307,11 @@ export const ActiveSessionScreen = () => {
       if (res?.session) {
         applyServerClockFromSession(res.session);
       }
-      setActiveExtension(res?.activeExtension ?? null);
+      const nextExt = res?.activeExtension ?? null;
+      setActiveExtension(nextExt);
+      if (!nextExt || ['PAID', 'CANCELLED', 'DECLINED', 'EXPIRED'].includes(nextExt.status)) {
+        setExtAwaitingVerification(false);
+      }
     } catch {
       // Keep last confirmed state during transient errors
     }
@@ -373,12 +379,17 @@ export const ActiveSessionScreen = () => {
           if (ext.status === 'PAID') {
             setActiveExtension(null);
             setExtCheckoutUrl(null);
+            setExtAwaitingVerification(false);
             Alert.alert('Session Extended!', `Added +${ext.extraMinutes} min. Both timers are now synced.`);
           } else if (ext.status === 'CANCELLED') {
             setActiveExtension(null);
             setExtCheckoutUrl(null);
+            setExtAwaitingVerification(false);
           } else {
-            if (ext.status === 'DECLINED') setExtCheckoutUrl(null);
+            if (ext.status === 'DECLINED') {
+              setExtCheckoutUrl(null);
+              setExtAwaitingVerification(false);
+            }
             setActiveExtension(ext);
           }
         }
@@ -460,7 +471,7 @@ export const ActiveSessionScreen = () => {
   };
 
   const handleCancelExtension = async () => {
-    if (!sessionData?.id || !activeExtension?.id || extActionLoading) return;
+    if (!sessionData?.id || !activeExtension?.id || extActionLoading || extAwaitingVerification || extVerifyLockRef.current) return;
     setExtActionLoading('cancel');
     try {
       await liveSessions.cancelSessionExtension(sessionData.id, activeExtension.id);
@@ -475,7 +486,7 @@ export const ActiveSessionScreen = () => {
   };
 
   const handlePayExtension = async (method: 'razorpay' | 'credits') => {
-    if (!sessionData?.id || !activeExtension?.id || extActionLoading) return;
+    if (!sessionData?.id || !activeExtension?.id || extActionLoading || extAwaitingVerification || extVerifyLockRef.current) return;
     setExtActionLoading(method);
     try {
       const bucket = activeExtension.isTestMode ? 'test' : 'paid';
@@ -520,11 +531,37 @@ export const ActiveSessionScreen = () => {
           },
         );
         if (outcome.status === 'success') {
-          await verifyExtensionPayment(outcome.payload);
-          setActiveExtension(null);
-          setExtCheckoutUrl(null);
-          await refreshExtensions();
-          Alert.alert('Session Extended!', `Added +${activeExtension.extraMinutes} min. Both timers are now synced.`);
+          if (extVerifyLockRef.current) return;
+          extVerifyLockRef.current = true;
+          try {
+            if (outcome.payload.razorpay_order_id !== res.order.orderId) {
+              setExtAwaitingVerification(true);
+              Alert.alert('Payment received — checking confirmation', 'Order reference mismatch. Do not pay again — tap Refresh Status.');
+              void refreshExtensions();
+              return;
+            }
+            setExtAwaitingVerification(true);
+            try {
+              await verifyExtensionPayment({
+                razorpay_order_id: outcome.payload.razorpay_order_id,
+                razorpay_payment_id: outcome.payload.razorpay_payment_id,
+                razorpay_signature: outcome.payload.razorpay_signature,
+              });
+              setActiveExtension(null);
+              setExtCheckoutUrl(null);
+              setExtAwaitingVerification(false);
+              await refreshExtensions();
+              Alert.alert('Session Extended!', `Added +${activeExtension.extraMinutes} min. Both timers are now synced.`);
+            } catch {
+              Alert.alert(
+                'Payment received — checking confirmation',
+                'Do not pay again. Tap Refresh Status to sync the confirmed end time from our server.',
+              );
+              void refreshExtensions();
+            }
+          } finally {
+            extVerifyLockRef.current = false;
+          }
         } else if (outcome.status === 'failed') {
           await markOrderFailed(res.order.orderId, outcome.reason).catch(() => {});
           Alert.alert('Payment Not Completed', outcome.reason || 'Your original session end time remains unchanged.');
@@ -533,6 +570,7 @@ export const ActiveSessionScreen = () => {
           Alert.alert('Checkout Closed', 'Your original session end time remains unchanged. Tap Pay to retry.');
           void refreshExtensions();
         } else if (outcome.status === 'external_wallet') {
+          setExtAwaitingVerification(true);
           Alert.alert('Complete in Wallet App', `Finish payment in ${outcome.wallet}, then tap Refresh Status.`);
           void refreshExtensions();
         }
@@ -1044,11 +1082,13 @@ export const ActiveSessionScreen = () => {
                 : activeExtension.status === 'ACCEPTED'
                   ? `${activeExtension.isTestMode ? 'TEST MODE – NO REAL CHARGE. ' : ''}Complete payment before the countdown expires to add +${activeExtension.extraMinutes} min to both timers.`
                   : activeExtension.status === 'PAYMENT_PENDING'
-                    ? 'Complete checkout or tap Refresh Status once payment finishes. Timer stays unchanged until verified.'
+                    ? extAwaitingVerification
+                      ? 'Payment received — checking confirmation. Do not pay again; timer updates once verified.'
+                      : 'Complete checkout or tap Refresh Status once payment finishes. Timer stays unchanged until verified.'
                     : activeExtension.declineReason || 'Your original session end time remains unchanged.'}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-              {['ACCEPTED', 'FAILED'].includes(activeExtension.status) && (
+              {['ACCEPTED', 'FAILED'].includes(activeExtension.status) && !extAwaitingVerification && (
                 <>
                   <TouchableOpacity
                     style={[styles.primaryBtn, { flex: 1, minWidth: 140, paddingVertical: 10 }, extActionLoading && { opacity: 0.6 }]}
@@ -1080,7 +1120,7 @@ export const ActiveSessionScreen = () => {
               )}
               {activeExtension.status === 'PAYMENT_PENDING' && (
                 <>
-                  {extCheckoutUrl && (
+                  {extCheckoutUrl && !extAwaitingVerification && (
                     <TouchableOpacity
                       style={{ width: '100%', minHeight: 44, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: _tc.primary, alignItems: 'center', justifyContent: 'center' }}
                       onPress={() => { void handlePayExtension('razorpay'); }}
@@ -1098,7 +1138,7 @@ export const ActiveSessionScreen = () => {
                   </TouchableOpacity>
                 </>
               )}
-              {['PENDING', 'ACCEPTED', 'PAYMENT_PENDING', 'FAILED'].includes(activeExtension.status) && (
+              {['PENDING', 'ACCEPTED', 'PAYMENT_PENDING', 'FAILED'].includes(activeExtension.status) && !extAwaitingVerification && (
                 <TouchableOpacity
                   style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: _tc.border, justifyContent: 'center' }}
                   disabled={Boolean(extActionLoading)}

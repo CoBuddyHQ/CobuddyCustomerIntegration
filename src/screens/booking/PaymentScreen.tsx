@@ -60,6 +60,7 @@ export const PaymentScreen: React.FC = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [reconciliationPending, setReconciliationPending] = useState(false);
+  const [awaitingVerification, setAwaitingVerification] = useState(false);
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [verifiedPaymentId, setVerifiedPaymentId] = useState<string | null>(null);
   const [activePaymentMethod, setActivePaymentMethod] = useState<string | null>(null);
@@ -72,6 +73,7 @@ export const PaymentScreen: React.FC = () => {
   const [creditsWallet, setCreditsWallet] = useState<WalletBalance | null>(null);
   const [selectedCreditBucket, setSelectedCreditBucket] = useState<CreditBucket>('paid');
   const payLockRef = useRef(false);
+  const verifyLockRef = useRef(false);
   const isMountedRef = useRef(true);
 
   const isTestModeUI = Boolean(
@@ -131,10 +133,12 @@ export const PaymentScreen: React.FC = () => {
       if (isServerPaid) {
         setPaymentSuccess(true);
         setReconciliationPending(false);
+        setAwaitingVerification(false);
         setActiveOrderId(latestOrderRes?.order?.orderId || null);
         setVerifiedPaymentId(latestOrderRes?.order?.paymentId || null);
         setActivePaymentMethod(latestOrderRes?.order?.paymentMethod || null);
         setActiveCheckoutUrl(null);
+        setActiveOrderSnapshot(null);
         setPaymentError(null);
         if (pendingKey) {
           await AsyncStorage.removeItem(pendingKey).catch(() => {});
@@ -142,46 +146,65 @@ export const PaymentScreen: React.FC = () => {
         return;
       }
 
-      let recoveredOrder = latestOrderRes?.order || null;
-      if (!recoveredOrder && savedPendingRaw) {
+      let savedMarker: { orderId?: string; paymentId?: string; awaitingVerification?: boolean } | null = null;
+      if (savedPendingRaw) {
         try {
-          const parsed = JSON.parse(savedPendingRaw) as { orderId?: string };
-          if (parsed?.orderId) {
-            const ord = await getOrderStatus(parsed.orderId).catch(() => null);
-            if (ord) {
-              recoveredOrder = {
-                orderId: ord.orderId,
-                status: ord.status,
-                paymentId: ord.paymentId,
-                bookingId: ord.bookingId,
-                amount: Number(ord.amount || 0),
-                currency: 'INR',
-              };
-            }
-          }
+          savedMarker = JSON.parse(savedPendingRaw);
         } catch {
-          // Ignore malformed local recovery marker
+          savedMarker = null;
+        }
+      }
+
+      let recoveredOrder = latestOrderRes?.order || null;
+      let providerPending = Boolean(latestOrderRes?.providerPending);
+      if (!recoveredOrder && savedMarker?.orderId) {
+        const ord = await getOrderStatus(savedMarker.orderId).catch(() => null);
+        if (ord) {
+          providerPending = providerPending || Boolean(ord.providerPending);
+          recoveredOrder = {
+            orderId: ord.orderId,
+            status: ord.status,
+            paymentId: ord.paymentId,
+            bookingId: ord.bookingId,
+            amount: Number(ord.amount || 0),
+            currency: 'INR',
+          };
         }
       }
 
       if (!isMountedRef.current) return;
 
+      const markerMatchesOrder =
+        Boolean(savedMarker?.awaitingVerification) &&
+        (!recoveredOrder?.orderId || savedMarker?.orderId === recoveredOrder.orderId);
+
       if (recoveredOrder?.status === 'paid' && bookingStatusNorm !== 'confirmed') {
         setPaymentSuccess(false);
         setReconciliationPending(true);
+        setAwaitingVerification(false);
         setActiveOrderId(recoveredOrder.orderId);
-        setVerifiedPaymentId(recoveredOrder.paymentId || null);
+        setVerifiedPaymentId(recoveredOrder.paymentId || savedMarker?.paymentId || null);
         setActivePaymentMethod(recoveredOrder.paymentMethod || null);
+        setPaymentError(null);
+      } else if (markerMatchesOrder || providerPending) {
+        setPaymentSuccess(false);
+        setReconciliationPending(false);
+        setAwaitingVerification(true);
+        setActiveOrderId(recoveredOrder?.orderId || savedMarker?.orderId || null);
+        setVerifiedPaymentId(recoveredOrder?.paymentId || savedMarker?.paymentId || null);
         setPaymentError(null);
       } else if (recoveredOrder?.status === 'created') {
         setPaymentSuccess(false);
         setReconciliationPending(false);
+        setAwaitingVerification(false);
         setActiveOrderId(recoveredOrder.orderId);
       } else if (recoveredOrder?.status === 'failed') {
         setPaymentSuccess(false);
         setReconciliationPending(false);
+        setAwaitingVerification(false);
         setActiveOrderId(null);
         setActiveCheckoutUrl(null);
+        setActiveOrderSnapshot(null);
         setPaymentError(
           recoveredOrder.failureReason
             ? `Previous attempt failed: ${recoveredOrder.failureReason}. Tap Retry Pay to continue.`
@@ -193,6 +216,7 @@ export const PaymentScreen: React.FC = () => {
       } else {
         setPaymentSuccess(false);
         setReconciliationPending(false);
+        setAwaitingVerification(false);
       }
     } catch {
       if (isMountedRef.current) setLoadError(true);
@@ -203,8 +227,84 @@ export const PaymentScreen: React.FC = () => {
     }
   }, [bookingId, pendingKey]);
 
+  const verifyCapturedBookingOutcome = async (
+    expectedOrderId: string,
+    payload: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string },
+    isTestOrderFlag: boolean,
+  ) => {
+    if (verifyLockRef.current) return;
+    verifyLockRef.current = true;
+    try {
+      if (payload.razorpay_order_id !== expectedOrderId) {
+        setAwaitingVerification(true);
+        setVerifiedPaymentId(payload.razorpay_payment_id);
+        setPaymentError('Order ID mismatch detected. Do not pay again — tap Refresh Status to check.');
+        return;
+      }
+      // Persist pending verification marker BEFORE network verify so restarts never prompt a duplicate charge.
+      if (pendingKey) {
+        await AsyncStorage.setItem(
+          pendingKey,
+          JSON.stringify({
+            orderId: expectedOrderId,
+            paymentId: payload.razorpay_payment_id,
+            bookingId,
+            awaitingVerification: true,
+            isTestMode: isTestOrderFlag,
+            updatedAt: Date.now(),
+          }),
+        ).catch(() => {});
+      }
+      setAwaitingVerification(true);
+      setVerifiedPaymentId(payload.razorpay_payment_id);
+      setPaymentError(null);
+
+      try {
+        const verified = await verifyBookingPayment({
+          razorpay_order_id: payload.razorpay_order_id,
+          razorpay_payment_id: payload.razorpay_payment_id,
+          razorpay_signature: payload.razorpay_signature,
+        });
+        if (!isMountedRef.current) return;
+        if (verified?.bookingStatus === 'confirmed') {
+          setPaymentSuccess(true);
+          setReconciliationPending(false);
+          setAwaitingVerification(false);
+          setVerifiedPaymentId(verified.paymentId || payload.razorpay_payment_id);
+          setActiveCheckoutUrl(null);
+          setActiveOrderSnapshot(null);
+          setPaymentError(null);
+          if (pendingKey) await AsyncStorage.removeItem(pendingKey).catch(() => {});
+        } else if (verified?.bookingStatus === 'reconciliation_required') {
+          setReconciliationPending(true);
+          setAwaitingVerification(false);
+          setVerifiedPaymentId(verified.paymentId || payload.razorpay_payment_id);
+          setPaymentError('Payment captured; booking confirmation is pending reconciliation.');
+        }
+      } catch {
+        // Provider already reported success — NEVER allow Retry/Cancel; reconcile server-side.
+        if (isMountedRef.current) {
+          setAwaitingVerification(true);
+          setPaymentError(null);
+        }
+      }
+      await syncAuthoritativePaymentState(false);
+    } finally {
+      verifyLockRef.current = false;
+    }
+  };
+
   const handlePay = async () => {
-    if (PAYMENT_TEST_MODE || !bookingId || isProcessing || payLockRef.current || paymentSuccess || reconciliationPending) {
+    if (
+      PAYMENT_TEST_MODE ||
+      !bookingId ||
+      isProcessing ||
+      payLockRef.current ||
+      verifyLockRef.current ||
+      paymentSuccess ||
+      reconciliationPending ||
+      awaitingVerification
+    ) {
       return;
     }
     payLockRef.current = true;
@@ -274,28 +374,15 @@ export const PaymentScreen: React.FC = () => {
       if (!isMountedRef.current) return;
 
       if (outcome.status === 'success') {
-        const verified = await verifyBookingPayment({ ...outcome.payload, bookingId });
-        if (!isMountedRef.current) return;
-        if (verified?.bookingStatus === 'confirmed') {
-          setPaymentSuccess(true);
-          setReconciliationPending(false);
-          setVerifiedPaymentId(verified.paymentId || outcome.payload.razorpay_payment_id);
-          setActiveCheckoutUrl(null);
-          setActiveOrderSnapshot(null);
-          setPaymentError(null);
-          if (pendingKey) await AsyncStorage.removeItem(pendingKey).catch(() => {});
-        } else if (verified?.bookingStatus === 'reconciliation_required') {
-          setReconciliationPending(true);
-          setVerifiedPaymentId(verified.paymentId || outcome.payload.razorpay_payment_id);
-          setPaymentError('Payment captured; booking confirmation is pending reconciliation.');
-        }
-        await syncAuthoritativePaymentState(false);
+        await verifyCapturedBookingOutcome(order.orderId, outcome.payload, Boolean(order.isTestMode));
       } else if (outcome.status === 'failed') {
         await markOrderFailed(order.orderId, outcome.reason).catch(() => {});
         setPaymentError(outcome.reason || 'Payment was not completed. Please retry.');
+        await syncAuthoritativePaymentState(false);
       } else if (outcome.status === 'cancelled') {
         setPaymentError('Checkout closed before payment completed. Tap Pay to continue.');
       } else if (outcome.status === 'external_wallet') {
+        setAwaitingVerification(true);
         setPaymentError(`Complete payment in ${outcome.wallet}, then tap Check Payment Status.`);
       }
     } catch (err: any) {
@@ -318,6 +405,7 @@ export const PaymentScreen: React.FC = () => {
       payLockRef.current ||
       paymentSuccess ||
       reconciliationPending ||
+      awaitingVerification ||
       activeOrderId
     ) {
       return;
@@ -350,16 +438,22 @@ export const PaymentScreen: React.FC = () => {
   };
 
   const handleCancelAttempt = async () => {
-    if (!activeOrderId || isProcessing) return;
+    if (!activeOrderId || isProcessing || awaitingVerification || reconciliationPending) return;
     setIsProcessing(true);
     try {
-      await markOrderFailed(activeOrderId, 'Cancelled by customer before completion');
+      const res = await markOrderFailed(activeOrderId, 'Cancelled by customer before completion');
+      if (res?.status === 'paid') {
+        await syncAuthoritativePaymentState(false);
+        return;
+      }
       if (pendingKey) await AsyncStorage.removeItem(pendingKey).catch(() => {});
       setActiveOrderId(null);
       setActiveCheckoutUrl(null);
+      setActiveOrderSnapshot(null);
       setPaymentError('Payment attempt cancelled. You can retry whenever you are ready.');
     } catch (err: any) {
       setPaymentError(err?.response?.data?.message || 'Could not cancel this order. Check status first.');
+      void syncAuthoritativePaymentState(false);
     } finally {
       if (isMountedRef.current) setIsProcessing(false);
     }
@@ -717,11 +811,17 @@ export const PaymentScreen: React.FC = () => {
           </View>
         )}
 
-        {reconciliationPending && (
+        {(reconciliationPending || awaitingVerification) && (
           <View accessibilityRole="alert" style={[styles.card, { borderColor: _tc.warning, backgroundColor: 'rgba(245,158,11,0.12)' }]}>
-            <Text style={{ color: _tc.warning, fontWeight: '700', fontSize: 14 }}>Payment Captured — Reconciliation Pending</Text>
+            <Text style={{ color: _tc.warning, fontWeight: '700', fontSize: 14 }}>
+              {reconciliationPending
+                ? 'Payment Captured — Reconciliation Pending'
+                : 'Payment received — checking confirmation'}
+            </Text>
             <Text style={{ color: _tc.textSecondary, fontSize: 12, marginTop: 4 }}>
-              Your payment was captured by Razorpay{verifiedPaymentId ? ` (${verifiedPaymentId})` : ''}. Do not pay again — tap Refresh Status to sync.
+              {reconciliationPending
+                ? `Your payment was captured by Razorpay${verifiedPaymentId ? ` (${verifiedPaymentId})` : ''}. Do not pay again — tap Refresh Status to sync.`
+                : `Confirming your payment${verifiedPaymentId ? ` (${verifiedPaymentId})` : ''} directly with our server. Do not pay again or cancel while confirmation is in progress.`}
             </Text>
             <TouchableOpacity
               onPress={() => void syncAuthoritativePaymentState(false)}
@@ -733,7 +833,7 @@ export const PaymentScreen: React.FC = () => {
           </View>
         )}
 
-        {activeOrderId && !paymentSuccess && !reconciliationPending && (
+        {activeOrderId && !paymentSuccess && !reconciliationPending && !awaitingVerification && (
           <View style={[styles.card, { borderColor: 'rgba(212,175,55,0.35)' }]}>
             <Text style={{ color: _tc.primary, fontWeight: '700', fontSize: 13 }}>
               Checkout in Progress (Order: {activeOrderId})
@@ -753,6 +853,7 @@ export const PaymentScreen: React.FC = () => {
                 <TouchableOpacity
                   onPress={() => {
                     void (async () => {
+                      if (isProcessing || verifyLockRef.current || awaitingVerification || reconciliationPending) return;
                       setIsProcessing(true);
                       setPaymentError(null);
                       try {
@@ -763,11 +864,15 @@ export const PaymentScreen: React.FC = () => {
                         });
                         if (!isMountedRef.current) return;
                         if (outcome.status === 'success') {
-                          await verifyBookingPayment({ ...outcome.payload, bookingId });
-                          await syncAuthoritativePaymentState(false);
+                          await verifyCapturedBookingOutcome(
+                            activeOrderSnapshot.orderId,
+                            outcome.payload,
+                            Boolean(activeOrderSnapshot.isTestMode),
+                          );
                         } else if (outcome.status === 'failed') {
                           await markOrderFailed(activeOrderSnapshot.orderId, outcome.reason).catch(() => {});
                           setPaymentError(outcome.reason);
+                          await syncAuthoritativePaymentState(false);
                         } else if (outcome.status === 'cancelled') {
                           setPaymentError('Checkout closed before payment completed.');
                         }
@@ -840,8 +945,8 @@ export const PaymentScreen: React.FC = () => {
           )
         ) : (
           <TouchableOpacity
-            style={[styles.payButton, (isProcessing || paymentSuccess || reconciliationPending || loadError) && styles.payButtonDisabled]}
-            disabled={isProcessing || paymentSuccess || reconciliationPending || loadError}
+            style={[styles.payButton, (isProcessing || paymentSuccess || reconciliationPending || awaitingVerification || loadError) && styles.payButtonDisabled]}
+            disabled={isProcessing || paymentSuccess || reconciliationPending || awaitingVerification || loadError}
             onPress={handlePay}
             activeOpacity={0.85}
             accessibilityRole="button"
@@ -855,9 +960,11 @@ export const PaymentScreen: React.FC = () => {
                 <Text style={styles.payButtonText}>
                   {paymentSuccess
                     ? 'Paid'
-                    : paymentError
-                      ? `Retry Pay ${formatBookingAmount(totalAmount)}`
-                      : `Pay Now ${formatBookingAmount(totalAmount)}`}
+                    : awaitingVerification || reconciliationPending
+                      ? 'Checking Confirmation…'
+                      : paymentError
+                        ? `Retry Pay ${formatBookingAmount(totalAmount)}`
+                        : `Pay Now ${formatBookingAmount(totalAmount)}`}
                 </Text>
               </>
             )}

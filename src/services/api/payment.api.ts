@@ -26,6 +26,7 @@ export interface LatestBookingOrderResponse {
   paymentStatus: string;
   paymentMode?: 'test' | 'live' | string | null;
   totalAmount: number;
+  providerPending?: boolean;
   order: {
     orderId: string;
     paymentId?: string | null;
@@ -57,7 +58,6 @@ export interface PaymentVerificationData {
   razorpay_order_id: string;
   razorpay_payment_id: string;
   razorpay_signature: string;
-  bookingId?: string;
 }
 
 export interface WalletTopupOrder extends RazorpayOrder {
@@ -68,7 +68,26 @@ export interface WalletTopupVerificationData {
   razorpay_order_id: string;
   razorpay_payment_id: string;
   razorpay_signature: string;
-  amount?: number;
+}
+
+/**
+ * Strictly whitelist only the three Razorpay proof fields required by VerifyPaymentDto.
+ * Prevents accidental leakage of bookingId, amount, or extra keys causing HTTP 400.
+ */
+export function sanitizeRazorpayProof(
+  data: PaymentVerificationData,
+): PaymentVerificationData {
+  const razorpay_order_id = String(data?.razorpay_order_id || '').trim();
+  const razorpay_payment_id = String(data?.razorpay_payment_id || '').trim();
+  const razorpay_signature = String(data?.razorpay_signature || '').trim();
+  if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    throw new Error('Incomplete Razorpay verification proof. Check payment status before retrying.');
+  }
+  return {
+    razorpay_order_id,
+    razorpay_payment_id,
+    razorpay_signature,
+  };
 }
 
 // ─── Create booking payment order ─────────────────────────────────────────────
@@ -89,7 +108,7 @@ export const verifyBookingPayment = async (
 ): Promise<{ message: string; success?: boolean; bookingStatus?: string; paymentId?: string }> => {
   const res = await apiClient.post<{ message: string; success?: boolean; bookingStatus?: string; paymentId?: string }>(
     '/payments/verify',
-    data,
+    sanitizeRazorpayProof(data),
   );
   return res.data;
 };
@@ -97,8 +116,8 @@ export const verifyBookingPayment = async (
 // ─── Get order status ─────────────────────────────────────────────────────────
 export const getOrderStatus = async (
   orderId: string,
-): Promise<{ status: string; orderId: string; paymentId?: string | null; bookingId?: string | null; amount?: number }> => {
-  const res = await apiClient.get<{ status: string; orderId: string; paymentId?: string | null; bookingId?: string | null; amount?: number }>(
+): Promise<{ status: string; orderId: string; paymentId?: string | null; bookingId?: string | null; amount?: number; providerPending?: boolean }> => {
+  const res = await apiClient.get<{ status: string; orderId: string; paymentId?: string | null; bookingId?: string | null; amount?: number; providerPending?: boolean }>(
     `/payments/order/${orderId}`,
   );
   return res.data;
@@ -129,7 +148,10 @@ export const createWalletTopupOrder = async (amount: number, description?: strin
 
 // ─── Verify wallet top-up payment ─────────────────────────────────────────────
 export const verifyWalletTopup = async (data: WalletTopupVerificationData): Promise<{ message: string; balance?: number }> => {
-  const res = await apiClient.post<{ message: string; balance?: number }>('/payments/add-money/verify', data);
+  const res = await apiClient.post<{ message: string; balance?: number }>(
+    '/payments/add-money/verify',
+    sanitizeRazorpayProof(data),
+  );
   return res.data;
 };
 
@@ -149,7 +171,7 @@ export const createTipOrder = async (
 export const verifyTipPayment = async (
   data: PaymentVerificationData,
 ): Promise<{ message: string; amount: number; paymentId: string; isTestMode: boolean; duplicate: boolean }> => {
-  const res = await apiClient.post('/payments/tip/verify', data);
+  const res = await apiClient.post('/payments/tip/verify', sanitizeRazorpayProof(data));
   return res.data;
 };
 
@@ -165,6 +187,6 @@ export const verifyExtensionPayment = async (
   isTestMode?: boolean;
   duplicate?: boolean;
 }> => {
-  const res = await apiClient.post('/payments/extension/verify', data);
+  const res = await apiClient.post('/payments/extension/verify', sanitizeRazorpayProof(data));
   return res.data;
 };
