@@ -108,12 +108,14 @@ export const LiveSelfieCameraModal: React.FC<LiveSelfieCameraModalProps> = ({
   const stateRef = useRef<LivenessChallengeState>(sessionState);
   stateRef.current = sessionState;
 
-  const resetSession = useCallback(() => {
+  const resetSession = useCallback((preserveError = false) => {
     captureLockRef.current = false;
     framesReceivedRef.current = 0;
     setIsCapturing(false);
     setStreamTimedOut(false);
-    setCameraError(null);
+    if (!preserveError) {
+      setCameraError(null);
+    }
     const fresh = createLivenessChallengeState(challenges);
     stateRef.current = fresh;
     setSessionState(fresh);
@@ -218,10 +220,9 @@ export const LiveSelfieCameraModal: React.FC<LiveSelfieCameraModalProps> = ({
         height: captured.height,
       });
     } catch (err: any) {
-      captureLockRef.current = false;
-      setIsCapturing(false);
-      setCameraError(err?.message || 'Could not capture selfie. Please retry.');
-      resetSession();
+      const message = err?.message || 'Could not capture selfie. Please retry.';
+      resetSession(true);
+      setCameraError(message);
     }
   }, [onCaptured, resetSession]);
 
@@ -287,7 +288,7 @@ export const LiveSelfieCameraModal: React.FC<LiveSelfieCameraModalProps> = ({
           <NativeLivenessCameraView
             key={cameraKey}
             style={StyleSheet.absoluteFill}
-            active={visible && appActive && !isCapturing}
+            active={visible && appActive}
             activeChallenge={activeId}
             progress={sessionState.progress}
             ringColor={ringColor}
