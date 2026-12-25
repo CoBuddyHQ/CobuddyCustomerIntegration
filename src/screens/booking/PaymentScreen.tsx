@@ -29,7 +29,10 @@ import {
   getOrderStatus,
   markOrderFailed,
   resolveCheckoutUrl,
+  verifyBookingPayment,
 } from '../../services/api/payment.api';
+import type { RazorpayOrder } from '../../services/api/payment.api';
+import { openInAppRazorpayCheckout } from '../../services/nativeRazorpayCheckout';
 import { useAuthStore } from '../../store/slices/authStore';
 import { FlowTracker } from '../../services/flowTracker';
 import { formatBookingAmount, formatPublicBookingId, normalizePaymentState } from '../../utils/bookingPresentation';
@@ -46,7 +49,8 @@ export const PaymentScreen: React.FC = () => {
   const { smartGoBack } = useSmartNavigation();
 
   const bookingId = route.params?.bookingId;
-  const userId = useAuthStore((s) => s.user?.id);
+  const authUser = useAuthStore((s) => s.user);
+  const userId = authUser?.id;
   const adminValues = useAdminValues();
   const pendingKey = userId && bookingId ? `payment_pending_${userId}_${bookingId}` : null;
 
@@ -60,6 +64,7 @@ export const PaymentScreen: React.FC = () => {
   const [verifiedPaymentId, setVerifiedPaymentId] = useState<string | null>(null);
   const [activePaymentMethod, setActivePaymentMethod] = useState<string | null>(null);
   const [activeCheckoutUrl, setActiveCheckoutUrl] = useState<string | null>(null);
+  const [activeOrderSnapshot, setActiveOrderSnapshot] = useState<RazorpayOrder | null>(null);
   const [orderIsTestMode, setOrderIsTestMode] = useState<boolean>(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
@@ -254,11 +259,45 @@ export const PaymentScreen: React.FC = () => {
       }
 
       const checkoutUrl = resolveCheckoutUrl(order.checkoutPath);
-      if (!checkoutUrl) {
-        throw new Error('Official Razorpay Checkout URL is unavailable from Customer Backend.');
-      }
       setActiveCheckoutUrl(checkoutUrl);
-      await Linking.openURL(checkoutUrl);
+      setActiveOrderSnapshot(order);
+
+      const outcome = await openInAppRazorpayCheckout(order, {
+        description: order.description || `Booking: ${booking?.activityName || 'Session'}`,
+        prefill: {
+          name: authUser?.name,
+          phone: authUser?.phone,
+          email: authUser?.email,
+        },
+        notes: { bookingId },
+      });
+      if (!isMountedRef.current) return;
+
+      if (outcome.status === 'success') {
+        const verified = await verifyBookingPayment({ ...outcome.payload, bookingId });
+        if (!isMountedRef.current) return;
+        if (verified?.bookingStatus === 'confirmed') {
+          setPaymentSuccess(true);
+          setReconciliationPending(false);
+          setVerifiedPaymentId(verified.paymentId || outcome.payload.razorpay_payment_id);
+          setActiveCheckoutUrl(null);
+          setActiveOrderSnapshot(null);
+          setPaymentError(null);
+          if (pendingKey) await AsyncStorage.removeItem(pendingKey).catch(() => {});
+        } else if (verified?.bookingStatus === 'reconciliation_required') {
+          setReconciliationPending(true);
+          setVerifiedPaymentId(verified.paymentId || outcome.payload.razorpay_payment_id);
+          setPaymentError('Payment captured; booking confirmation is pending reconciliation.');
+        }
+        await syncAuthoritativePaymentState(false);
+      } else if (outcome.status === 'failed') {
+        await markOrderFailed(order.orderId, outcome.reason).catch(() => {});
+        setPaymentError(outcome.reason || 'Payment was not completed. Please retry.');
+      } else if (outcome.status === 'cancelled') {
+        setPaymentError('Checkout closed before payment completed. Tap Pay to continue.');
+      } else if (outcome.status === 'external_wallet') {
+        setPaymentError(`Complete payment in ${outcome.wallet}, then tap Check Payment Status.`);
+      }
     } catch (err: any) {
       if (isMountedRef.current) {
         setPaymentError(err?.response?.data?.message || err?.message || 'Payment could not be started. Please retry.');
@@ -710,9 +749,41 @@ export const PaymentScreen: React.FC = () => {
               >
                 <Text style={{ color: _tc.onPrimary, fontWeight: '700', fontSize: 12 }}>Check Payment Status</Text>
               </TouchableOpacity>
-              {activeCheckoutUrl && !PAYMENT_TEST_MODE ? (
+              {(activeOrderSnapshot || activeCheckoutUrl) && !PAYMENT_TEST_MODE ? (
                 <TouchableOpacity
-                  onPress={() => { void Linking.openURL(activeCheckoutUrl); }}
+                  onPress={() => {
+                    void (async () => {
+                      if (activeOrderSnapshot) {
+                        setIsProcessing(true);
+                        setPaymentError(null);
+                        try {
+                          const outcome = await openInAppRazorpayCheckout(activeOrderSnapshot, {
+                            description: activeOrderSnapshot.description || 'KoBuddy Session Payment',
+                            prefill: { name: authUser?.name, phone: authUser?.phone, email: authUser?.email },
+                            notes: bookingId ? { bookingId } : undefined,
+                          });
+                          if (!isMountedRef.current) return;
+                          if (outcome.status === 'success') {
+                            await verifyBookingPayment({ ...outcome.payload, bookingId });
+                            await syncAuthoritativePaymentState(false);
+                          } else if (outcome.status === 'failed') {
+                            await markOrderFailed(activeOrderSnapshot.orderId, outcome.reason).catch(() => {});
+                            setPaymentError(outcome.reason);
+                          } else if (outcome.status === 'cancelled') {
+                            setPaymentError('Checkout closed before payment completed.');
+                          }
+                        } catch (e: any) {
+                          if (isMountedRef.current) {
+                            setPaymentError(e?.response?.data?.message || e?.message || 'Could not reopen checkout.');
+                          }
+                        } finally {
+                          if (isMountedRef.current) setIsProcessing(false);
+                        }
+                      } else if (activeCheckoutUrl) {
+                        await Linking.openURL(activeCheckoutUrl);
+                      }
+                    })();
+                  }}
                   accessibilityRole="button"
                   style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: _tc.primary }}
                 >

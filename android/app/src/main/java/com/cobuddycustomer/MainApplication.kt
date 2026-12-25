@@ -23,6 +23,7 @@ class MainApplication : Application(), ReactApplication {
           add(CoBuddyBiometricPackage())
           add(CoBuddySystemUiPackage())
           add(CoBuddyLivenessCameraPackage())
+          add(CoBuddyRazorpayPackage())
         },
     )
   }

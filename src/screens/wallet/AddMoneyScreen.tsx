@@ -10,7 +10,7 @@ import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useAdminValues } from '../../config/adminValues';
 import { paymentApi, walletApi } from '../../services/api';
-import { resolveCheckoutUrl } from '../../services/api/payment.api';
+import { openInAppRazorpayCheckout } from '../../services/nativeRazorpayCheckout';
 import { useAuthStore } from '../../store/slices/authStore';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { RootStackParamList } from '../../types/navigation';
@@ -130,15 +130,48 @@ export const AddMoneyScreen = () => {
       setPendingTopupOrderId(order.orderId);
 
 
-      const checkoutUrl = resolveCheckoutUrl(order.checkoutPath);
-      if (!checkoutUrl) {
-        throw new Error('Checkout gateway URL is unavailable.');
-      }
-      await Linking.openURL(checkoutUrl);
-      Alert.alert(
-        order.isTestMode ? 'Test Checkout Opened (No Real Charge)' : 'Checkout Opened',
-        'Complete payment in Razorpay Checkout. Return here afterward and your wallet balance will update automatically once verified.',
+      const authUser = useAuthStore.getState().user;
+      const outcome = await openInAppRazorpayCheckout(
+        {
+          orderId: order.orderId,
+          amount: order.amount,
+          currency: order.currency,
+          keyId: order.keyId,
+          isTestMode: order.isTestMode,
+          checkoutPath: order.checkoutPath,
+          description: order.isTestMode ? 'CoBuddy Credits (TEST MODE)' : 'CoBuddy Credits Top-up',
+        },
+        {
+          description: order.isTestMode ? 'CoBuddy Credits (TEST MODE)' : 'CoBuddy Credits Top-up',
+          prefill: { name: authUser?.name, phone: authUser?.phone, email: authUser?.email },
+          notes: { purpose: 'wallet_topup' },
+        },
       );
+      if (outcome.status === 'success') {
+        const verified = await paymentApi.verifyWalletTopup({
+          ...outcome.payload,
+          amount: val,
+        });
+        setPendingTopupOrderId(null);
+        if (pendingTopupKey) await AsyncStorage.removeItem(pendingTopupKey).catch(() => {});
+        if (typeof verified?.balance === 'number') {
+          setCurrentBalance(verified.balance);
+        }
+        Alert.alert(
+          order.isTestMode ? 'Credits Added (Test Mode)' : 'Top-up Successful',
+          `₹${val} has been verified and credited to your CoBuddy Credits.`,
+        );
+      } else if (outcome.status === 'failed') {
+        await paymentApi.markOrderFailed(order.orderId, outcome.reason).catch(() => {});
+        Alert.alert('Top-up Failed', outcome.reason || 'Payment was not completed.');
+      } else if (outcome.status === 'cancelled') {
+        Alert.alert('Checkout Closed', 'Top-up checkout was cancelled before payment completed.');
+      } else if (outcome.status === 'opened_browser') {
+        Alert.alert(
+          order.isTestMode ? 'Test Checkout Opened (No Real Charge)' : 'Checkout Opened',
+          'Complete payment in Razorpay Checkout. Return here afterward and your wallet balance will update automatically once verified.',
+        );
+      }
     } catch (e: any) {
       Alert.alert(
         'Top-up Failed',

@@ -152,3 +152,19 @@ export const verifyTipPayment = async (
   const res = await apiClient.post('/payments/tip/verify', data);
   return res.data;
 };
+
+// ─── Verify session extension payment ─────────────────────────────────────────
+export const verifyExtensionPayment = async (
+  data: PaymentVerificationData,
+): Promise<{
+  message: string;
+  extensionId: string;
+  paymentId: string;
+  orderId: string;
+  amount: number;
+  isTestMode?: boolean;
+  duplicate?: boolean;
+}> => {
+  const res = await apiClient.post('/payments/extension/verify', data);
+  return res.data;
+};

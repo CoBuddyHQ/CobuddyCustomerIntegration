@@ -27,7 +27,9 @@ import { chatSocketService } from '../../services/socket/chatSocket.service';
 import { LiveBookingMapCard } from '../../components/map/LiveBookingMapCard';
 import { theme } from '../../theme';
 import { sessionApi as liveSessions, walletApi } from '../../services/api';
-import { resolveCheckoutUrl } from '../../services/api/payment.api';
+import { markOrderFailed, resolveCheckoutUrl, verifyExtensionPayment } from '../../services/api/payment.api';
+import { openInAppRazorpayCheckout } from '../../services/nativeRazorpayCheckout';
+import { useAuthStore } from '../../store/slices/authStore';
 import { DeviceCoordinates, startDeviceLocationWatch } from '../../services/deviceLocation';
 import { isConfirmedTerminalSession } from '../../utils/sessionTerminalStatus';
 import {
@@ -493,12 +495,47 @@ export const ActiveSessionScreen = () => {
         Alert.alert('Session Extended!', `Added +${activeExtension.extraMinutes} min. Both timers are now synced.`);
         return;
       }
-      if (res.order?.checkoutPath) {
+      if (res.order?.orderId || res.order?.checkoutPath) {
         const url = resolveCheckoutUrl(res.order.checkoutPath);
-        if (!url) throw new Error('Razorpay Checkout URL unavailable.');
         setActiveExtension(res.extension);
         setExtCheckoutUrl(url);
-        await Linking.openURL(url);
+        const authUser = useAuthStore.getState().user;
+        const outcome = await openInAppRazorpayCheckout(
+          {
+            orderId: res.order.orderId,
+            amount: res.order.amount,
+            currency: res.order.currency,
+            keyId: res.order.keyId,
+            isTestMode: res.order.isTestMode,
+            checkoutPath: res.order.checkoutPath,
+            description: `Session extension (+${activeExtension.extraMinutes} min)`,
+          },
+          {
+            description: `Session extension (+${activeExtension.extraMinutes} min)`,
+            prefill: { name: authUser?.name, phone: authUser?.phone, email: authUser?.email },
+            notes: {
+              bookingId: sessionData.bookingId || '',
+              extensionId: activeExtension.id,
+            },
+          },
+        );
+        if (outcome.status === 'success') {
+          await verifyExtensionPayment(outcome.payload);
+          setActiveExtension(null);
+          setExtCheckoutUrl(null);
+          await refreshExtensions();
+          Alert.alert('Session Extended!', `Added +${activeExtension.extraMinutes} min. Both timers are now synced.`);
+        } else if (outcome.status === 'failed') {
+          await markOrderFailed(res.order.orderId, outcome.reason).catch(() => {});
+          Alert.alert('Payment Not Completed', outcome.reason || 'Your original session end time remains unchanged.');
+          void refreshExtensions();
+        } else if (outcome.status === 'cancelled') {
+          Alert.alert('Checkout Closed', 'Your original session end time remains unchanged. Tap Pay to retry.');
+          void refreshExtensions();
+        } else if (outcome.status === 'external_wallet') {
+          Alert.alert('Complete in Wallet App', `Finish payment in ${outcome.wallet}, then tap Refresh Status.`);
+          void refreshExtensions();
+        }
       }
     } catch (e: any) {
       Alert.alert(
@@ -1046,7 +1083,7 @@ export const ActiveSessionScreen = () => {
                   {extCheckoutUrl && (
                     <TouchableOpacity
                       style={{ width: '100%', minHeight: 44, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: _tc.primary, alignItems: 'center', justifyContent: 'center' }}
-                      onPress={() => { void Linking.openURL(extCheckoutUrl); }}
+                      onPress={() => { void handlePayExtension('razorpay'); }}
                       accessibilityRole="button"
                     >
                       <Text numberOfLines={1} style={{ color: _tc.onPrimary, fontWeight: '700', fontSize: 14 }}>Open Checkout</Text>

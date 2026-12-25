@@ -151,6 +151,8 @@ dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
     implementation("androidx.biometric:biometric:1.1.0")
+    // Official Razorpay Android SDK for in-app checkout + native UPI intent (PhonePe/Paytm/GPay)
+    implementation("com.razorpay:checkout:1.6.41")
 
     // In-app front-camera selfie & real-time face landmark liveness guidance
     // CameraX 1.4.2 ships 16KB-aligned libimage_processing_util_jni.so
