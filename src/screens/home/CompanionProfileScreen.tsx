@@ -606,6 +606,31 @@ export const CompanionProfileScreen = ({
                 </View>
               )}
 
+              {!profile.isBookable && (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    marginTop: 8,
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: 12,
+                    backgroundColor: _tc.warningSubtle,
+                    borderWidth: 1,
+                    borderColor: _tc.warning,
+                  }}
+                  accessibilityRole="alert"
+                >
+                  <Icon name="clock-alert-outline" size={16} color={_tc.warning} />
+                  <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: _tc.textPrimary }}>
+                    {profile.unavailableReason === 'vacation_mode'
+                      ? 'Companion is currently on vacation and unavailable for new bookings.'
+                      : 'Companion currently unavailable. New bookings are paused while offline.'}
+                  </Text>
+                </View>
+              )}
+
               <View style={styles.metaRow}>
                 {Boolean(profile.pronouns) && (
                   <Text style={[styles.heroSubtitle, styles.pronouns]}>{profile.pronouns}</Text>
@@ -1136,21 +1161,23 @@ export const CompanionProfileScreen = ({
           style={[
             styles.requestBtn,
             styles.footerRequestBtn,
-            !profile.hasBookableRates && styles.requestBtnDisabled,
+            (!profile.hasBookableRates || !profile.isBookable) && styles.requestBtnDisabled,
           ]}
-          disabled={!profile.hasBookableRates}
+          disabled={!profile.hasBookableRates || !profile.isBookable}
           onPress={handleRequestBooking}
           accessibilityRole="button"
-          accessibilityState={{ disabled: !profile.hasBookableRates }}
+          accessibilityState={{ disabled: !profile.hasBookableRates || !profile.isBookable }}
           accessibilityLabel={t('a11yRequestBooking', 'Request Booking')}
         >
           <Text
             style={[
               styles.requestBtnText,
-              !profile.hasBookableRates && styles.requestBtnTextDisabled,
+              (!profile.hasBookableRates || !profile.isBookable) && styles.requestBtnTextDisabled,
             ]}
           >
-            {t('btn_request', 'Request Booking')}
+            {!profile.isBookable
+              ? 'Unavailable'
+              : t('btn_request', 'Request Booking')}
           </Text>
         </TouchableOpacity>
       </View>
