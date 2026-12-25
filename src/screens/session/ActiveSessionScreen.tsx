@@ -562,6 +562,13 @@ export const ActiveSessionScreen = () => {
           } finally {
             extVerifyLockRef.current = false;
           }
+        } else if (outcome.status === 'checking') {
+          setExtAwaitingVerification(true);
+          Alert.alert(
+            'Checking Payment Status',
+            outcome.reason || 'Do not pay again. Checking server confirmation; original timer stays unchanged until verified.',
+          );
+          void refreshExtensions();
         } else if (outcome.status === 'failed') {
           await markOrderFailed(res.order.orderId, outcome.reason).catch(() => {});
           Alert.alert('Payment Not Completed', outcome.reason || 'Your original session end time remains unchanged.');

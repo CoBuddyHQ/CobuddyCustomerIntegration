@@ -26,7 +26,21 @@ export type InAppCheckoutOutcome =
   | { status: 'success'; payload: RazorpayNativeSuccess }
   | { status: 'cancelled'; reason: string }
   | { status: 'failed'; reason: string }
+  | { status: 'checking'; reason: string }
   | { status: 'external_wallet'; wallet: string };
+
+/**
+ * Stable synthetic contact used ONLY for Razorpay Test Mode (`rzp_test_`) orders.
+ * Prevents Checkout from repeatedly asking for phone/email during sandbox QA while
+ * guaranteeing zero real customer PII, zero real OTPs, and zero real debits.
+ */
+export const SANDBOX_TEST_PREFILL = Object.freeze({
+  name: 'KoBuddy Sandbox',
+  contact: '+919000090000',
+  email: 'sandbox-qa@example.com',
+});
+
+export const DEFAULT_CHECKOUT_TIMEOUT_MS = 180_000;
 
 interface NativeCoBuddyRazorpay {
   openCheckout: (options: Record<string, any>) => Promise<{
@@ -35,6 +49,7 @@ interface NativeCoBuddyRazorpay {
     razorpay_signature?: string;
     external_wallet?: string;
   }>;
+  resetStaleCheckout?: (maxAgeMs: number) => Promise<boolean>;
 }
 
 function getNativeModule(): NativeCoBuddyRazorpay | null {
@@ -47,13 +62,18 @@ export function isNativeInAppCheckoutAvailable(): boolean {
   return getNativeModule() !== null;
 }
 
-/** Normalize Indian phone numbers for Razorpay prefill (digits only, last 10 for +91). */
-function normalizeContact(phone?: string | null): string | undefined {
+/**
+ * Normalize phone numbers to E.164 format (`+91XXXXXXXXXX` for Indian 10-digit numbers)
+ * per Razorpay official `prefill.contact` documentation.
+ */
+export function normalizeContactE164(phone?: string | null): string | undefined {
   if (!phone) return undefined;
-  const digits = String(phone).replace(/\D+/g, '');
-  if (digits.length === 10) return digits;
-  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
-  return digits.length >= 8 && digits.length <= 15 ? digits : undefined;
+  const trimmed = String(phone).trim();
+  const digits = trimmed.replace(/\D+/g, '');
+  if (digits.length === 10) return `+91${digits}`;
+  if (digits.length === 12 && digits.startsWith('91')) return `+${digits}`;
+  if (trimmed.startsWith('+') && digits.length >= 8 && digits.length <= 15) return `+${digits}`;
+  return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : undefined;
 }
 
 export function buildRazorpayCheckoutOptions(
@@ -67,11 +87,17 @@ export function buildRazorpayCheckoutOptions(
   const isTestMode = Boolean(
     order.isTestMode || String(order.keyId || '').startsWith('rzp_test_'),
   );
-  // Privacy rule: NEVER send real customer name/phone/email to Razorpay Test Mode.
+  // Privacy & UX:
+  // - TEST MODE (`rzp_test_`): stable synthetic sandbox contact (zero real PII, no repeated input prompt).
+  // - LIVE MODE (`rzp_live_`): validated E.164 account phone + editable saved name/email (never locked readonly).
   const prefill: Record<string, string> = {};
-  if (!isTestMode) {
+  if (isTestMode) {
+    prefill.name = SANDBOX_TEST_PREFILL.name;
+    prefill.contact = SANDBOX_TEST_PREFILL.contact;
+    prefill.email = SANDBOX_TEST_PREFILL.email;
+  } else {
     const cleanName = options.prefill?.name?.trim();
-    const cleanContact = normalizeContact(options.prefill?.phone);
+    const cleanContact = normalizeContactE164(options.prefill?.phone);
     const cleanEmail = options.prefill?.email?.trim();
     if (cleanName) prefill.name = cleanName;
     if (cleanContact) prefill.contact = cleanContact;
@@ -90,16 +116,13 @@ export function buildRazorpayCheckoutOptions(
       paymentMode: isTestMode ? 'TEST' : 'LIVE',
       ...(options.notes || {}),
     },
-    method: {
-      upi: true,
-      card: true,
-      netbanking: true,
-      wallet: false,
-      emi: false,
-      paylater: false,
-    },
+    // NOTE: Standard Checkout expects `method` as a string (not a boolean map).
+    // Leave payment method selection to Razorpay Checkout defaults to prevent
+    // undocumented-option failures ("Something went wrong") in sandbox and live.
     theme: { color: '#D4AF37' },
-    retry: { enabled: true, max_count: 3 },
+    // Disable in-SDK auto-retry loops so KoBuddy checks authoritative server status
+    // before offering a single explicit retry (prevents duplicate captures & stuck UI).
+    retry: { enabled: false },
   };
 }
 
@@ -107,6 +130,8 @@ export function buildRazorpayCheckoutOptions(
  * Opens official Razorpay Checkout natively INSIDE the KoBuddy app (Flipkart/JioMart style),
  * supporting native UPI app intents (PhonePe / Paytm / GPay / BHIM) with automatic return.
  * Fail-closed: NEVER falls back to an external browser (Chrome/WebView Browser Tester).
+ * Guarantees finite settlement: if no SDK callback returns within `timeoutMs`, returns
+ * `status: 'checking'` (NOT `'failed'`) so the screen reconciles server-side instead of hanging.
  */
 export async function openInAppRazorpayCheckout(
   order: InAppCheckoutOrder,
@@ -114,6 +139,7 @@ export async function openInAppRazorpayCheckout(
     description?: string;
     prefill?: InAppCheckoutUserPrefill;
     notes?: Record<string, string>;
+    timeoutMs?: number;
   } = {},
 ): Promise<InAppCheckoutOutcome> {
   const nativeMod = getNativeModule();
@@ -123,15 +149,35 @@ export async function openInAppRazorpayCheckout(
       reason: 'In-app Razorpay Checkout is unavailable in this build. Please update the app.',
     };
   }
-  if (!order.keyId || !order.orderId) {
+  const amountPaise = Math.round(Number(order.amount));
+  if (!order.keyId || !order.orderId || !Number.isFinite(amountPaise) || amountPaise <= 0) {
     return {
       status: 'failed',
       reason: 'Payment order is missing required Razorpay checkout details. Please retry.',
     };
   }
+  const timeoutMs =
+    typeof options.timeoutMs === 'number' && options.timeoutMs > 0
+      ? options.timeoutMs
+      : DEFAULT_CHECKOUT_TIMEOUT_MS;
+
+  let timer: ReturnType<typeof setTimeout> | null = null;
   try {
     const rzpOptions = buildRazorpayCheckoutOptions(order, options);
-    const res = await nativeMod.openCheckout(rzpOptions);
+    const timeoutPromise = new Promise<{ __timedOut: true }>((resolve) => {
+      timer = setTimeout(() => resolve({ __timedOut: true }), timeoutMs);
+    });
+    const res: any = await Promise.race([
+      nativeMod.openCheckout(rzpOptions),
+      timeoutPromise,
+    ]);
+    if (res?.__timedOut) {
+      nativeMod.resetStaleCheckout?.(timeoutMs)?.catch?.(() => {});
+      return {
+        status: 'checking',
+        reason: 'Payment response timed out locally. Checking payment status with our server — do not pay again.',
+      };
+    }
     if (res?.external_wallet) {
       return { status: 'external_wallet', wallet: res.external_wallet };
     }
@@ -150,8 +196,8 @@ export async function openInAppRazorpayCheckout(
       };
     }
     return {
-      status: 'failed',
-      reason: 'Incomplete payment response received. Check payment status before retrying.',
+      status: 'checking',
+      reason: 'Incomplete payment response received. Checking payment status with our server before retrying.',
     };
   } catch (err: any) {
     const code = String(err?.code || '');
@@ -159,6 +205,18 @@ export async function openInAppRazorpayCheckout(
     if (code === 'E_RAZORPAY_CANCELLED') {
       return { status: 'cancelled', reason: msg };
     }
+    if (
+      code === 'E_INCOMPLETE_RESULT' ||
+      code === 'E_INCOMPLETE_SIGNATURE' ||
+      code === 'E_RESULT_ERROR' ||
+      code === 'E_HOST_DESTROYED' ||
+      code === 'E_ORDER_MISMATCH' ||
+      code === 'E_CHECKOUT_BUSY'
+    ) {
+      return { status: 'checking', reason: msg };
+    }
     return { status: 'failed', reason: msg };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }

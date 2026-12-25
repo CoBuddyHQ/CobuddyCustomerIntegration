@@ -2,7 +2,9 @@ import { Linking, NativeModules, Platform } from 'react-native';
 import {
   buildRazorpayCheckoutOptions,
   isNativeInAppCheckoutAvailable,
+  normalizeContactE164,
   openInAppRazorpayCheckout,
+  SANDBOX_TEST_PREFILL,
 } from '../services/nativeRazorpayCheckout';
 
 describe('In-app native Razorpay Checkout helper', () => {
@@ -15,7 +17,11 @@ describe('In-app native Razorpay Checkout helper', () => {
     jest.restoreAllMocks();
   });
 
-  it('omits real contact prefill in Test Mode and includes normalized prefill in Live Mode only', () => {
+  it('uses stable synthetic prefill in Test Mode, E.164 editable prefill in Live Mode, removes method map, and disables in-SDK retry', () => {
+    expect(normalizeContactE164('8435892398')).toBe('+918435892398');
+    expect(normalizeContactE164('+91 84358 92398')).toBe('+918435892398');
+    expect(normalizeContactE164('918435892398')).toBe('+918435892398');
+
     const testOpts = buildRazorpayCheckoutOptions(
       {
         orderId: 'order_test_1',
@@ -33,7 +39,10 @@ describe('In-app native Razorpay Checkout helper', () => {
 
     expect(testOpts.amount).toBe(132900);
     expect(testOpts.name).toBe('KoBuddy (TEST MODE)');
-    expect(testOpts.prefill).toBeUndefined();
+    expect(testOpts.prefill).toEqual(SANDBOX_TEST_PREFILL);
+    expect(testOpts.method).toBeUndefined();
+    expect(testOpts.retry).toEqual({ enabled: false });
+    expect(testOpts.readonly).toBeUndefined();
     expect(JSON.stringify(testOpts)).not.toContain('8435892398');
     expect(JSON.stringify(testOpts)).not.toContain('real@example.com');
     expect(JSON.stringify(testOpts)).not.toMatch(/secret/i);
@@ -52,11 +61,42 @@ describe('In-app native Razorpay Checkout helper', () => {
       },
     );
     expect(liveOpts.name).toBe('KoBuddy');
+    expect(liveOpts.method).toBeUndefined();
+    expect(liveOpts.retry).toEqual({ enabled: false });
+    expect(liveOpts.readonly).toBeUndefined();
     expect(liveOpts.prefill).toEqual({
       name: 'Avinash',
-      contact: '8435892398',
+      contact: '+918435892398',
       email: 'real@example.com',
     });
+  });
+
+  it('transitions hanging or ambiguous native callbacks to checking status (never stuck loading or failed)', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    const resetStaleCheckout = jest.fn().mockResolvedValue(true);
+    const openCheckout = jest.fn();
+    NativeModules.CoBuddyRazorpay = { openCheckout, resetStaleCheckout };
+
+    // Hanging native promise hits finite timeout -> returns 'checking' and clears stale native promise
+    openCheckout.mockImplementationOnce(() => new Promise(() => {}));
+    const timedOut = await openInAppRazorpayCheckout(
+      { orderId: 'order_hang_1', amount: 159600, keyId: 'rzp_test_123', isTestMode: true },
+      { timeoutMs: 25 },
+    );
+    expect(timedOut.status).toBe('checking');
+    expect(resetStaleCheckout).toHaveBeenCalledWith(25);
+
+    // Ambiguous lifecycle/result error codes must trigger status reconciliation, not retry-as-failed
+    for (const code of ['E_INCOMPLETE_RESULT', 'E_HOST_DESTROYED', 'E_ORDER_MISMATCH', 'E_CHECKOUT_BUSY', 'E_RESULT_ERROR']) {
+      openCheckout.mockRejectedValueOnce({ code, message: `Err ${code}` });
+      const res = await openInAppRazorpayCheckout({
+        orderId: 'order_amb_1',
+        amount: 159600,
+        keyId: 'rzp_test_123',
+        isTestMode: true,
+      });
+      expect(res.status).toBe('checking');
+    }
   });
 
   it('opens native Android checkout without launching external browser and maps success/cancel/error', async () => {

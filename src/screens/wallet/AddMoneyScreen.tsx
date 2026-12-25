@@ -204,6 +204,19 @@ export const AddMoneyScreen = () => {
         } finally {
           verifyTopupLockRef.current = false;
         }
+      } else if (outcome.status === 'checking') {
+        if (pendingTopupKey) {
+          await AsyncStorage.setItem(
+            pendingTopupKey,
+            JSON.stringify({ orderId: order.orderId, amount: val, awaitingVerification: true, updatedAt: Date.now() }),
+          ).catch(() => {});
+        }
+        setAwaitingVerification(true);
+        Alert.alert(
+          'Checking Payment Status',
+          outcome.reason || 'Do not pay again. Checking authoritative server confirmation.',
+        );
+        void checkPendingTopup();
       } else if (outcome.status === 'failed') {
         await paymentApi.markOrderFailed(order.orderId, outcome.reason).catch(() => {});
         Alert.alert('Top-up Failed', outcome.reason || 'Payment was not completed.');
@@ -211,6 +224,12 @@ export const AddMoneyScreen = () => {
       } else if (outcome.status === 'cancelled') {
         Alert.alert('Checkout Closed', 'Top-up checkout was cancelled before payment completed.');
       } else if (outcome.status === 'external_wallet') {
+        if (pendingTopupKey) {
+          await AsyncStorage.setItem(
+            pendingTopupKey,
+            JSON.stringify({ orderId: order.orderId, amount: val, awaitingVerification: true, updatedAt: Date.now() }),
+          ).catch(() => {});
+        }
         setAwaitingVerification(true);
         Alert.alert('Complete in Wallet App', `Finish payment in ${outcome.wallet}, then refresh your balance.`);
       }

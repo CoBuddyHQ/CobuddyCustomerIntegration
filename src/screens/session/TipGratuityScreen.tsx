@@ -164,6 +164,13 @@ export const TipGratuityScreen = () => {
         } finally {
           tipVerifyLockRef.current = false;
         }
+      } else if (outcome.status === 'checking') {
+        setAwaitingVerification(true);
+        Alert.alert(
+          'Checking Payment Status',
+          outcome.reason || 'Do not pay again. Checking authoritative server confirmation.',
+        );
+        void checkPendingTipOrder();
       } else if (outcome.status === 'failed') {
         await paymentApi.markOrderFailed(order.orderId, outcome.reason).catch(() => {});
         Alert.alert('Tip Payment Failed', outcome.reason || 'No charge was completed.');

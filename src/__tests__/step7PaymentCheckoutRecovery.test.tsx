@@ -464,4 +464,85 @@ describe('Step 7: PaymentScreen real checkout, double-tap guard & reopen recover
       }
     }
   });
+
+  it('clears loading spinner and transitions to checking status when native checkout returns E_HOST_DESTROYED', async () => {
+    jest
+      .spyOn(bookingApi, 'getBooking')
+      .mockResolvedValue({
+        id: 'bk-pay-1',
+        bookingRef: 'CB-NZFFFAMZ',
+        companionId: 'comp-1',
+        companionName: 'QA Buddy',
+        activityName: 'Coffee',
+        status: 'accepted',
+        paymentStatus: 'pending',
+        totalAmount: 1596,
+        pricing: { durationHours: 1, baseRate: 1200, baseTotal: 1200, platformFee: 180, taxAmount: 216, totalAmount: 1596 },
+      } as any);
+
+    jest.spyOn(paymentApi, 'getLatestBookingOrder').mockResolvedValue({
+      bookingId: 'bk-pay-1',
+      bookingStatus: 'accepted',
+      paymentStatus: 'pending',
+      totalAmount: 1596,
+      order: null,
+    });
+    const getOrderStatusSpy = jest.spyOn(paymentApi, 'getOrderStatus').mockResolvedValue({
+      orderId: 'order_1596_host',
+      status: 'created',
+      bookingId: 'bk-pay-1',
+      amount: 1596,
+      providerPending: true,
+    });
+    jest.spyOn(paymentApi, 'createBookingOrder').mockResolvedValue({
+      orderId: 'order_1596_host',
+      amount: 159600,
+      currency: 'INR',
+      keyId: 'rzp_test_key',
+      isTestMode: true,
+    });
+    const markFailedSpy = jest.spyOn(paymentApi, 'markOrderFailed');
+
+    const { NativeModules, Platform } = require('react-native');
+    const originalOS = Platform.OS;
+    const originalNativeRzp = NativeModules.CoBuddyRazorpay;
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    const openCheckoutMock = jest.fn().mockRejectedValueOnce({ code: 'E_HOST_DESTROYED', message: 'Activity recreated' });
+    NativeModules.CoBuddyRazorpay = { openCheckout: openCheckoutMock };
+
+    let tree!: renderer.ReactTestRenderer;
+    try {
+      await act(async () => {
+        tree = renderer.create(<PaymentScreen />);
+        await flushPromises();
+      });
+
+      const payBtn = tree.root.find(
+        (n) => typeof n.props?.onPress === 'function' && /Pay Now\s+₹/i.test(String(n.props.accessibilityLabel || '')),
+      );
+      await act(async () => {
+        await payBtn.props.onPress();
+        await flushPromises();
+      });
+
+      expect(openCheckoutMock).toHaveBeenCalledTimes(1);
+      expect(getOrderStatusSpy).toHaveBeenCalledWith('order_1596_host');
+      expect(markFailedSpy).not.toHaveBeenCalled();
+      const txt = extractText(tree.toJSON());
+      expect(txt).toContain('Payment received — checking confirmation');
+      expect(txt).toContain('Checking Confirmation…');
+      expect(txt).not.toContain('Retry Pay');
+      expect(txt).not.toContain('Cancel Attempt');
+      const saved = await AsyncStorage.getItem('payment_pending_cust-pay-1_bk-pay-1');
+      expect(JSON.parse(saved as string)).toMatchObject({ orderId: 'order_1596_host', awaitingVerification: true });
+    } finally {
+      Object.defineProperty(Platform, 'OS', { value: originalOS, configurable: true });
+      NativeModules.CoBuddyRazorpay = originalNativeRzp;
+      if (tree) {
+        await act(async () => {
+          tree.unmount();
+        });
+      }
+    }
+  });
 });

@@ -375,6 +375,23 @@ export const PaymentScreen: React.FC = () => {
 
       if (outcome.status === 'success') {
         await verifyCapturedBookingOutcome(order.orderId, outcome.payload, Boolean(order.isTestMode));
+      } else if (outcome.status === 'checking') {
+        if (pendingKey) {
+          await AsyncStorage.setItem(
+            pendingKey,
+            JSON.stringify({
+              orderId: order.orderId,
+              bookingId,
+              amount: currentServerTotal,
+              awaitingVerification: true,
+              isTestMode: Boolean(order.isTestMode),
+              updatedAt: Date.now(),
+            }),
+          ).catch(() => {});
+        }
+        setAwaitingVerification(true);
+        setPaymentError(null);
+        await syncAuthoritativePaymentState(false);
       } else if (outcome.status === 'failed') {
         await markOrderFailed(order.orderId, outcome.reason).catch(() => {});
         setPaymentError(outcome.reason || 'Payment was not completed. Please retry.');
@@ -382,6 +399,19 @@ export const PaymentScreen: React.FC = () => {
       } else if (outcome.status === 'cancelled') {
         setPaymentError('Checkout closed before payment completed. Tap Pay to continue.');
       } else if (outcome.status === 'external_wallet') {
+        if (pendingKey) {
+          await AsyncStorage.setItem(
+            pendingKey,
+            JSON.stringify({
+              orderId: order.orderId,
+              bookingId,
+              amount: currentServerTotal,
+              awaitingVerification: true,
+              isTestMode: Boolean(order.isTestMode),
+              updatedAt: Date.now(),
+            }),
+          ).catch(() => {});
+        }
         setAwaitingVerification(true);
         setPaymentError(`Complete payment in ${outcome.wallet}, then tap Check Payment Status.`);
       }
@@ -851,9 +881,11 @@ export const PaymentScreen: React.FC = () => {
               </TouchableOpacity>
               {activeOrderSnapshot && !PAYMENT_TEST_MODE ? (
                 <TouchableOpacity
+                  disabled={isProcessing}
                   onPress={() => {
                     void (async () => {
-                      if (isProcessing || verifyLockRef.current || awaitingVerification || reconciliationPending) return;
+                      if (isProcessing || payLockRef.current || verifyLockRef.current || awaitingVerification || reconciliationPending) return;
+                      payLockRef.current = true;
                       setIsProcessing(true);
                       setPaymentError(null);
                       try {
@@ -869,6 +901,26 @@ export const PaymentScreen: React.FC = () => {
                             outcome.payload,
                             Boolean(activeOrderSnapshot.isTestMode),
                           );
+                        } else if (outcome.status === 'checking' || outcome.status === 'external_wallet') {
+                          if (pendingKey) {
+                            await AsyncStorage.setItem(
+                              pendingKey,
+                              JSON.stringify({
+                                orderId: activeOrderSnapshot.orderId,
+                                bookingId,
+                                awaitingVerification: true,
+                                isTestMode: Boolean(activeOrderSnapshot.isTestMode),
+                                updatedAt: Date.now(),
+                              }),
+                            ).catch(() => {});
+                          }
+                          setAwaitingVerification(true);
+                          setPaymentError(
+                            outcome.status === 'external_wallet'
+                              ? `Complete payment in ${outcome.wallet}, then tap Refresh Status.`
+                              : null,
+                          );
+                          await syncAuthoritativePaymentState(false);
                         } else if (outcome.status === 'failed') {
                           await markOrderFailed(activeOrderSnapshot.orderId, outcome.reason).catch(() => {});
                           setPaymentError(outcome.reason);
@@ -881,20 +933,22 @@ export const PaymentScreen: React.FC = () => {
                           setPaymentError(e?.response?.data?.message || e?.message || 'Could not reopen checkout.');
                         }
                       } finally {
+                        payLockRef.current = false;
                         if (isMountedRef.current) setIsProcessing(false);
                       }
                     })();
                   }}
                   accessibilityRole="button"
-                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: _tc.primary }}
+                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: _tc.primary, opacity: isProcessing ? 0.5 : 1 }}
                 >
                   <Text style={{ color: _tc.primary, fontWeight: '700', fontSize: 12 }}>Reopen Checkout</Text>
                 </TouchableOpacity>
               ) : null}
               <TouchableOpacity
+                disabled={isProcessing}
                 onPress={() => void handleCancelAttempt()}
                 accessibilityRole="button"
-                style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: _tc.error }}
+                style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: _tc.error, opacity: isProcessing ? 0.5 : 1 }}
               >
                 <Text style={{ color: _tc.error, fontWeight: '700', fontSize: 12 }}>Cancel Attempt</Text>
               </TouchableOpacity>

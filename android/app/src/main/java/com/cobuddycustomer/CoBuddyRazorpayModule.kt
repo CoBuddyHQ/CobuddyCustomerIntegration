@@ -42,6 +42,7 @@ class CoBuddyRazorpayModule(
   private val lock = Any()
   private var pendingPromise: Promise? = null
   private var lastOrderId: String? = null
+  private var pendingStartedAtMs: Long = 0L
   private var handledResultForCurrentCheckout = false
 
   init {
@@ -59,6 +60,36 @@ class CoBuddyRazorpayModule(
   @ReactMethod
   fun isAvailable(promise: Promise) {
     promise.resolve(true)
+  }
+
+  /**
+   * Releases a dangling native promise only after JS timeout has elapsed so a dropped
+   * Android activity callback cannot permanently lock Checkout with E_CHECKOUT_BUSY.
+   */
+  @ReactMethod
+  fun resetStaleCheckout(maxAgeMs: Double, promise: Promise) {
+    val threshold = if (maxAgeMs.isFinite() && maxAgeMs > 0) maxAgeMs.toLong() else 180_000L
+    val cleared = synchronized(lock) {
+      val current = pendingPromise
+      val elapsed = System.currentTimeMillis() - pendingStartedAtMs
+      if (current != null && pendingStartedAtMs > 0L && elapsed >= threshold) {
+        pendingPromise = null
+        lastOrderId = null
+        pendingStartedAtMs = 0L
+        handledResultForCurrentCheckout = false
+        current.reject(
+          "E_CHECKOUT_TIMEOUT",
+          "Checkout timed out waiting for result. Check payment status before retrying.",
+        )
+        true
+      } else {
+        false
+      }
+    }
+    if (cleared) {
+      Log.w(TAG, "Cleared stale pending checkout promise after timeout threshold=$threshold")
+    }
+    promise.resolve(cleared)
   }
 
   @ReactMethod
@@ -97,14 +128,24 @@ class CoBuddyRazorpayModule(
     synchronized(lock) {
       pendingPromise = promise
       lastOrderId = orderId
+      pendingStartedAtMs = System.currentTimeMillis()
       handledResultForCurrentCheckout = false
     }
+
+    val isTestKey = keyId.startsWith("rzp_test_")
+    val hasPrefill = optionsJson.has("prefill")
+    val hasMethodMap = optionsJson.opt("method") is JSONObject
+    Log.i(
+      TAG,
+      "Opening Checkout (isTest=$isTestKey, hasPrefill=$hasPrefill, hasMethodMap=$hasMethodMap, amount=${optionsJson.optLong("amount")}, orderPrefix=${orderId.take(10)})",
+    )
 
     activity.runOnUiThread {
       try {
         val intent = Intent(activity, CheckoutActivity::class.java).apply {
           putExtra("OPTIONS", optionsJson.toString())
           putExtra("FRAMEWORK", "react_native")
+          putExtra("DISABLE_FULL_SCREEN", false)
         }
         activity.startActivityForResult(intent, Checkout.RZP_REQUEST_CODE)
       } catch (e: Exception) {
@@ -263,6 +304,7 @@ class CoBuddyRazorpayModule(
       val current = pendingPromise
       pendingPromise = null
       lastOrderId = null
+      pendingStartedAtMs = 0L
       return current
     }
   }
