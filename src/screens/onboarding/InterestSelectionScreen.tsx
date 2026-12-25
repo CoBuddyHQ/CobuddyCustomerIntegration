@@ -18,6 +18,8 @@ import { profileApi } from '../../services/api';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { showApiError } from '../../utils/errorHandler';
 import { FlowTracker } from '../../services/flowTracker';
+import { returnToEditProfile, setEditProfilePickerResult } from '../../services/editProfilePickerBridge';
+import { useAuthStore } from '../../store/slices/authStore';
 import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 export const InterestSelectionScreen = () => {
@@ -76,11 +78,9 @@ export const InterestSelectionScreen = () => {
       setGlobalInterests(newInterests);
 
       if (isEditMode) {
-        navigation.navigate({
-          name: 'EditProfileScreen',
-          params: { updatedInterests: newInterests },
-          merge: true,
-        });
+        const currentUserId = useAuthStore.getState?.()?.user?.id ?? null;
+        setEditProfilePickerResult(currentUserId, { interests: newInterests });
+        returnToEditProfile(navigation);
       } else {
         navigation.navigate('SafetyTutorialScreen' as never);
       }

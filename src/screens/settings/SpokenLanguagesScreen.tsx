@@ -8,6 +8,8 @@ import { theme } from '../../theme';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useAdminValues } from '../../config/adminValues';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
+import { returnToEditProfile, setEditProfilePickerResult } from '../../services/editProfilePickerBridge';
+import { useAuthStore } from '../../store/slices/authStore';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
@@ -57,11 +59,12 @@ export const SpokenLanguagesScreen = () => {
           id => spokenList.find(l => l.id === id)?.label || id
       );
       
-      navigation.navigate({
-          name: 'EditProfileScreen',
-          params: { updatedLanguages: selectedLabels, updatedLangIds: Array.from(selected) },
-          merge: true,
-      } as any);
+      const currentUserId = useAuthStore.getState?.()?.user?.id ?? null;
+      setEditProfilePickerResult(currentUserId, {
+          languages: selectedLabels,
+          langIds: Array.from(selected),
+      });
+      returnToEditProfile(navigation);
   };
 
   return (

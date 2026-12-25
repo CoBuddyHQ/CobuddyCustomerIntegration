@@ -22,8 +22,10 @@ import { queryClient } from '../../services/serverState/queryClient';
 import { useBookingStore } from './bookingStore';
 import { useSafetyStore } from './safetyStore';
 import { useUserPreferencesStore } from './userPreferencesStore';
+import { clearEditProfilePickerResult } from '../../services/editProfilePickerBridge';
 
 function resetCustomerSessionStores(): void {
+  clearEditProfilePickerResult();
   useBookingStore.getState().reset();
   useSafetyStore.getState().reset();
   useUserPreferencesStore.getState().reset();

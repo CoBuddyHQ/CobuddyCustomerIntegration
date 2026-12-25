@@ -10,6 +10,8 @@ import { useAdminValues } from '../../config/adminValues';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { mapsApi, type PlaceSuggestion } from '../../services/api/maps.api';
 import { getCurrentDeviceLocation } from '../../services/deviceLocation';
+import { returnToEditProfile, setEditProfilePickerResult } from '../../services/editProfilePickerBridge';
+import { useAuthStore } from '../../store/slices/authStore';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
@@ -21,6 +23,7 @@ export const LocationSelectionScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
   const admin = useAdminValues();
+  const currentUserId = useAuthStore((s) => s.user?.id ?? null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLocating, setIsLocating] = useState(false);
   const [placeSuggestions, setPlaceSuggestions] = useState<PlaceSuggestion[]>([]);
@@ -44,6 +47,8 @@ export const LocationSelectionScreen = () => {
     () =>
       admin.cities.map((c) => ({
         id: c.id,
+        cityId: c.id,
+        cityName: c.name,
         mainText: c.name,
         subText: c.state ? `${c.state}, India` : 'Active CoBuddy City',
         icon: 'map-marker-outline',
@@ -53,26 +58,78 @@ export const LocationSelectionScreen = () => {
 
   const areaItems = React.useMemo(() => {
     const cityById = new Map(admin.cities.map((c) => [c.id, c.name]));
-    return admin.areas.map((a) => ({
-      id: `area-${a.id}`,
-      mainText: `${a.name}${a.cityId && cityById.get(a.cityId) ? `, ${cityById.get(a.cityId)}` : ''}`,
-      subText: (a.cityId && cityById.get(a.cityId)) || 'Service Area',
-      icon: 'map-marker-radius-outline',
-    }));
+    return admin.areas
+      .filter((a) => Boolean(a.cityId && cityById.get(a.cityId)))
+      .map((a) => {
+        const parentCity = cityById.get(a.cityId!)!;
+        return {
+          id: `area-${a.id}`,
+          cityId: a.cityId!,
+          cityName: parentCity,
+          mainText: `${a.name}, ${parentCity}`,
+          subText: parentCity,
+          icon: 'map-marker-radius-outline',
+        };
+      });
   }, [admin.cities, admin.areas]);
+
+  const isCoordinateString = (val: string) =>
+    /^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/.test(val);
+
+  const resolveCityFromPlace = React.useCallback(
+    (item: PlaceSuggestion): { cityName: string; cityId?: string } | null => {
+      const haystack = [item.title, item.subtitle, item.description]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      const matched = admin.cities.find((c) => haystack.includes(c.name.toLowerCase()));
+      if (matched) return { cityName: matched.name, cityId: matched.id };
+      return null;
+    },
+    [admin.cities],
+  );
 
   const filteredMatches = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
-    const places = placeSuggestions.map((item) => ({
-      id: `gp-${item.placeId}`,
-      mainText: item.title || item.description,
-      subText: item.subtitle || (quotaFallback ? 'Local match' : 'Google Places (Demo)'),
-      icon: 'map-marker-check-outline',
-    }));
-    const locals = [...cityItems, ...areaItems].filter((item) => item.mainText.toLowerCase().includes(q) || item.subText.toLowerCase().includes(q));
-    return [...places, ...locals];
-  }, [searchQuery, placeSuggestions, quotaFallback, cityItems, areaItems]);
+    const places = placeSuggestions
+      .map((item) => {
+        const resolved = resolveCityFromPlace(item);
+        if (!resolved) return null;
+        return {
+          id: `gp-${item.placeId}`,
+          cityId: resolved.cityId,
+          cityName: resolved.cityName,
+          mainText: resolved.cityName,
+          subText: item.description || (quotaFallback ? 'Supported city match' : 'Verified city'),
+          icon: 'map-marker-check-outline',
+        };
+      })
+      .filter((v): v is NonNullable<typeof v> => v !== null);
+    const locals = [...cityItems, ...areaItems].filter(
+      (item) => item.mainText.toLowerCase().includes(q) || item.subText.toLowerCase().includes(q),
+    );
+    const seen = new Set<string>();
+    return [...locals, ...places].filter((item) => {
+      const key = `${item.cityName.toLowerCase()}|${item.mainText.toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [searchQuery, placeSuggestions, quotaFallback, cityItems, areaItems, resolveCityFromPlace]);
+
+  const handleSelectCity = (cityName: string, cityId?: string) => {
+    const cleanCity = String(cityName || '').trim();
+    if (!cleanCity || isCoordinateString(cleanCity)) {
+      Alert.alert(
+        t('invalidCityTitle', 'Select a Valid City'),
+        t('invalidCityMsg', 'Choose a supported city from the list. Raw coordinates or custom text cannot be saved as your city.'),
+      );
+      return;
+    }
+    setEditProfilePickerResult(currentUserId, { city: cleanCity, ...(cityId ? { cityId } : {}) });
+    returnToEditProfile(navigation);
+  };
 
   const handleUseCurrentLocation = async () => {
     setIsLocating(true);
@@ -91,13 +148,26 @@ export const LocationSelectionScreen = () => {
         }
       }
       const pos = await getCurrentDeviceLocation(8000);
-      let label = `${pos.latitude.toFixed(4)}, ${pos.longitude.toFixed(4)}`;
+      let detectedCity = '';
+      let detectedCityId: string | undefined;
       try {
         const geo = await mapsApi.reverseGeocode(pos.latitude, pos.longitude);
-        if (geo?.found) { label = [geo.area, geo.city, geo.state].filter(Boolean).join(', ') || geo.address || label; }
+        const rawCity = String(geo?.city || '').trim();
+        if (geo?.found && rawCity && !isCoordinateString(rawCity)) {
+          const matched = admin.cities.find((c) => c.name.toLowerCase() === rawCity.toLowerCase());
+          detectedCity = matched ? matched.name : rawCity;
+          detectedCityId = matched?.id;
+        }
       } catch {}
-      Alert.alert(t('alertTitleLocationFound', 'Location Found'), `Detected: ${label}`, [
-        { text: t('useThisBtn', 'Use this'), onPress: () => navigation.navigate({ name: 'EditProfileScreen', params: { updatedCity: label }, merge: true }) },
+      if (!detectedCity) {
+        Alert.alert(
+          t('cityUnavailableTitle', 'City Not Detected'),
+          t('cityUnavailableMsg', 'Could not resolve your city from GPS. Please pick a supported city from the list below.'),
+        );
+        return;
+      }
+      Alert.alert(t('alertTitleLocationFound', 'City Found'), `Detected city: ${detectedCity}`, [
+        { text: t('useThisBtn', 'Use this'), onPress: () => handleSelectCity(detectedCity, detectedCityId) },
         { text: t('cancelBtn', 'Cancel'), style: 'cancel' },
       ]);
     } catch {
@@ -105,14 +175,6 @@ export const LocationSelectionScreen = () => {
     } finally {
       setIsLocating(false);
     }
-  };
-
-  const handleSelectLocation = (location: string) => {
-      navigation.navigate({
-          name: 'EditProfileScreen',
-          params: { updatedCity: location },
-          merge: true,
-      });
   };
 
   return (
@@ -177,7 +239,7 @@ export const LocationSelectionScreen = () => {
                             key={loc.id} 
                             style={[styles.row, index !== cityItems.length - 1 && styles.borderBottom]}
                             activeOpacity={0.7}
-                            onPress={() => handleSelectLocation(loc.mainText)} accessibilityRole="button" accessibilityLabel={t('a11ySelectLocation', 'Select {{location}}', { location: loc.mainText })}
+                            onPress={() => handleSelectCity(loc.cityName, loc.cityId)} accessibilityRole="button" accessibilityLabel={t('a11ySelectLocation', 'Select {{location}}', { location: loc.mainText })}
                         >
                             <View style={styles.iconWrap}>
                                 <Icon name={loc.icon} size={20} color={_tc.textSecondary} />
@@ -195,32 +257,35 @@ export const LocationSelectionScreen = () => {
         {searchQuery.length > 0 && (
             <View style={styles.section}>
                 <View style={styles.card}>
-                    {filteredMatches.map((loc, index) => (
-                      <TouchableOpacity
-                        key={loc.id}
-                        style={[styles.row, index !== filteredMatches.length - 1 && styles.borderBottom]}
-                        activeOpacity={0.7}
-                        onPress={() => handleSelectLocation(loc.mainText)}
-                        accessibilityRole="button"
-                      >
+                    {filteredMatches.length > 0 ? (
+                      filteredMatches.map((loc, index) => (
+                        <TouchableOpacity
+                          key={loc.id}
+                          style={[styles.row, index !== filteredMatches.length - 1 && styles.borderBottom]}
+                          activeOpacity={0.7}
+                          onPress={() => handleSelectCity(loc.cityName, loc.cityId)}
+                          accessibilityRole="button"
+                        >
+                          <View style={styles.iconWrap}>
+                            <Icon name={loc.icon} size={20} color={_tc.primary} />
+                          </View>
+                          <View style={styles.meta}>
+                            <Text style={styles.title}>{loc.mainText}</Text>
+                            <Text style={styles.sub}>{loc.subText}</Text>
+                          </View>
+                        </TouchableOpacity>
+                      ))
+                    ) : (
+                      <View style={styles.row}>
                         <View style={styles.iconWrap}>
-                          <Icon name={loc.icon} size={20} color={_tc.primary} />
+                          <Icon name="map-marker-off-outline" size={20} color={_tc.textSecondary} />
                         </View>
                         <View style={styles.meta}>
-                          <Text style={styles.title}>{loc.mainText}</Text>
-                          <Text style={styles.sub}>{loc.subText}</Text>
+                          <Text style={styles.title}>{t('noMatchingCity', 'No supported city found')}</Text>
+                          <Text style={styles.sub}>{t('noMatchingCitySub', 'Choose a supported city from the list. Custom names cannot be saved as your city.')}</Text>
                         </View>
-                      </TouchableOpacity>
-                    ))}
-                    <TouchableOpacity style={styles.row} activeOpacity={0.7} onPress={() => handleSelectLocation(searchQuery)} accessibilityRole="button" accessibilityLabel={t('a11ySelectSearchedLocation', 'Select {{location}}', { location: searchQuery })}>
-                        <View style={styles.iconWrap}>
-                            <Icon name="map-marker" size={20} color={_tc.primary} />
-                        </View>
-                        <View style={styles.meta}>
-                            <Text style={styles.title}>{searchQuery}</Text>
-                            <Text style={styles.sub}>{t('tapToSelect', 'Tap to select this location')}</Text>
-                        </View>
-                    </TouchableOpacity>
+                      </View>
+                    )}
                 </View>
             </View>
         )}

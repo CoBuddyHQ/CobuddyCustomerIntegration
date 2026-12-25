@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
 import { useAdminValues } from '../../config/adminValues';
@@ -32,6 +32,7 @@ import {
   PendingProfileEdit,
   savePendingProfileEdit,
 } from '../../services/pendingProfileEdits';
+import { consumeEditProfilePickerResult } from '../../services/editProfilePickerBridge';
 import { useAuthStore } from '../../store/slices/authStore';
 import { useUserPreferencesStore } from '../../store/slices/userPreferencesStore';
 import { RootStackParamList } from '../../types/navigation';
@@ -55,8 +56,11 @@ export const EditProfileScreen = () => {
   const admin = useAdminValues();
   const interestsData = admin.activityCategories;
 
-  const { user, updateUser } = useAuthStore();
+  const { user, kycStatus, updateUser } = useAuthStore();
   const userId = user?.id;
+  const isKycVerified =
+    String(kycStatus || user?.kycStatus || '').trim().toLowerCase() === 'verified' ||
+    String(kycStatus || user?.kycStatus || '').trim().toLowerCase() === 'approved';
 
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
@@ -81,13 +85,47 @@ export const EditProfileScreen = () => {
   });
 
   const isMountedRef = useRef(true);
-  const isDirtyRef = useRef(false);
+  const dirtyFieldsRef = useRef({
+    name: false,
+    bio: false,
+    city: false,
+    languages: false,
+    interests: false,
+    photo: false,
+  });
+  const serverBaselineRef = useRef<{
+    name: string;
+    bio: string;
+    city: string;
+    langIds: string[];
+    interests: string[];
+    avatarUrl: string;
+  } | null>(null);
   const loadedForUserRef = useRef<string | null>(null);
   const fetchInFlightRef = useRef(false);
   const saveLockRef = useRef(false);
   const uploadLockRef = useRef(false);
   const interestsDataRef = useRef(interestsData);
   interestsDataRef.current = interestsData;
+
+  const sameStringArray = (a: string[], b: string[]) => {
+    if (a.length !== b.length) return false;
+    const sa = [...a].sort();
+    const sb = [...b].sort();
+    return sa.every((v, idx) => v === sb[idx]);
+  };
+
+  const mapInterestItems = useCallback((ids: string[]) => {
+    const catalog = interestsDataRef.current || [];
+    return ids.map(
+      (id: string) =>
+        catalog.find((d) => d.id === id || d.label === id) || {
+          id,
+          label: id,
+          icon: 'star',
+        },
+    );
+  }, []);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -122,39 +160,45 @@ export const EditProfileScreen = () => {
         loadedForUserRef.current = targetKey;
         if (p) {
           setPendingSync(savedPending);
-          const catalog = interestsDataRef.current || [];
-          const interestSource = savedPending?.interests || p.interests || [];
-          const langSource = savedPending?.langIds || p.spokenLanguages || [];
+          const serverName = p.name ?? '';
+          const serverBio = p.bio ?? '';
+          const serverCity = p.city ?? '';
+          const serverLangs = Array.isArray(p.spokenLanguages) ? p.spokenLanguages : [];
+          const serverInterests = Array.isArray(p.interests) ? p.interests : [];
           const resolvedServerAvatar =
             resolveMediaUrl(
               p.avatar || (p as any).photoUrl || (p as any).avatarUrl,
               CUSTOMER_BASE_URL,
             ) || '';
-          setForm((prev) => {
-            if (isDirtyRef.current && !forceReload) {
-              return {
-                ...prev,
-                avatarUrl: resolvedServerAvatar || prev.avatarUrl || '',
-              };
-            }
-            return {
-              ...prev,
-              name: savedPending?.name ?? p.name ?? '',
-              bio: savedPending?.bio ?? p.bio ?? '',
-              city: savedPending?.city ?? p.city ?? '',
-              avatarUrl: resolvedServerAvatar,
-              languages: langSource,
-              langIds: langSource,
-              interests: interestSource.map(
-                (id: string) =>
-                  catalog.find((d) => d.id === id || d.label === id) || {
-                    id,
-                    label: id,
-                    icon: 'star',
-                  },
-              ),
-            };
-          });
+
+          serverBaselineRef.current = {
+            name: serverName,
+            bio: serverBio,
+            city: serverCity,
+            langIds: serverLangs,
+            interests: serverInterests,
+            avatarUrl: resolvedServerAvatar,
+          };
+
+          const dirty = dirtyFieldsRef.current;
+          const nextName = savedPending?.name ?? serverName;
+          const nextBio = savedPending?.bio ?? serverBio;
+          const nextCity = savedPending?.city ?? serverCity;
+          const nextLangs = savedPending?.langIds || serverLangs;
+          const nextInterests = savedPending?.interests || serverInterests;
+
+          // Per-field merge: picking a single field (e.g. city) BEFORE GET finishes
+          // must NEVER prevent hydrating name, bio, languages, interests, or avatar.
+          setForm((prev) => ({
+            ...prev,
+            name: !forceReload && dirty.name ? prev.name : nextName,
+            bio: !forceReload && dirty.bio ? prev.bio : nextBio,
+            city: !forceReload && dirty.city ? prev.city : nextCity,
+            avatarUrl: !forceReload && dirty.photo ? prev.avatarUrl : (resolvedServerAvatar || prev.avatarUrl || ''),
+            languages: !forceReload && dirty.languages ? prev.languages : nextLangs,
+            langIds: !forceReload && dirty.languages ? prev.langIds : nextLangs,
+            interests: !forceReload && dirty.interests ? prev.interests : mapInterestItems(nextInterests),
+          }));
         }
       } catch (err) {
         if (isMountedRef.current) {
@@ -167,44 +211,63 @@ export const EditProfileScreen = () => {
         }
       }
     },
-    [userId],
+    [userId, mapInterestItems],
   );
 
   useEffect(() => {
     void loadProfileFromServer(false);
   }, [loadProfileFromServer]);
 
-  // Consume sub-screen params once and clear them so focus/config rerenders never replay edits.
+  const applyPickerPatch = useCallback(
+    (patch: {
+      city?: string;
+      languages?: string[];
+      langIds?: string[];
+      interests?: string[];
+    }) => {
+      if (!patch.city && !patch.interests && !patch.languages) return;
+      if (patch.city) dirtyFieldsRef.current.city = true;
+      if (patch.interests) dirtyFieldsRef.current.interests = true;
+      if (patch.languages) dirtyFieldsRef.current.languages = true;
+
+      setForm((prev) => ({
+        ...prev,
+        ...(patch.city ? { city: patch.city } : {}),
+        ...(patch.interests ? { interests: mapInterestItems(patch.interests) } : {}),
+        ...(patch.languages
+          ? {
+              languages: patch.languages,
+              langIds: patch.langIds || prev.langIds,
+            }
+          : {}),
+      }));
+    },
+    [mapInterestItems],
+  );
+
+  // Consume typed picker results returned via popTo/goBack to THIS exact editor instance.
+  useFocusEffect(
+    useCallback(() => {
+      const bridgePatch = consumeEditProfilePickerResult(userId);
+      if (bridgePatch) {
+        applyPickerPatch(bridgePatch);
+      }
+    }, [userId, applyPickerPatch]),
+  );
+
+  // Legacy route-param fallback (merges per-field only and clears immediately).
   useEffect(() => {
     const params = route.params;
     if (!params) return;
     const { updatedCity, updatedInterests, updatedLanguages, updatedLangIds } = params;
     if (!updatedCity && !updatedInterests && !updatedLanguages) return;
 
-    isDirtyRef.current = true;
-    const catalog = interestsDataRef.current || [];
-    setForm((prev) => ({
-      ...prev,
-      ...(updatedCity ? { city: updatedCity } : {}),
-      ...(updatedInterests
-        ? {
-            interests: updatedInterests.map(
-              (id: string) =>
-                catalog.find((i) => i.id === id || i.label === id) || {
-                  id,
-                  label: id,
-                  icon: 'star',
-                },
-            ),
-          }
-        : {}),
-      ...(updatedLanguages
-        ? {
-            languages: updatedLanguages,
-            langIds: updatedLangIds || prev.langIds,
-          }
-        : {}),
-    }));
+    applyPickerPatch({
+      city: updatedCity,
+      interests: updatedInterests,
+      languages: updatedLanguages,
+      langIds: updatedLangIds,
+    });
 
     navigation.setParams({
       updatedCity: undefined,
@@ -218,10 +281,11 @@ export const EditProfileScreen = () => {
     route.params?.updatedLanguages,
     route.params?.updatedLangIds,
     navigation,
+    applyPickerPatch,
   ]);
 
   const updateForm = (key: 'name' | 'bio' | 'city', value: string) => {
-    isDirtyRef.current = true;
+    dirtyFieldsRef.current[key] = true;
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -230,7 +294,7 @@ export const EditProfileScreen = () => {
     if (isUploadingPhoto || uploadLockRef.current) return;
     const asset = await pickMedia(mode, { mediaType: 'photo', quality: 0.8 });
     if (!asset?.uri) return;
-    isDirtyRef.current = true;
+    dirtyFieldsRef.current.photo = true;
     setPhotoUploadError(null);
     setUploadProgress(0);
     setStagedPhoto({
@@ -289,44 +353,77 @@ export const EditProfileScreen = () => {
 
   const handleSave = async () => {
     if (saveLockRef.current || isSaving) return;
-    if (profileLoadError) {
+    if (profileLoadError || !serverBaselineRef.current) {
       Alert.alert(
         t('errorTitle', 'Profile Not Loaded'),
         'Reload your profile from the server before saving changes.',
       );
       return;
     }
-    if (!form.name.trim() || form.name.trim().length < 2) {
+
+    const baseline = serverBaselineRef.current;
+    const dirty = dirtyFieldsRef.current;
+    const cleanName = form.name.trim();
+    const cleanBio = form.bio.trim();
+    const cleanCity = form.city.trim();
+    const interestIds = (form.interests || []).map((i) => i.id);
+    const interestLabels = (form.interests || []).map((i) => i.label || i.id);
+
+    const nameChanged = !isKycVerified && dirty.name && cleanName !== baseline.name;
+    const bioChanged = dirty.bio && cleanBio !== baseline.bio;
+    const cityChanged = dirty.city && cleanCity !== baseline.city;
+    const interestsChanged =
+      dirty.interests &&
+      !sameStringArray(interestIds, baseline.interests) &&
+      !sameStringArray(interestLabels, baseline.interests);
+    const languagesChanged =
+      dirty.languages && !sameStringArray(form.langIds || [], baseline.langIds);
+
+    // Validate BEFORE uploading any staged photo or issuing partial writes.
+    if (nameChanged && cleanName.length < 2) {
       Alert.alert(
         t('errorTitle', 'Error'),
         t('errorEmptyName', 'Enter a valid display name (at least 2 characters).'),
       );
       return;
     }
+    if (cityChanged && /^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/.test(cleanCity)) {
+      Alert.alert(
+        t('errorTitle', 'Invalid City'),
+        'Select a supported city from the list rather than raw coordinates.',
+      );
+      return;
+    }
+
+    if (!stagedPhoto && !nameChanged && !bioChanged && !cityChanged && !interestsChanged && !languagesChanged) {
+      Alert.alert(t('noChangesTitle', 'No Changes'), t('noChangesMsg', 'Your profile is already up to date.'));
+      return;
+    }
 
     saveLockRef.current = true;
     setIsSaving(true);
-    const cleanName = form.name.trim();
-    const cleanBio = form.bio.trim();
-    const interestLabels = (form.interests || []).map((i) => i.label || i.id);
 
     try {
-      let nextPhotoUrl = form.avatarUrl || undefined;
+      let nextPhotoUrl: string | undefined;
       if (stagedPhoto) {
         nextPhotoUrl = await uploadStagedPhotoNow(stagedPhoto);
       }
 
-      await profileApi.updateProfile({
-        name: cleanName,
-        bio: cleanBio,
-        city: form.city,
-        ...(nextPhotoUrl ? { photoUrl: nextPhotoUrl } : {}),
-      });
+      const patchPayload: Record<string, string> = {};
+      if (nameChanged) patchPayload.name = cleanName;
+      if (bioChanged) patchPayload.bio = cleanBio;
+      if (cityChanged) patchPayload.city = cleanCity;
+      if (nextPhotoUrl) patchPayload.photoUrl = nextPhotoUrl;
 
-      if (interestLabels.length > 0) {
+      // PATCH only intentionally modified fields so verified legal name never triggers HTTP 409.
+      if (Object.keys(patchPayload).length > 0) {
+        await profileApi.updateProfile(patchPayload);
+      }
+
+      if (interestsChanged && interestLabels.length > 0) {
         await profileApi.updateInterests(interestLabels);
       }
-      if (form.langIds && form.langIds.length > 0) {
+      if (languagesChanged && form.langIds && form.langIds.length > 0) {
         await accountApi.updateLanguages({ spokenLanguages: form.langIds });
       }
 
@@ -334,19 +431,45 @@ export const EditProfileScreen = () => {
       const freshProfile = await profileApi.getProfile();
       await clearPendingProfileEdit(userId);
       setPendingSync(null);
-      isDirtyRef.current = false;
+      dirtyFieldsRef.current = {
+        name: false,
+        bio: false,
+        city: false,
+        languages: false,
+        interests: false,
+        photo: false,
+      };
       setStagedPhoto(null);
       setPhotoUploadError(null);
       setUploadProgress(0);
 
       const finalAvatar =
         resolveMediaUrl(
-          freshProfile?.avatar || (freshProfile as any)?.photoUrl || nextPhotoUrl,
+          freshProfile?.avatar || (freshProfile as any)?.photoUrl || nextPhotoUrl || baseline.avatarUrl,
           CUSTOMER_BASE_URL,
         ) || '';
-      const finalName = freshProfile?.name || cleanName;
-      const finalBio = freshProfile?.bio ?? cleanBio;
-      const finalCity = freshProfile?.city ?? form.city;
+      const finalName = freshProfile?.name ?? (nameChanged ? cleanName : baseline.name);
+      const finalBio = freshProfile?.bio ?? (bioChanged ? cleanBio : baseline.bio);
+      const finalCity = freshProfile?.city ?? (cityChanged ? cleanCity : baseline.city);
+      const finalLangIds = Array.isArray(freshProfile?.spokenLanguages)
+        ? freshProfile.spokenLanguages
+        : languagesChanged
+          ? form.langIds
+          : baseline.langIds;
+      const finalInterests = Array.isArray(freshProfile?.interests)
+        ? freshProfile.interests
+        : interestsChanged
+          ? interestLabels
+          : baseline.interests;
+
+      serverBaselineRef.current = {
+        name: finalName,
+        bio: finalBio,
+        city: finalCity,
+        langIds: finalLangIds,
+        interests: finalInterests,
+        avatarUrl: finalAvatar,
+      };
 
       setForm((prev) => ({
         ...prev,
@@ -354,6 +477,9 @@ export const EditProfileScreen = () => {
         bio: finalBio,
         city: finalCity,
         avatarUrl: finalAvatar,
+        languages: languagesChanged ? prev.languages : finalLangIds,
+        langIds: finalLangIds,
+        interests: mapInterestItems(finalInterests),
       }));
       updateUser({
         name: finalName,
@@ -371,7 +497,7 @@ export const EditProfileScreen = () => {
           avatar: finalAvatar || null,
         }).catch(() => {});
       }
-      if (interestLabels.length > 0) {
+      if (interestsChanged && interestLabels.length > 0) {
         useUserPreferencesStore.getState().setInterests(interestLabels);
       }
       queryClient.invalidateQueries(['profile']);
@@ -385,11 +511,11 @@ export const EditProfileScreen = () => {
       const details = extractErrorDetails(error);
       if (details.isNetworkError || details.isTimeout) {
         const queued = await savePendingProfileEdit(userId, {
-          name: cleanName,
-          bio: cleanBio,
-          city: form.city,
-          interests: interestLabels,
-          langIds: form.langIds,
+          ...(nameChanged ? { name: cleanName } : {}),
+          ...(bioChanged ? { bio: cleanBio } : {}),
+          ...(cityChanged ? { city: cleanCity } : {}),
+          ...(interestsChanged ? { interests: interestLabels } : {}),
+          ...(languagesChanged ? { langIds: form.langIds } : {}),
         });
         setPendingSync(queued);
         Alert.alert(
@@ -589,12 +715,18 @@ export const EditProfileScreen = () => {
             <View style={styles.inputBlock}>
               <Text style={styles.inputLabel}>{t('displayName', 'Display Name')}</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, isKycVerified && { opacity: 0.7 }]}
                 value={form.name}
+                editable={!isKycVerified}
                 onChangeText={(v) => updateForm('name', v)}
                 placeholder={t('placeholder.FirstName', 'First Name')}
                 placeholderTextColor={_tc.textSecondary}
               />
+              {isKycVerified ? (
+                <Text style={styles.helperText}>
+                  Locked after KYC verification — contact support to request a legal name correction.
+                </Text>
+              ) : null}
             </View>
 
             <View style={styles.inputBlock}>
