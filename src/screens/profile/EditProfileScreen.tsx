@@ -72,6 +72,23 @@ export const EditProfileScreen = () => {
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [profileLoadError, setProfileLoadError] = useState<string | null>(null);
   const [pendingSync, setPendingSync] = useState<PendingProfileEdit | null>(null);
+  const [changeRequests, setChangeRequests] = useState<
+    Array<{
+      id: string;
+      status: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
+      requestedFields: Record<string, string | number>;
+      reason?: string | null;
+      reviewNotes?: string | null;
+      faceMatchStatus?: string | null;
+      createdAt: string;
+    }>
+  >([]);
+  const [showIdentitySheet, setShowIdentitySheet] = useState(false);
+  const [reqName, setReqName] = useState('');
+  const [reqDob, setReqDob] = useState('');
+  const [reqGender, setReqGender] = useState('');
+  const [reqReason, setReqReason] = useState('');
+  const [isSubmittingChange, setIsSubmittingChange] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   const [form, setForm] = useState({
@@ -152,12 +169,17 @@ export const EditProfileScreen = () => {
       setProfileLoadError(null);
 
       try {
-        const [p, savedPending] = await Promise.all([
+        const [p, savedPending, reqRes] = await Promise.all([
           profileApi.getProfile(),
           getPendingProfileEdit(userId),
+          profileApi.listProfileChangeRequests?.().catch(() => ({ items: [] })) ??
+            Promise.resolve({ items: [] }),
         ]);
         if (!isMountedRef.current) return;
         loadedForUserRef.current = targetKey;
+        if (Array.isArray(reqRes?.items)) {
+          setChangeRequests(reqRes.items);
+        }
         if (p) {
           setPendingSync(savedPending);
           const serverName = p.name ?? '';
@@ -311,7 +333,10 @@ export const EditProfileScreen = () => {
     setUploadProgress(0);
   };
 
-  const uploadStagedPhotoNow = async (photo: StagedPhotoPreview): Promise<string> => {
+  const uploadStagedPhotoNow = async (
+    photo: StagedPhotoPreview,
+    stageOnly = false,
+  ): Promise<string> => {
     if (photo.uploadedUrl) return photo.uploadedUrl;
     if (uploadLockRef.current) {
       throw new Error('Photo upload is already in progress.');
@@ -328,6 +353,7 @@ export const EditProfileScreen = () => {
           if (isMountedRef.current) setUploadProgress(pct);
         },
         photo.name,
+        stageOnly ? { stageOnly: true } : undefined,
       );
       if (!res?.photoUrl) {
         throw new Error('The Customer Backend did not return a saved photo URL.');
@@ -405,8 +431,21 @@ export const EditProfileScreen = () => {
 
     try {
       let nextPhotoUrl: string | undefined;
+      let photoQueuedForReview = false;
       if (stagedPhoto) {
-        nextPhotoUrl = await uploadStagedPhotoNow(stagedPhoto);
+        if (isKycVerified && typeof profileApi.createProfileChangeRequest === 'function') {
+          const stagedUrl = await uploadStagedPhotoNow(stagedPhoto, true);
+          const reqRes = await profileApi.createProfileChangeRequest({
+            photoUrl: stagedUrl,
+            reason: 'Updated profile photo submitted for verification review.',
+          });
+          photoQueuedForReview = true;
+          if (reqRes?.request) {
+            setChangeRequests((prev) => [reqRes.request, ...prev.filter((r) => r.id !== reqRes.request.id)]);
+          }
+        } else {
+          nextPhotoUrl = await uploadStagedPhotoNow(stagedPhoto, false);
+        }
       }
 
       const patchPayload: Record<string, string> = {};
@@ -502,9 +541,23 @@ export const EditProfileScreen = () => {
       }
       queryClient.invalidateQueries(['profile']);
 
+      const savedImmediately: string[] = [];
+      if (nameChanged) savedImmediately.push('Name');
+      if (bioChanged) savedImmediately.push('Bio');
+      if (cityChanged) savedImmediately.push('City');
+      if (interestsChanged) savedImmediately.push('Interests');
+      if (languagesChanged) savedImmediately.push('Languages');
+      if (nextPhotoUrl) savedImmediately.push('Photo');
+
+      const summaryMessage = photoQueuedForReview
+        ? savedImmediately.length > 0
+          ? `Saved immediately: ${savedImmediately.join(', ')}.\n\nPending Review: New profile photo (your previous approved photo stays active until reviewed).`
+          : 'New profile photo submitted for review (Pending Review). Your previous approved photo stays active until reviewed.'
+        : t('successProfileUpdate', 'Profile updated successfully!');
+
       Alert.alert(
-        t('successTitle', 'Success'),
-        t('successProfileUpdate', 'Profile updated successfully!'),
+        photoQueuedForReview ? 'Saved & Pending Review' : t('successTitle', 'Success'),
+        summaryMessage,
         [{ text: t('ok', 'OK'), onPress: () => smartGoBack() }],
       );
     } catch (error: unknown) {
@@ -530,6 +583,36 @@ export const EditProfileScreen = () => {
       if (isMountedRef.current) {
         setIsSaving(false);
       }
+    }
+  };
+
+  const handleSubmitIdentityChange = async () => {
+    if (isSubmittingChange) return;
+    const payload: { name?: string; dob?: string; gender?: string; reason?: string } = {};
+    if (reqName.trim() && reqName.trim() !== form.name) payload.name = reqName.trim();
+    if (reqDob.trim()) payload.dob = reqDob.trim();
+    if (reqGender.trim() && reqGender.trim() !== (user?.gender || '')) payload.gender = reqGender.trim();
+    if (reqReason.trim()) payload.reason = reqReason.trim();
+    if (!payload.name && !payload.dob && !payload.gender) {
+      Alert.alert('Re-verification Required', 'Enter at least one updated field (legal name, DOB in DD/MM/YYYY, or gender).');
+      return;
+    }
+    setIsSubmittingChange(true);
+    try {
+      const res = await profileApi.createProfileChangeRequest(payload);
+      if (res?.request) {
+        setChangeRequests((prev) => [res.request, ...prev.filter((r) => r.id !== res.request.id)]);
+      }
+      setShowIdentitySheet(false);
+      setReqName('');
+      setReqDob('');
+      setReqGender('');
+      setReqReason('');
+      Alert.alert('Pending Review', res?.message || 'Submitted for review. Your current verified identity stays active until approved.');
+    } catch (err) {
+      Alert.alert('Unable to Submit', extractErrorDetails(err).displayText);
+    } finally {
+      setIsSubmittingChange(false);
     }
   };
 
@@ -872,17 +955,103 @@ export const EditProfileScreen = () => {
                 </View>
               </View>
             </View>
-            {user?.kycStatus === 'verified' && (
-              <Text style={styles.helperTextLocked}>
-                {t(
-                  'lockedNotice',
-                  'These details are locked for safety after KYC verification. Contact support to change.',
-                )}
-              </Text>
+            {isKycVerified && (
+              <>
+                <Text style={styles.helperTextLocked}>
+                  Re-verification required to change legal name, date of birth, or gender. Your previous verified identity stays active until authorized review approves your request.
+                </Text>
+                <TouchableOpacity
+                  style={{ marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: _tc.primary, alignItems: 'center' }}
+                  onPress={() => {
+                    setReqName(form.name);
+                    setReqGender(user?.gender || '');
+                    setShowIdentitySheet(true);
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Text style={{ color: _tc.primary, fontWeight: '700', fontSize: 13 }}>
+                    Request Identity Change (Re-verification)
+                  </Text>
+                </TouchableOpacity>
+              </>
             )}
+            {changeRequests.length > 0 ? (
+              <View style={{ marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: _tc.border, backgroundColor: _tc.surface, gap: 6 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: _tc.textPrimary }}>
+                  Latest Profile Change Request: {changeRequests[0].status.replace('_', ' ')}
+                </Text>
+                <Text style={{ fontSize: 12, color: _tc.textSecondary }}>
+                  Fields: {Object.keys(changeRequests[0].requestedFields || {}).join(', ')}
+                </Text>
+                {changeRequests[0].faceMatchStatus ? (
+                  <Text style={{ fontSize: 11, color: _tc.textSecondary }}>
+                    Photo check: {changeRequests[0].faceMatchStatus.replace('_', ' ')}
+                  </Text>
+                ) : null}
+                {changeRequests[0].status === 'PENDING_REVIEW' ? (
+                  <Text style={{ fontSize: 11, color: _tc.warning }}>
+                    Pending review — your previous approved identity and photo remain active.
+                  </Text>
+                ) : changeRequests[0].status === 'REJECTED' && changeRequests[0].reviewNotes ? (
+                  <Text style={{ fontSize: 11, color: _tc.error }}>
+                    Declined: {changeRequests[0].reviewNotes}. Previous approved identity remains active.
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <AppBottomSheet
+        visible={showIdentitySheet}
+        onClose={() => setShowIdentitySheet(false)}
+        title="Re-verification Required"
+      >
+        <View style={styles.sheetContent}>
+          <Text style={{ fontSize: 12, color: _tc.textSecondary, marginBottom: 10 }}>
+            Changes to verified legal name, DOB, or gender require authorized review. Your current verified identity remains active until approval.
+          </Text>
+          <TextInput
+            style={[styles.input, { marginBottom: 8 }]}
+            value={reqName}
+            onChangeText={setReqName}
+            placeholder="Requested Legal Name"
+            placeholderTextColor={_tc.textSecondary}
+          />
+          <TextInput
+            style={[styles.input, { marginBottom: 8 }]}
+            value={reqDob}
+            onChangeText={setReqDob}
+            placeholder="DOB (DD/MM/YYYY, optional)"
+            placeholderTextColor={_tc.textSecondary}
+          />
+          <TextInput
+            style={[styles.input, { marginBottom: 8 }]}
+            value={reqGender}
+            onChangeText={setReqGender}
+            placeholder="Gender (Male / Female / Other)"
+            placeholderTextColor={_tc.textSecondary}
+          />
+          <TextInput
+            style={[styles.input, { marginBottom: 12 }]}
+            value={reqReason}
+            onChangeText={setReqReason}
+            placeholder="Reason for correction"
+            placeholderTextColor={_tc.textSecondary}
+          />
+          <TouchableOpacity
+            style={{ backgroundColor: _tc.primary, borderRadius: 12, paddingVertical: 13, alignItems: 'center', opacity: isSubmittingChange ? 0.6 : 1 }}
+            disabled={isSubmittingChange}
+            onPress={() => void handleSubmitIdentityChange()}
+            accessibilityRole="button"
+          >
+            <Text style={{ color: _tc.onPrimary, fontWeight: '700', fontSize: 14 }}>
+              {isSubmittingChange ? 'Submitting...' : 'Submit for Review'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </AppBottomSheet>
 
       <AppBottomSheet
         visible={showPhotoSourceSheet}

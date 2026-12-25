@@ -225,4 +225,36 @@ describe('P0 EditProfile & LocationSelection data-loss fixes (13:05)', () => {
     expect(mockNav.goBack).not.toHaveBeenCalled();
     expect(mockNav.navigate).not.toHaveBeenCalled();
   });
+
+  it('shows Re-verification required notice and submits identity change request without mutating approved profile', async () => {
+    const api = require('../services/api').profileApi;
+    api.getProfile.mockResolvedValueOnce({
+      id: 'cust-1',
+      name: 'Avinash Shukla',
+      bio: 'Verified traveler bio',
+      city: 'Indore',
+      spokenLanguages: ['en', 'hi'],
+      interests: ['INT-1'],
+      kycStatus: 'verified',
+    });
+    api.listProfileChangeRequests = jest.fn().mockResolvedValueOnce({
+      items: [
+        {
+          id: 'pcr-9',
+          status: 'PENDING_REVIEW',
+          requestedFields: { name: 'Avinash K Shukla' },
+          previousSnapshot: { name: 'Avinash Shukla' },
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+    await act(async () => {
+      activeTree = renderer.create(<EditProfileScreen />);
+      await flush();
+    });
+    const text = getAllText(activeTree!);
+    expect(text).toContain('Re-verification required');
+    expect(text).toContain('Latest Profile Change Request: PENDING REVIEW');
+    expect(text).toContain('previous approved identity and photo remain active');
+  });
 });

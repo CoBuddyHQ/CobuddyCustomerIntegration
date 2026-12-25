@@ -182,7 +182,8 @@ export const uploadProfilePhoto = async (
   mimeType: string = 'image/jpeg',
   onProgress?: (percent: number) => void,
   fileName?: string,
-): Promise<{ photoUrl: string }> => {
+  options?: { stageOnly?: boolean },
+): Promise<{ photoUrl: string; staged?: boolean }> => {
   const formData = new FormData();
   const safeMime = (mimeType || 'image/jpeg').trim().toLowerCase() === 'image/jpg'
     ? 'image/jpeg'
@@ -193,7 +194,10 @@ export const uploadProfilePhoto = async (
     ? rawName
     : `photo_${Date.now()}${fallbackExt}`;
   formData.append('file', { uri: localUri, name: resolvedName, type: safeMime } as unknown as Blob);
-  const res = await apiClient.post<{ photoUrl: string }>('/profile/photo', formData, {
+  const res = await apiClient.post<{ photoUrl: string; staged?: boolean }>(
+    options?.stageOnly ? '/profile/photo?stageOnly=true' : '/profile/photo',
+    formData,
+    {
     timeout: 60_000,
     headers: { 'Content-Type': 'multipart/form-data' },
     onUploadProgress: (evt) => {
@@ -238,5 +242,40 @@ export const skipLocation = async (): Promise<{ success: boolean; message: strin
 // ─── Update interests ─────────────────────────────────────────────────────────
 export const updateInterests = async (interests: string[]): Promise<{ message: string }> => {
   const res = await apiClient.patch<{ message: string }>('/profile/interests', { interests });
+  return res.data;
+};
+
+// ─── Profile Identity / Photo Change Review Requests ──────────────────────────
+export interface ProfileChangeRequestItem {
+  id: string;
+  applicantType: 'CUSTOMER' | 'COMPANION';
+  applicantId: string;
+  requestedFields: Record<string, string | number>;
+  previousSnapshot: Record<string, string | number | null>;
+  reason?: string | null;
+  status: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
+  reviewNotes?: string | null;
+  faceMatchStatus?: string | null;
+  createdAt: string;
+  decidedAt?: string | null;
+}
+
+export const listProfileChangeRequests = async (): Promise<{ items: ProfileChangeRequestItem[] }> => {
+  const res = await apiClient.get<{ items: ProfileChangeRequestItem[] }>('/profile/change-requests');
+  return res.data;
+};
+
+export const createProfileChangeRequest = async (payload: {
+  name?: string;
+  dob?: string;
+  gender?: string;
+  photoUrl?: string;
+  reason?: string;
+}): Promise<{ request: ProfileChangeRequestItem; adminSynced: boolean; message: string }> => {
+  const res = await apiClient.post<{
+    request: ProfileChangeRequestItem;
+    adminSynced: boolean;
+    message: string;
+  }>('/profile/change-requests', payload);
   return res.data;
 };
