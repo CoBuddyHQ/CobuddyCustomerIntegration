@@ -760,6 +760,35 @@ export const PaymentScreen: React.FC = () => {
           </View>
         )}
 
+        {/* Cancellation & Refund Policy Disclosure (Shown BEFORE Payment) */}
+        {!PAYMENT_TEST_MODE && !paymentSuccess && (
+          <View style={styles.card}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>Cancellation & Refund Policy</Text>
+              <Text style={{ fontSize: 10, fontWeight: '700', color: isTestModeUI ? _tc.warning : _tc.textSecondary }}>
+                {isTestModeUI ? 'SANDBOX v2.0' : 'LIVE v1.0'}
+              </Text>
+            </View>
+            {isTestModeUI ? (
+              <Text style={{ fontSize: 12, color: _tc.textSecondary, lineHeight: 18 }}>
+                • 24+ hrs before start: 100% refund{'\n'}
+                • 6–24 hrs: 75% refund · 1–6 hrs: 50% refund{'\n'}
+                • Under 1 hr: 25% refund{'\n'}
+                • Companion/platform cancel or no-show: 100% refund{'\n'}
+                • Duplicate payment capture: 100% refund of extra charge{'\n'}
+                Refunds default to your original payment method. (Proposed v2.0 active in Sandbox only; live activation pending approval.)
+              </Text>
+            ) : (
+              <Text style={{ fontSize: 12, color: _tc.textSecondary, lineHeight: 18 }}>
+                • 48+ hrs before start: 100% refund{'\n'}
+                • 24–48 hrs: 50% refund · Under 24 hrs: 0% refund{'\n'}
+                • Companion/platform cancel or no-show: 100% refund{'\n'}
+                Refunds default to your original payment method.
+              </Text>
+            )}
+          </View>
+        )}
+
         {/* Transparent Cost Breakdown */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Price Breakdown</Text>

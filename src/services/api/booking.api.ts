@@ -115,7 +115,19 @@ export interface RefundQuoteMethod {
   disabledReason: string | null;
 }
 
+export interface RefundPolicyTier {
+  label: string;
+  minHours: number | null;
+  maxHours: number | null;
+  refundPercent: number;
+}
+
 export interface RefundQuote {
+  quoteId?: string;
+  quoteExpiresAt?: string;
+  policyVersion?: string;
+  isSandboxPolicy?: boolean;
+  policyTiers?: RefundPolicyTier[];
   bookingId: string;
   status: string;
   paymentStatus: string;
@@ -123,6 +135,13 @@ export interface RefundQuote {
   isPaid: boolean;
   currency: string;
   totalAmount: number;
+  paidAmountPaise?: number;
+  refundableAmountPaise?: number;
+  cancellationFeePaise?: number;
+  duplicateCaptureAmount?: number;
+  duplicateCaptureAmountPaise?: number;
+  capturedPaymentsCount?: number;
+  capturedPaymentIds?: string[];
   hoursBeforeStart: number;
   refundPercent: number;
   policyApplied: string;
@@ -144,6 +163,8 @@ export interface CancelBookingRequest {
   reason: string;
   refundMethod?: 'original_payment' | 'cobuddy_credits';
   refundCreditConsent?: boolean;
+  expectedQuoteExpiresAt?: string;
+  expectedPolicyVersion?: string;
 }
 
 export interface CancelBookingResponse extends Booking {
@@ -151,7 +172,15 @@ export interface CancelBookingResponse extends Booking {
     hoursBeforeStart: number;
     refundPercent: number;
     refundAmount: number;
+    refundAmountPaise?: number;
+    paidAmount?: number;
+    paidAmountPaise?: number;
     cancellationFee?: number;
+    cancellationFeePaise?: number;
+    duplicateCaptureAmount?: number;
+    duplicateCaptureAmountPaise?: number;
+    policyVersion?: string;
+    isSandboxPolicy?: boolean;
     refundMethod?: 'original_payment' | 'cobuddy_credits' | null;
     refundStatus?: string;
     refundId?: string | null;
