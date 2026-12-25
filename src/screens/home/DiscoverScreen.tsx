@@ -19,10 +19,11 @@ import { getCurrentDeviceLocation } from '../../services/deviceLocation';
 import { PermissionsAndroid, Platform, Alert } from 'react-native';
 import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
-const FILTER_STATUS = ['All', 'Available Today', 'Top Rated', 'Nearby'];
+const FILTER_STATUS = ['All', 'Book Now', 'Schedule Later', 'Top Rated', 'Nearby'];
 const FILTER_STATUS_KEYS: Record<string, string> = {
   'All': 'quickFilters.all',
-  'Available Today': 'quickFilters.availableToday',
+  'Book Now': 'quickFilters.bookNow',
+  'Schedule Later': 'quickFilters.scheduleLater',
   'Top Rated': 'quickFilters.topRated',
   'Nearby': 'quickFilters.nearby',
 };
@@ -338,7 +339,7 @@ export const DiscoverScreen = () => {
           params.lng = coords.longitude;
         }
       }
-      if (activeStatus === 'Available Today') params.isOnline = true;
+      if (activeStatus === 'Book Now') params.isOnline = true;
       if (activeStatus === 'Top Rated') params.minRating = Math.max(appliedRating, 4.5);
 
       const res = await discoveryApi.getCompanions(params);
@@ -445,7 +446,7 @@ export const DiscoverScreen = () => {
       }
       
       // Quick status filters
-      if (activeStatus === 'Available Today' && !c.isOnline) return false;
+      if (activeStatus === 'Book Now' && !c.isOnline) return false;
       if (activeStatus === 'Top Rated' && (c.rating ?? 0) < 4.9) return false;
       if (activeStatus === 'Nearby') {
         const distNum = parseFloat(String(c.distance || '999'));
