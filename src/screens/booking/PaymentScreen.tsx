@@ -18,6 +18,7 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { PAYMENT_TEST_MODE } from '../../config/releaseBuild';
 import { useAdminValues } from '../../config/adminValues';
 import { SessionPreviewModal } from './testMode/SessionPreviewModal';
+import { QaFixtureButton } from '../../components/qa/QaFixtureButton';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { RootStackParamList } from '../../types/navigation';
 import { bookingApi, walletApi, Booking as BookingApiType } from '../../services/api';
@@ -795,6 +796,7 @@ export const PaymentScreen: React.FC = () => {
             )}
           </TouchableOpacity>
         )}
+        <QaFixtureButton endpoint="/qa/simulate/payment" />
       </View>
 
       <Modal visible={showQrDemoModal} transparent animationType="fade" onRequestClose={() => setShowQrDemoModal(false)}>

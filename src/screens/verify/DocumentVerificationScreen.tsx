@@ -23,6 +23,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { theme } from '../../theme';
+import { QaFixtureButton } from '../../components/qa/QaFixtureButton';
 import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { FlowTracker } from '../../services/flowTracker';
 import * as kycApi from '../../services/api/kyc.api';
@@ -642,6 +643,7 @@ export const DocumentVerificationScreen = () => {
                     <Text style={styles.dlLinkText}>Restart DigiLocker Session</Text>
                   </TouchableOpacity>
                 ) : null}
+                <QaFixtureButton endpoint="/qa/simulate/kyc" />
               </View>
                   ) : (
                     <View style={styles.dlWrap}>
