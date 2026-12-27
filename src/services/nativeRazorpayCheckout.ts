@@ -52,6 +52,8 @@ interface NativeCoBuddyRazorpay {
   resetStaleCheckout?: (maxAgeMs: number) => Promise<boolean>;
 }
 
+let checkoutInProgress = false;
+
 function getNativeModule(): NativeCoBuddyRazorpay | null {
   if (Platform.OS !== 'android') return null;
   const mod = NativeModules?.CoBuddyRazorpay;
@@ -149,13 +151,19 @@ export async function openInAppRazorpayCheckout(
       reason: 'In-app Razorpay Checkout is unavailable in this build. Please update the app.',
     };
   }
-  const amountPaise = Math.round(Number(order.amount));
-  if (!order.keyId || !order.orderId || !Number.isFinite(amountPaise) || amountPaise <= 0) {
+  const testKey = order.keyId?.startsWith('rzp_test_');
+  if (!order.keyId || (!testKey && !order.keyId.startsWith('rzp_live_')) ||
+      (typeof order.isTestMode === 'boolean' && order.isTestMode !== testKey) ||
+      !order.orderId || !Number.isSafeInteger(order.amount) || order.amount <= 0) {
     return {
       status: 'failed',
       reason: 'Payment order is missing required Razorpay checkout details. Please retry.',
     };
   }
+  if (checkoutInProgress) {
+    return { status: 'checking', reason: 'Checkout already in progress. Check the current order before retrying.' };
+  }
+  checkoutInProgress = true;
   const timeoutMs =
     typeof options.timeoutMs === 'number' && options.timeoutMs > 0
       ? options.timeoutMs
@@ -182,7 +190,7 @@ export async function openInAppRazorpayCheckout(
       return { status: 'external_wallet', wallet: res.external_wallet };
     }
     if (
-      res?.razorpay_order_id &&
+      res?.razorpay_order_id === order.orderId &&
       res?.razorpay_payment_id &&
       res?.razorpay_signature
     ) {
@@ -217,6 +225,7 @@ export async function openInAppRazorpayCheckout(
     }
     return { status: 'failed', reason: msg };
   } finally {
+    checkoutInProgress = false;
     if (timer) clearTimeout(timer);
   }
 }

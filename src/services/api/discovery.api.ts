@@ -238,7 +238,7 @@ export const getCompanionDetail = async (
 // ─── Get companion availability & slots ───────────────────────────────────────
 export const getCompanionAvailability = async (
   id: string,
-  params?: { startDate?: string; days?: number; durationHours?: number },
+  params?: { startDate?: string; days?: number; durationHours?: number; bookingMode?: 'scheduled' | 'book_now' },
 ): Promise<CompanionAvailabilityResponse> => {
   const res = await customerApiClient.get<CompanionAvailabilityResponse>(
     `/discovery/companions/${encodeURIComponent(id)}/availability`,

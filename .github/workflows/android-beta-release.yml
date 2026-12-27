@@ -78,7 +78,6 @@ jobs:
         env:
           AZURE_CUSTOMER_API_URL: ${{ vars.COBUDDY_AZURE_CUSTOMER_API_URL || 'https://cobuddy-customer-api-avinash-gshhhhfbdrf2dab4.indiasouthcentral-01.azurewebsites.net/api/v1' }}
           AZURE_CAMPAIGN_API_URL: ${{ vars.COBUDDY_AZURE_CAMPAIGN_API_URL || 'https://cobuddy-companion-api-avinash-huhdawdkgjhedsgy.indiasouthcentral-01.azurewebsites.net/api/v1' }}
-          GOOGLE_MAPS_API_KEY: ${{ secrets.COBUDDY_GOOGLE_MAPS_API_KEY }}
           RAZORPAY_KEY_ID: ${{ vars.COBUDDY_RAZORPAY_KEY_ID || 'rzp_test_TLCpKIamWxQBYy' }}
         shell: bash
         run: |
@@ -93,17 +92,28 @@ jobs:
             printf 'ENABLE_LOGGING=false\n'
             printf 'DEFAULT_LANGUAGE=en\n'
             printf 'REQUEST_TIMEOUT_MS=15000\n'
-            printf 'GOOGLE_MAPS_API_KEY=%s\n' "$GOOGLE_MAPS_API_KEY"
             printf 'RAZORPAY_KEY_ID=%s\n' "$RAZORPAY_KEY_ID"
           } > .env
       - name: Build signed Android APKs
+        id: assemble_android
         working-directory: android
         env:
+          # Repository-specific Android SDK key only. Server keys must stay out of APKs.
+          GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.COBUDDY_GOOGLE_MAPS_ANDROID_API_KEY }}
           ORG_GRADLE_PROJECT_COBUDDY_RELEASE_STORE_FILE: release.keystore
           ORG_GRADLE_PROJECT_COBUDDY_RELEASE_STORE_PASSWORD: ${{ secrets.COBUDDY_RELEASE_STORE_PASSWORD }}
           ORG_GRADLE_PROJECT_COBUDDY_RELEASE_KEY_ALIAS: ${{ secrets.COBUDDY_RELEASE_KEY_ALIAS }}
           ORG_GRADLE_PROJECT_COBUDDY_RELEASE_KEY_PASSWORD: ${{ secrets.COBUDDY_RELEASE_KEY_PASSWORD }}
         run: |
+          if [[ -z "$GOOGLE_MAPS_ANDROID_API_KEY" ]]; then
+            echo '::warning::Android Maps key absent. This beta uses the address fallback.'
+            echo 'maps_configured=false' >> "$GITHUB_OUTPUT"
+          elif [[ "$GOOGLE_MAPS_ANDROID_API_KEY" =~ [[:space:]] ]]; then
+            echo '::error::Invalid Android Maps key format.'
+            exit 1
+          else
+            echo 'maps_configured=true' >> "$GITHUB_OUTPUT"
+          fi
           chmod +x gradlew
           if ! ./gradlew :app:assembleRelease -PcobuddySplitApks=true --no-daemon; then
             rm -rf ~/.gradle/caches/modules-2/metadata-*
@@ -111,6 +121,36 @@ jobs:
           fi
       - name: Verify signatures, native architectures and 16 KB ZIP alignment
         run: python3 scripts/prepare_android_beta.py
+      - name: Check native Maps metadata before upload
+        env:
+          MAPS_CONFIGURED: ${{ steps.assemble_android.outputs.maps_configured }}
+        shell: python
+        run: |
+          import os
+          import subprocess
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          flag = os.environ['MAPS_CONFIGURED']
+          if flag not in ('true', 'false'):
+              raise SystemExit('Missing Maps build status')
+          apks = sorted(Path('dist/android-beta').glob('*.apk'))
+          if len(apks) != 3:
+              raise SystemExit('Expected universal, ARM64 and x86_64 APKs')
+          ns = '{http://schemas.android.com/apk/res/android}'
+          for apk in apks:
+              # Capture all output privately. The manifest can contain embedded credentials.
+              result = subprocess.run(['apkanalyzer', 'manifest', 'print', str(apk)],
+                                      capture_output=True, timeout=60, check=True)
+              doc = ET.fromstring(result.stdout)
+              entries = [m for m in doc.findall('./application/meta-data')
+                         if m.get(ns + 'name') == 'com.google.android.geo.API_KEY']
+              if len(entries) != 1:
+                  raise SystemExit(f'{apk.name} has missing or ambiguous Maps metadata')
+              value = entries[0].get(ns + 'value', '').strip()
+              if value.startswith(('@', '$')) or bool(value) != (flag == 'true'):
+                  raise SystemExit(f'{apk.name} Maps metadata does not match build settings')
+          print('Verified Maps packaging in all three APKs. Runtime connectivity still needs a device.')
       - name: Upload signed APKs and checksums
         uses: actions/upload-artifact@v4
         with:

@@ -39,7 +39,9 @@ export const BookingTimeSelectScreen = () => {
     return hrs.length > 0 ? hrs : [1, 2, 3, 4];
   }, [admin.sessionDurations]);
 
-  const { activity, venue, companionId, companionName, bookingMode } = route.params || {};
+  const { activity, venue, companionId, companionName, bookingMode: routeMode } = route.params || {};
+  const draftMode = useBookingStore(s => s.draftBooking?.companionId === companionId ? s.draftBooking?.bookingMode : undefined);
+  const bookingMode = routeMode ?? draftMode;
   const [duration, setDuration] = useState<number>(
     DURATION_HOURS.includes(2) ? 2 : DURATION_HOURS[0],
   );
@@ -59,7 +61,7 @@ export const BookingTimeSelectScreen = () => {
       const weekly = Array.isArray(detail?.availabilitySlots) ? detail.availabilitySlots : [];
       const hasWeekly = weekly.length > 0;
       const now = new Date();
-      const leadCutoff = Date.now() + (bookingMode === 'scheduled' ? 45 : 45) * 60 * 1000;
+
       const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
       const parseMin = (hhmm: string): number | null => {
@@ -121,6 +123,11 @@ export const BookingTimeSelectScreen = () => {
         const slots: CompanionAvailabilityDay['slots'] = [];
         for (let m = Math.ceil(winStart / 60) * 60; m + durMin <= winEnd; m += 60) {
           const slotDate = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), Math.floor(m / 60), m % 60, 0, 0);
+          // Preview only. The server rechecks policy and conflicts on submit.
+          const away = slotDate.getTime() - now.getTime();
+          const mode = bookingMode ?? (away <= 2 * 3600000 ? 'book_now' : 'scheduled');
+          const hold = mode === 'book_now' ? 10 : away < 24 * 3600000 ? 15 : 30;
+          const leadCutoff = now.getTime() + (5 + hold + 30) * 60000;
           slots.push({
             time: fmtMin(m),
             isoStart: slotDate.toISOString(),
@@ -140,7 +147,7 @@ export const BookingTimeSelectScreen = () => {
 
       return { days: out, schedulePublished: hasWeekly };
     },
-    [admin.serviceHours?.openTime, admin.serviceHours?.closeTime],
+    [admin.serviceHours?.openTime, admin.serviceHours?.closeTime, bookingMode],
   );
 
   const loadedAvailKeyRef = React.useRef<string | null>(null);
@@ -151,7 +158,7 @@ export const BookingTimeSelectScreen = () => {
       setLoadingSlots(false);
       return;
     }
-    const availKey = `${companionId}|${duration}`;
+    const availKey = [companionId, duration, bookingMode].join('|');
     const showLoader = loadedAvailKeyRef.current !== availKey;
     if (showLoader) setLoadingSlots(true);
     setSlotsError(null);
@@ -159,6 +166,7 @@ export const BookingTimeSelectScreen = () => {
     try {
       const res = await discoveryApi.getCompanionAvailability(companionId, {
         days: 7,
+        ...(bookingMode ? { bookingMode } : {}),
         durationHours: duration,
       });
       const fetchedDays = Array.isArray(res?.days) ? res.days : [];
@@ -205,7 +213,7 @@ export const BookingTimeSelectScreen = () => {
     } finally {
       setLoadingSlots(false);
     }
-  }, [companionId, duration, buildProfileDerivedDays]);
+  }, [companionId, duration, bookingMode, buildProfileDerivedDays]);
 
   useFocusEffect(
     useCallback(() => {
@@ -239,7 +247,7 @@ export const BookingTimeSelectScreen = () => {
     const chosenSlot = openSlots.find((s: CompanionAvailabilitySlot) => s.time === selectedTime);
     if (!chosenSlot) return;
 
-    const effectiveBookingMode = bookingMode ?? useBookingStore.getState().draftBooking?.bookingMode;
+    const effectiveBookingMode = bookingMode;
     setDraftBooking({
       scheduledStart: chosenSlot.isoStart,
       ...(effectiveBookingMode ? { bookingMode: effectiveBookingMode } : {}),

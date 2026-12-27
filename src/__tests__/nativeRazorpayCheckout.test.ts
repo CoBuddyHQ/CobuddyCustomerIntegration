@@ -71,6 +71,31 @@ describe('In-app native Razorpay Checkout helper', () => {
     });
   });
 
+  it('rejects fractional paise and mode mismatch before checkout', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    const openCheckout = jest.fn();
+    NativeModules.CoBuddyRazorpay = { openCheckout };
+    const order = { orderId: 'order_test', amount: 100, keyId: 'rzp_test_local', isTestMode: true };
+    for (const edit of [{ amount: 1.5 }, { isTestMode: false }, { keyId: 'unknown' }]) {
+      expect((await openInAppRazorpayCheckout({ ...order, ...edit })).status).toBe('failed');
+    }
+    expect(openCheckout).not.toHaveBeenCalled();
+  });
+
+  it('serializes native checkout and reconciles a callback for another order', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    const openCheckout = jest.fn().mockResolvedValue({
+      razorpay_order_id: 'order_other', razorpay_payment_id: 'pay_mock', razorpay_signature: 'mock',
+    });
+    NativeModules.CoBuddyRazorpay = { openCheckout };
+    const order = { orderId: 'order_test', amount: 100, keyId: 'rzp_test_local', isTestMode: true };
+    const result = await Promise.all([openInAppRazorpayCheckout(order), openInAppRazorpayCheckout(order)]);
+    expect(result.map(x => x.status)).toEqual(['checking', 'checking']);
+    expect(openCheckout).toHaveBeenCalledTimes(1);
+    await openInAppRazorpayCheckout(order);
+    expect(openCheckout).toHaveBeenCalledTimes(2);
+  });
+
   it('transitions hanging or ambiguous native callbacks to checking status (never stuck loading or failed)', async () => {
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
     const resetStaleCheckout = jest.fn().mockResolvedValue(true);
