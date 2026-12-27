@@ -72,6 +72,19 @@ export const PaymentScreen: React.FC = () => {
   const [showQrDemoModal, setShowQrDemoModal] = useState(false);
   const [creditsWallet, setCreditsWallet] = useState<WalletBalance | null>(null);
   const [selectedCreditBucket, setSelectedCreditBucket] = useState<CreditBucket>('paid');
+  const [clock, setClock] = useState(Date.now);
+  const awaitingPayment = booking?.id === bookingId && booking?.status === 'accepted' &&
+    normalizePaymentState(booking?.paymentStatus) !== 'completed' && !paymentSuccess;
+  const deadline = awaitingPayment && booking?.paymentDueAt ? Date.parse(booking.paymentDueAt) : NaN;
+  const remaining = Number.isFinite(deadline) ? Math.max(0, Math.ceil((deadline - clock) / 1000)) : null;
+  const holdExpired = awaitingPayment && (booking?.paymentHoldExpired === true || remaining === 0);
+  useEffect(() => {
+    if (!Number.isFinite(deadline) || holdExpired) return;
+    setClock(Date.now());
+    const ticker = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(ticker);
+  }, [deadline, holdExpired]);
+
   const payLockRef = useRef(false);
   const verifyLockRef = useRef(false);
   const isMountedRef = useRef(true);
@@ -297,6 +310,7 @@ export const PaymentScreen: React.FC = () => {
   const handlePay = async () => {
     if (
       PAYMENT_TEST_MODE ||
+      holdExpired ||
       !bookingId ||
       isProcessing ||
       payLockRef.current ||
@@ -321,6 +335,9 @@ export const PaymentScreen: React.FC = () => {
         setPaymentSuccess(true);
         if (pendingKey) await AsyncStorage.removeItem(pendingKey).catch(() => {});
         return;
+      }
+      if (latestBooking.paymentHoldExpired || (latestBooking.paymentDueAt && Date.parse(latestBooking.paymentDueAt) <= Date.now())) {
+        throw new Error('Payment window ended. Refresh the booking before trying again.');
       }
       if (latestStatus !== 'accepted') {
         throw new Error(`This booking cannot be paid right now (status: ${latestBooking.status}).`);
@@ -430,6 +447,7 @@ export const PaymentScreen: React.FC = () => {
   const handlePayWithCredits = async () => {
     if (
       PAYMENT_TEST_MODE ||
+      holdExpired ||
       !bookingId ||
       isProcessing ||
       payLockRef.current ||
@@ -550,6 +568,7 @@ export const PaymentScreen: React.FC = () => {
     creditBuckets.find((b) => b.id === selectedCreditBucket)?.balance ?? 0;
   const hasAnyPositiveCredits = creditBuckets.some((b) => b.balance > 0);
   const canPayWithSelectedCredits =
+    !holdExpired &&
     typeof totalAmount === 'number' &&
     totalAmount > 0 &&
     activeCreditBucketBalance >= totalAmount &&
@@ -559,7 +578,7 @@ export const PaymentScreen: React.FC = () => {
     !activeOrderId &&
     !isProcessing;
 
-  const canPreview = PAYMENT_TEST_MODE && booking?.id === bookingId &&
+  const canPreview = !holdExpired && PAYMENT_TEST_MODE && booking?.id === bookingId &&
     String(booking?.status).toLowerCase() === 'accepted' &&
     (paymentState === 'pending' || paymentState === 'failed' || String(booking?.paymentStatus).toLowerCase() === 'unpaid') &&
     !activeOrderId && !loadError && !isProcessing && !paymentSuccess && !reconciliationPending;
@@ -609,6 +628,23 @@ export const PaymentScreen: React.FC = () => {
       )}
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {(holdExpired || remaining !== null) && (
+          <View style={styles.card}>
+            <Text style={styles.escrowTitle} testID="booking-payment-deadline">
+              {holdExpired ? 'Payment window ended' :
+                `Time left to pay · ${Math.floor((remaining ?? 0) / 60)}:${String((remaining ?? 0) % 60).padStart(2, '0')}`}
+            </Text>
+            {holdExpired && (
+              <TouchableOpacity accessibilityRole="button" onPress={() => void syncAuthoritativePaymentState(false)}>
+                <Text style={styles.escrowDesc}>
+                  {activeOrderId || awaitingVerification || reconciliationPending
+                    ? 'Already paid? Check payment status before booking again.'
+                    : 'Refresh booking status to check this slot.'}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
         {/* Booking Summary Mini-Card */}
         <View style={styles.card}>
           <View style={styles.bookingRow}>
@@ -908,7 +944,7 @@ export const PaymentScreen: React.FC = () => {
               >
                 <Text style={{ color: _tc.onPrimary, fontWeight: '700', fontSize: 12 }}>Check Payment Status</Text>
               </TouchableOpacity>
-              {activeOrderSnapshot && !PAYMENT_TEST_MODE ? (
+              {activeOrderSnapshot && !holdExpired && !PAYMENT_TEST_MODE ? (
                 <TouchableOpacity
                   disabled={isProcessing}
                   onPress={() => {
@@ -1007,7 +1043,9 @@ export const PaymentScreen: React.FC = () => {
           <Text style={styles.bottomTotalAmount}>{formatBookingAmount(totalAmount)}</Text>
         </View>
 
-        {PAYMENT_TEST_MODE ? (
+        {holdExpired ? (
+          <Text style={styles.testHint}>Payment window ended</Text>
+        ) : PAYMENT_TEST_MODE ? (
           canPreview ? (
             <TouchableOpacity
               accessibilityRole="button"

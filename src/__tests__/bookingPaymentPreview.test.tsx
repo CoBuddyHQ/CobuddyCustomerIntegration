@@ -61,6 +61,26 @@ describe('no-charge booking preview', () => {
     spies.forEach(spy => expect(spy).not.toHaveBeenCalled());
   });
 
+  it('counts down to the server deadline and removes preview at expiry', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+    try {
+      await renderBooking({ ...booking, paymentDueAt: new Date(Date.now() + 2000).toISOString() });
+      const timer = () => tree.root.findAllByProps({ testID: 'booking-payment-deadline' })[0].props.children;
+      expect(timer()).toContain('0:02');
+      expect(tree.root.findAllByProps({ accessibilityLabel: label }).length).toBeGreaterThan(0);
+      await act(async () => { jest.advanceTimersByTime(2000); });
+      expect(timer()).toBe('Payment window ended');
+      expect(tree.root.findAllByProps({ accessibilityLabel: label })).toHaveLength(0);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('honors server expiry even if the phone clock is slow', async () => {
+    await renderBooking({ ...booking, paymentHoldExpired: true, paymentDueAt: new Date(Date.now() + 60_000).toISOString() });
+    expect(tree.root.findAllByProps({ accessibilityLabel: label })).toHaveLength(0);
+  });
+
   it('does not override a pending gateway order', async () => {
     await renderBooking(booking, true);
     expect(tree.root.findAllByProps({ accessibilityLabel: label })).toHaveLength(0);
