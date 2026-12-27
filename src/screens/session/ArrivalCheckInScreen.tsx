@@ -286,10 +286,13 @@ export const ArrivalCheckInScreen = () => {
           <Text style={styles.commTitle}>{t('commTitle', 'Can\'t find your companion?')}</Text>
           <View style={styles.commRow}>
             <TouchableOpacity style={styles.commBtn} onPress={() => {
-              Alert.alert(t('secureCallTitle', 'Secure Call'), t('secureCallMsg', 'This feature requires a telephony backend integration (e.g., Twilio/Exotel) to mask numbers, which is not yet implemented.'));
-            }} accessibilityRole="button" accessibilityLabel={t('a11yCallSecurely', 'Call Securely')}>
-              <Icon name="phone" size={20} color={_tc.primary} />
-              <Text style={styles.commBtnText}>{t('commCallUnavailable', 'Masked Call (Soon)')}</Text>
+              Alert.alert(
+                t('secureCallTitle', 'Masked Phone Call Unavailable'),
+                t('secureCallMsg', 'Number-masked PSTN calling requires a telephony provider (e.g., Twilio/Exotel), which is not configured. Use in-app Message or in-app WebRTC voice call inside the session chat instead.'),
+              );
+            }} accessibilityRole="button" accessibilityLabel={t('a11yMaskedCallUnavailable', 'Masked phone call unavailable')}>
+              <Icon name="phone-off" size={20} color={_tc.textSecondary} />
+              <Text style={styles.commBtnText}>{t('commCallUnavailable', 'Masked PSTN (Off)')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.commBtn} onPress={() => {
               const nav = navigation as unknown as { navigate: (route: string, params?: unknown) => void };
@@ -297,9 +300,9 @@ export const ArrivalCheckInScreen = () => {
                 screen: 'ChatTab',
                 params: { screen: 'CompanionChatScreen', initial: false, params: { companionName: companionName, companionId: companionId, bookingId: bookingId } }
               });
-            }} accessibilityRole="button" accessibilityLabel={t('a11yMessage', 'Message')}>
+            }} accessibilityRole="button" accessibilityLabel={t('a11yMessage', 'Message or in-app WebRTC call')}>
               <Icon name="chat" size={20} color={_tc.primary} />
-              <Text style={styles.commBtnText}>{t('commMessage', 'Message')}</Text>
+              <Text style={styles.commBtnText}>{t('commMessage', 'Chat / In-App Call')}</Text>
             </TouchableOpacity>
           </View>
         </View>

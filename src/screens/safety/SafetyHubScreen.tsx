@@ -12,6 +12,11 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafetyStore } from '../../store/slices/safetyStore';
 import { selectIsSOSActive, selectTriggerSOS, selectResolveSOS, selectIsSessionActive, selectLastKnownLocation } from '../../store/selectors/safetySelectors';
 import { safetyApi, sessionApi } from '../../services/api';
+import {
+  buildSosDeliveryReceipt,
+  isStagingDryRunContactAllowed,
+  type SosDeliveryReceipt,
+} from '../../utils/safetyCapabilities';
 import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 const HOLD_DURATION_MS = 2000;
@@ -55,7 +60,11 @@ export const SafetyHubScreen = () => {
   const [holdProgress, setHoldProgress] = useState(0);
   const [remainingSeconds, setRemainingSeconds] = useState(2.0);
   const [isSendingSos, setIsSendingSos] = useState(false);
-  const [sosFeedback, setSosFeedback] = useState<{ type: 'hint' | 'confirmed' | 'error'; message: string } | null>(null);
+  const [sosFeedback, setSosFeedback] = useState<{
+    type: 'hint' | 'confirmed' | 'error';
+    message: string;
+    receipt?: SosDeliveryReceipt;
+  } | null>(null);
   const holdTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const holdStartRef = useRef<number>(0);
   const sendLockRef = useRef(false);
@@ -113,16 +122,23 @@ export const SafetyHubScreen = () => {
         throw new Error('The server did not return a confirmed SOS record.');
       }
       const recordedId = String((res as any).sosId || (res as any).id);
+      const receipt = buildSosDeliveryReceipt({
+        sosId: recordedId,
+        latitude: lastKnownLocation?.lat ?? null,
+        longitude: lastKnownLocation?.lng ?? null,
+        serverTimestamp: (res as any).createdAt || (res as any).timestamp || null,
+      });
       triggerSOS(recordedId);
       if (isMountedRef.current) {
         setSosFeedback({
           type: 'confirmed',
-          message: `SOS alert recorded (Ref: ${recordedId}). Support team notified.`,
+          receipt,
+          message: `Recorded at ${receipt.receiptTimestamp} (${receipt.receiptSource === 'server' ? 'server receipt' : 'confirmed'}).`,
         });
       }
       Alert.alert(
-        'SOS Alert Sent',
-        `Emergency alert confirmed (Reference: ${recordedId}). Call 112 if you need immediate police or ambulance dispatch.`,
+        'SOS Alert Recorded',
+        `Notified: ${receipt.notified.join(', ')}\nSent: ${receipt.whatWasSent}\nReceipt: ${receipt.receiptTimestamp}\n\nNot auto-notified: ${receipt.notNotified.join('; ')}. Dial 112 manually if in immediate danger.`,
       );
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || 'The server did not confirm the SOS request.';
@@ -353,6 +369,19 @@ export const SafetyHubScreen = () => {
                 >
                   {sosFeedback.message}
                 </Text>
+                {sosFeedback.receipt ? (
+                  <View style={{ marginTop: 6, gap: 3 }}>
+                    <Text style={{ color: _tc.textPrimary, fontSize: 11 }}>
+                      Notified: {sosFeedback.receipt.notified.join(', ')}
+                    </Text>
+                    <Text style={{ color: _tc.textPrimary, fontSize: 11 }}>
+                      Sent: {sosFeedback.receipt.whatWasSent}
+                    </Text>
+                    <Text style={{ color: _tc.textSecondary, fontSize: 11 }}>
+                      Not auto-sent: {sosFeedback.receipt.notNotified.join(' • ')}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
             ) : null}
         </View>
@@ -411,6 +440,42 @@ export const SafetyHubScreen = () => {
             </View>
             <Icon name="chevron-right" size={20} color={_tc.error} />
         </TouchableOpacity>
+
+        {typeof __DEV__ !== 'undefined' && __DEV__ ? (
+          <TouchableOpacity
+            style={styles.premiumCard}
+            activeOpacity={0.7}
+            onPress={() => {
+              const check = isStagingDryRunContactAllowed('9999900001', true);
+              if (!check.allowed) {
+                Alert.alert('Dry-Run Blocked', check.reason || 'Unavailable.');
+                return;
+              }
+              const dryReceipt = buildSosDeliveryReceipt({
+                sosId: `DRYRUN_${Date.now()}`,
+                latitude: lastKnownLocation?.lat ?? null,
+                longitude: lastKnownLocation?.lng ?? null,
+              });
+              setSosFeedback({
+                type: 'hint',
+                receipt: dryReceipt,
+                message: `[STAGING DRY-RUN ONLY] No real SMS or 112 dispatch sent. Simulated at ${dryReceipt.receiptTimestamp}.`,
+              });
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Staging only test contact dry-run verification"
+          >
+            <View style={[styles.cardIconBox, { backgroundColor: 'rgba(212,175,55,0.1)' }]}>
+              <Icon name="test-tube" size={22} color={_tc.primary} />
+            </View>
+            <View style={styles.cardTextContent}>
+              <Text style={styles.cardTitle}>Test Contact Alert (Staging Dry-Run)</Text>
+              <Text style={styles.cardDesc}>
+                Dev/staging verification only. Blocks emergency numbers (112/100/108/911) and never sends real alerts.
+              </Text>
+            </View>
+          </TouchableOpacity>
+        ) : null}
 
         <TouchableOpacity 
             style={styles.premiumCard} 
