@@ -35,6 +35,8 @@ import type { RazorpayOrder } from '../../services/api/payment.api';
 import { openInAppRazorpayCheckout } from '../../services/nativeRazorpayCheckout';
 import { useAuthStore } from '../../store/slices/authStore';
 import { FlowTracker } from '../../services/flowTracker';
+import { getLastServerOffsetMs } from '../../services/api/customerApiClient';
+import { computeServerOffsetMs } from '../../utils/sessionClock';
 import { formatBookingAmount, formatPublicBookingId, normalizePaymentState } from '../../utils/bookingPresentation';
 import { useThemeColors, useThemedStyles, type ThemeColors } from '../../theme/colors';
 
@@ -73,12 +75,26 @@ export const PaymentScreen: React.FC = () => {
   const [creditsWallet, setCreditsWallet] = useState<WalletBalance | null>(null);
   const [selectedCreditBucket, setSelectedCreditBucket] = useState<CreditBucket>('paid');
   const [clock, setClock] = useState(Date.now);
-  const serverOffsetMsRef = useRef(0);
+  const [serverOffsetMs, setServerOffsetMs] = useState(getLastServerOffsetMs);
+  const serverOffsetMsRef = useRef(serverOffsetMs);
+  const syncClockOffset = useCallback((serverTime?: string | null): number => {
+    const nowMs = Date.now();
+    const hasServerTime = Boolean(serverTime && Number.isFinite(Date.parse(serverTime)));
+    const nextOffset = hasServerTime
+      ? computeServerOffsetMs(serverTime, nowMs)
+      : getLastServerOffsetMs();
+    serverOffsetMsRef.current = nextOffset;
+    if (isMountedRef.current) {
+      setServerOffsetMs(nextOffset);
+      setClock(nowMs);
+    }
+    return nextOffset;
+  }, []);
   const awaitingPayment = booking?.id === bookingId && booking?.status === 'accepted' &&
     normalizePaymentState(booking?.paymentStatus) !== 'completed' && !paymentSuccess;
   const deadline = awaitingPayment && booking?.paymentDueAt ? Date.parse(booking.paymentDueAt) : NaN;
   const hasInvalidDueAt = awaitingPayment && Boolean(booking?.paymentDueAt) && !Number.isFinite(deadline);
-  const adjustedNow = clock + serverOffsetMsRef.current;
+  const adjustedNow = clock + serverOffsetMs;
   const remaining = Number.isFinite(deadline) ? Math.max(0, Math.ceil((deadline - adjustedNow) / 1000)) : null;
   const holdExpired = awaitingPayment && (booking?.paymentHoldExpired === true || hasInvalidDueAt || remaining === 0);
   useEffect(() => {
@@ -135,6 +151,7 @@ export const PaymentScreen: React.FC = () => {
         return;
       }
 
+      syncClockOffset(fetchedBooking.serverTime);
       setBooking(fetchedBooking);
       setLoadError(false);
 
@@ -242,7 +259,7 @@ export const PaymentScreen: React.FC = () => {
         setIsLoadingBooking(false);
       }
     }
-  }, [bookingId, pendingKey]);
+  }, [bookingId, pendingKey, syncClockOffset]);
 
   const verifyCapturedBookingOutcome = async (
     expectedOrderId: string,
@@ -331,6 +348,7 @@ export const PaymentScreen: React.FC = () => {
     try {
       const latestBooking = await bookingApi.getBooking(bookingId);
       if (!isMountedRef.current) return;
+      const latestOffsetMs = syncClockOffset(latestBooking.serverTime);
       setBooking(latestBooking);
 
       const latestPayState = normalizePaymentState(latestBooking.paymentStatus);
@@ -344,7 +362,7 @@ export const PaymentScreen: React.FC = () => {
         latestBooking.paymentHoldExpired ||
         (latestBooking.paymentDueAt &&
           (!Number.isFinite(Date.parse(latestBooking.paymentDueAt)) ||
-            Date.parse(latestBooking.paymentDueAt) <= Date.now() + serverOffsetMsRef.current))
+            Date.parse(latestBooking.paymentDueAt) <= Date.now() + latestOffsetMs))
       ) {
         throw new Error('Payment window ended. Refresh the booking before trying again.');
       }
@@ -979,6 +997,7 @@ export const PaymentScreen: React.FC = () => {
                         if (bookingId) {
                           const freshBooking = await bookingApi.getBooking(bookingId);
                           if (!isMountedRef.current) return;
+                          const freshOffsetMs = syncClockOffset(freshBooking.serverTime);
                           setBooking(freshBooking);
                           const freshStatus = String(freshBooking?.status || '').toLowerCase();
                           const freshPaid = normalizePaymentState(freshBooking?.paymentStatus) === 'completed';
@@ -986,9 +1005,14 @@ export const PaymentScreen: React.FC = () => {
                             await syncAuthoritativePaymentState(false);
                             return;
                           }
-                          if (freshBooking?.paymentHoldExpired || freshStatus !== 'accepted') {
+                          const freshDueMs = freshBooking?.paymentDueAt ? Date.parse(freshBooking.paymentDueAt) : NaN;
+                          const freshDueExpired = Boolean(
+                            freshBooking?.paymentDueAt &&
+                              (!Number.isFinite(freshDueMs) || freshDueMs <= Date.now() + freshOffsetMs),
+                          );
+                          if (freshBooking?.paymentHoldExpired || freshDueExpired || freshStatus !== 'accepted') {
                             setPaymentError(
-                              freshBooking?.paymentHoldExpired
+                              freshBooking?.paymentHoldExpired || freshDueExpired
                                 ? 'Payment hold has expired. Refreshing booking status.'
                                 : `This booking is no longer payable (status: ${freshStatus}).`,
                             );

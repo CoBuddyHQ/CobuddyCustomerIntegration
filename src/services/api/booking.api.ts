@@ -57,6 +57,7 @@ export interface Booking {
   };
   createdAt?: string;
   acceptedAt?: string;
+  serverTime?: string | null;
   paymentDueAt?: string | null;
   paymentHoldExpired?: boolean;
   updatedAt?: string;

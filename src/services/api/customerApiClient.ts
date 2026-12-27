@@ -147,8 +147,42 @@ const processRefreshQueue = (newToken?: string, error?: unknown) => {
   });
 };
 
+let _lastServerOffsetMs = 0;
+
+/**
+ * Update server-vs-device clock offset (serverMs - deviceNowMs) from an HTTP
+ * Date header so countdown timers stay accurate even on devices with skewed clocks.
+ */
+export function updateServerOffsetFromDateHeader(
+  dateHeader?: string | null,
+  deviceNowMs: number = Date.now(),
+): number | null {
+  if (!dateHeader || typeof dateHeader !== 'string') return null;
+  const serverMs = Date.parse(dateHeader);
+  if (!Number.isFinite(serverMs) || !Number.isFinite(deviceNowMs)) return null;
+  _lastServerOffsetMs = serverMs - deviceNowMs;
+  return _lastServerOffsetMs;
+}
+
+export function getLastServerOffsetMs(): number {
+  return _lastServerOffsetMs;
+}
+
+export function resetLastServerOffsetMs(): void {
+  _lastServerOffsetMs = 0;
+}
+
 customerApiClient.interceptors.response.use(
   (response: AxiosResponse) => {
+    const rawDateHeader =
+      response.headers?.date ??
+      response.headers?.Date ??
+      (typeof (response.headers as any)?.get === 'function'
+        ? (response.headers as any).get('date')
+        : undefined);
+    if (typeof rawDateHeader === 'string') {
+      updateServerOffsetFromDateHeader(rawDateHeader);
+    }
     if (ENV.enableLogging && typeof __DEV__ !== 'undefined' && __DEV__) {
       console.log(`[Customer API] response ${response.status}`);
     }
