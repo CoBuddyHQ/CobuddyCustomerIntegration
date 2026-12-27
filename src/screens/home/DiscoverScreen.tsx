@@ -550,8 +550,8 @@ export const DiscoverScreen = () => {
   ]);
 
   const handleOpenCompanionProfile = React.useCallback((id: string) => {
-    navigation.navigate('CompanionProfileScreen', { companionId: id });
-  }, [navigation]);
+    navigation.navigate('CompanionProfileScreen', { companionId: id, bookingMode });
+  }, [navigation, bookingMode]);
 
   const renderCompanionItem = React.useCallback(({ item }: { item: any }) => (
     <CompanionCard

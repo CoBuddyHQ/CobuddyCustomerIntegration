@@ -47,7 +47,7 @@ export const BookingVenueSelectScreen = () => {
   const setDraftBooking = useBookingStore(selectSetDraftBooking);
   const admin = useAdminValues();
 
-  const { activity, companionId, companionName, companionCity, companionServiceCities, companionHourlyRate } = route.params || {};
+  const { activity, companionId, companionName, companionCity, companionServiceCities, companionHourlyRate, bookingMode } = route.params || {};
   const venueCities = useMemo(
     () => getPublishedVenueCities(companionCity, companionServiceCities),
     [companionCity, companionServiceCities],
@@ -118,6 +118,7 @@ export const BookingVenueSelectScreen = () => {
       companionId,
       companionName,
       companionHourlyRate,
+      ...(bookingMode ? { bookingMode } : {}),
     });
   };
 

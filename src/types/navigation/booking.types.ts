@@ -26,6 +26,7 @@ export interface BookingStackParamList {
     preselectedActivityId?: string;
     companionServices?: Array<{ id: string; activityId: string; activity: string; hourlyRate: number; icon: string }>;
     companionHourlyRate?: number | null;
+    bookingMode?: 'book_now' | 'scheduled';
   } | undefined;
   BookingVenueSelectScreen: {
     activity?: BookingActivity;
@@ -34,6 +35,7 @@ export interface BookingStackParamList {
     companionCity?: string | null;
     companionServiceCities?: string[];
     companionHourlyRate?: number | null;
+    bookingMode?: 'book_now' | 'scheduled';
   } | undefined;
   BookingTimeSelectScreen: {
     activity?: BookingActivity;
@@ -41,8 +43,9 @@ export interface BookingStackParamList {
     companionId?: string;
     companionName?: string;
     companionHourlyRate?: number | null;
+    bookingMode?: 'book_now' | 'scheduled';
   } | undefined;
-  BookingSummaryScreen: { activity?: BookingActivity; venue?: BookingVenue; date?: string; time?: string; duration?: number; bookingId?: string; companionId?: string; companionName?: string; } | undefined;
+  BookingSummaryScreen: { activity?: BookingActivity; venue?: BookingVenue; date?: string; time?: string; duration?: number; bookingId?: string; companionId?: string; companionName?: string; bookingMode?: 'book_now' | 'scheduled'; } | undefined;
   BookingSuccessScreen: undefined;
   BookingRequestSentScreen: { bookingId?: string; bookingRef?: string; companionName?: string; date?: string; time?: string; venue?: string; amount?: string; companionRequestStatus?: 'sent' | 'unavailable'; } | undefined;
   BookingAcceptedScreen: undefined;

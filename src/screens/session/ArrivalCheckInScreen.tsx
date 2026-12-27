@@ -289,7 +289,7 @@ export const ArrivalCheckInScreen = () => {
               Alert.alert(t('secureCallTitle', 'Secure Call'), t('secureCallMsg', 'This feature requires a telephony backend integration (e.g., Twilio/Exotel) to mask numbers, which is not yet implemented.'));
             }} accessibilityRole="button" accessibilityLabel={t('a11yCallSecurely', 'Call Securely')}>
               <Icon name="phone" size={20} color={_tc.primary} />
-              <Text style={styles.commBtnText}>{t('commCall', 'Call Securely')}</Text>
+              <Text style={styles.commBtnText}>{t('commCallUnavailable', 'Masked Call (Soon)')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.commBtn} onPress={() => {
               const nav = navigation as unknown as { navigate: (route: string, params?: unknown) => void };

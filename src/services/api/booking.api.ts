@@ -91,6 +91,7 @@ export interface CreateBookingRequest {
   specialInstructions?: string;
   quotedHourlyRate?: number;
   quotedTotalAmount?: number;
+  bookingMode?: 'book_now' | 'scheduled';
 }
 
 export interface BookingPriceQuote {
@@ -273,6 +274,7 @@ export const createBooking = async (data: CreateBookingRequest): Promise<Booking
     specialInstructions: data.specialInstructions || data.notes,
     ...(data.quotedHourlyRate !== undefined ? { quotedHourlyRate: data.quotedHourlyRate } : {}),
     ...(data.quotedTotalAmount !== undefined ? { quotedTotalAmount: data.quotedTotalAmount } : {}),
+    ...(data.bookingMode ? { bookingMode: data.bookingMode } : {}),
   };
   const res = await apiClient.post<Booking>('/bookings', payload);
   return res.data;

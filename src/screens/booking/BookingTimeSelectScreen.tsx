@@ -39,7 +39,7 @@ export const BookingTimeSelectScreen = () => {
     return hrs.length > 0 ? hrs : [1, 2, 3, 4];
   }, [admin.sessionDurations]);
 
-  const { activity, venue, companionId, companionName } = route.params || {};
+  const { activity, venue, companionId, companionName, bookingMode } = route.params || {};
   const [duration, setDuration] = useState<number>(
     DURATION_HOURS.includes(2) ? 2 : DURATION_HOURS[0],
   );
@@ -59,7 +59,7 @@ export const BookingTimeSelectScreen = () => {
       const weekly = Array.isArray(detail?.availabilitySlots) ? detail.availabilitySlots : [];
       const hasWeekly = weekly.length > 0;
       const now = new Date();
-      const leadCutoff = Date.now() + 15 * 60 * 1000;
+      const leadCutoff = Date.now() + (bookingMode === 'scheduled' ? 45 : 45) * 60 * 1000;
       const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
       const parseMin = (hhmm: string): number | null => {
@@ -239,7 +239,11 @@ export const BookingTimeSelectScreen = () => {
     const chosenSlot = openSlots.find((s: CompanionAvailabilitySlot) => s.time === selectedTime);
     if (!chosenSlot) return;
 
-    setDraftBooking({ scheduledStart: chosenSlot.isoStart });
+    const effectiveBookingMode = bookingMode ?? useBookingStore.getState().draftBooking?.bookingMode;
+    setDraftBooking({
+      scheduledStart: chosenSlot.isoStart,
+      ...(effectiveBookingMode ? { bookingMode: effectiveBookingMode } : {}),
+    });
 
     navigation.navigate('BookingSummaryScreen', {
       activity,
@@ -249,6 +253,7 @@ export const BookingTimeSelectScreen = () => {
       duration,
       companionId,
       companionName,
+      ...(effectiveBookingMode ? { bookingMode: effectiveBookingMode } : {}),
     });
   };
 

@@ -200,7 +200,7 @@ export const SafetySettingsScreen = () => {
                 </View>
                 <View style={styles.settingTextContent}>
                     <Text style={styles.settingTitle}>{t('liveMonitoring', 'Live Safety Monitoring')}</Text>
-                    <Text style={styles.settingDesc}>{t('liveMonitoringSub', 'Live session tracking and anomaly detection are not configured in this build.')}</Text>
+                    <Text style={styles.settingDesc}>{t('liveMonitoringSub', 'Consented live GPS sharing works during active sessions. Automated anomaly detection and external emergency dispatch are not configured.')}</Text>
                 </View>
                 <CapabilityStatus label={t('unavailable', 'Unavailable')} />
             </View>
