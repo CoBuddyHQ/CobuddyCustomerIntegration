@@ -632,8 +632,22 @@ export const CompanionProfileScreen = ({
                   <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: _tc.textPrimary }}>
                     {profile.unavailableReason === 'vacation_mode'
                       ? 'Companion is currently on vacation and unavailable for new bookings.'
-                      : 'Companion currently unavailable. New bookings are paused while offline.'}
+                      : profile.unavailableReason === 'no_upcoming_slots'
+                        ? 'No upcoming slots available in the next 7 days. Explore other companions.'
+                        : profile.unavailableReason === 'scheduled_disabled'
+                          ? 'Companion is offline and not accepting scheduled bookings right now.'
+                          : 'Companion currently unavailable. New bookings are paused while offline.'}
                   </Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Browse alternatives"
+                    onPress={() => smartGoBack()}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: _tc.primary }}>
+                      Browse Alternatives
+                    </Text>
+                  </TouchableOpacity>
                 </View>
               ) : !profile.isOnline && profile.acceptsScheduled ? (
                 <View
@@ -1203,7 +1217,9 @@ export const CompanionProfileScreen = ({
             ]}
           >
             {!profile.isBookable
-              ? 'Unavailable'
+              ? profile.unavailableReason === 'no_upcoming_slots'
+                ? 'No Upcoming Slots'
+                : 'Unavailable'
               : !profile.isOnline && profile.acceptsScheduled
                 ? 'Schedule Booking'
                 : t('btn_request', 'Request Booking')}
