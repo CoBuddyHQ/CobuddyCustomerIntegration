@@ -355,7 +355,7 @@ npx tsc --noEmit
 * **Live-Camera-Only KYC Selfie & Dual KYC**: Removed `"Choose from Gallery"` from `SelfieCaptureScreen` (live camera only, compact framing, `"Open Camera Settings"` fallback); added **`DigiLocker | Upload Photo`** 2-tab switcher on `DocumentVerificationScreen` (camera/gallery retained for ID card upload).
 * **Mandatory KYC Booking Gate UX**: `BookingSummaryScreen` warns unverified customers with a direct `Verify Now` link and handles `403 KYC_REQUIRED` with a `"Complete KYC Verification"` action opening `KYCStack`.
 * **Fee Breakdown & Pending Icon Fixes**: `PaymentScreen` & `BookingDetailScreen` display `Discount` (when `> 0`) and gateway fee wording; replaced invalid `VerificationPendingScreen` `?` icon glyphs with verified MaterialCommunityIcons.
-* **Verification**: `tsc --noEmit` exit `0`, Jest **40/40 suites (138/138 tests) PASS**; published APK [v1.0.42](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.42) (`130.8 MB`) · [Companion v1.0.93](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.93) · [Org README](https://github.com/CoBuddyHQ/.github).
+* **Verification**: `tsc --noEmit` exit `0`, Jest **40/40 suites (138/138 tests) PASS**; published APK [v1.0.42](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.42) (`130.8 MB`) · [Companion v1.0.92](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.92) · [Org README](https://github.com/CoBuddyHQ/.github).
 
 ---
 
