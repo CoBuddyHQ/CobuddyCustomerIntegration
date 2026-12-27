@@ -14,7 +14,6 @@ import { useAuthStore } from '../../store/slices/authStore';
 import { ResumeSessionBanner } from '../../components/session/ResumeSessionBanner';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
 
 // Ring constants for CSS-based ring
@@ -158,19 +157,7 @@ export const ProfileScreen = () => {
               )}
             </View>
             
-            <View pointerEvents="none" style={styles.heroScrimWrap}>
-              <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
-                <Defs>
-                  <LinearGradient id="profileHeroScrim" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0" stopColor="#07111F" stopOpacity="0.18" />
-                    <Stop offset="0.38" stopColor="#07111F" stopOpacity="0.36" />
-                    <Stop offset="0.68" stopColor="#07111F" stopOpacity="0.74" />
-                    <Stop offset="1" stopColor="#07111F" stopOpacity="0.93" />
-                  </LinearGradient>
-                </Defs>
-                <Rect x="0" y="0" width="100" height="100" fill="url(#profileHeroScrim)" />
-              </Svg>
-            </View>
+            <View pointerEvents="none" style={styles.heroScrimWrap} />
 
             {/* Top Right Actions */}
             <View style={styles.heroActions}>
@@ -486,7 +473,11 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           },
           heroImgBg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'flex-start', backgroundColor: '#121528' },
           heroAvatarPlaceholder: { marginTop: 28, width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(212,175,55,0.14)', borderWidth: 1.5, borderColor: 'rgba(212,175,55,0.45)', alignItems: 'center', justifyContent: 'center' },
-          heroScrimWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+          heroScrimWrap: {
+            position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+            experimental_backgroundImage:
+              'linear-gradient(to bottom, rgba(7,17,31,0.18) 0%, rgba(7,17,31,0.36) 38%, rgba(7,17,31,0.74) 68%, rgba(7,17,31,0.93) 100%)',
+          },
           heroActions: { position: 'absolute', top: 16, right: 16, flexDirection: 'row', gap: 10, zIndex: 2 },
           heroBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(11,13,26,0.72)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
           heroBottom: { position: 'absolute', bottom: 20, left: 20, right: 20, gap: 8, zIndex: 2 },
