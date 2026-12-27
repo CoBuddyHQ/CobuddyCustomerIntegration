@@ -52,6 +52,9 @@
       android:usesCleartextTraffic="${usesCleartextTraffic}"
       android:supportsRtl="true">
       <meta-data
+        android:name="com.google.android.geo.API_KEY"
+        android:value="${GOOGLE_MAPS_ANDROID_API_KEY}" />
+      <meta-data
         android:name="com.google.firebase.messaging.default_notification_channel_id"
         android:value="cobuddy_notifications" />
       <meta-data

@@ -9,6 +9,7 @@ import { useSmartNavigation } from '../../hooks/useSmartNavigation';
 import { useAdminValues } from '../../config/adminValues';
 import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api';
 import { mapsApi, type PlaceSuggestion } from '../../services/api/maps.api';
+import { createPlacesSessionToken } from '../../utils/googleMapsNative';
 import { getCurrentDeviceLocation } from '../../services/deviceLocation';
 import { returnToEditProfile, setEditProfilePickerResult } from '../../services/editProfilePickerBridge';
 import { useAuthStore } from '../../store/slices/authStore';
@@ -28,11 +29,12 @@ export const LocationSelectionScreen = () => {
   const [isLocating, setIsLocating] = useState(false);
   const [placeSuggestions, setPlaceSuggestions] = useState<PlaceSuggestion[]>([]);
   const [quotaFallback, setQuotaFallback] = useState(false);
+  const placesSessionTokenRef = React.useRef<string>(createPlacesSessionToken());
   React.useEffect(() => {
     const q = searchQuery.trim();
     if (q.length < 3) { setPlaceSuggestions([]); return; }
     const timer = setTimeout(() => {
-      mapsApi.autocompletePlaces({ query: q })
+      mapsApi.autocompletePlaces({ query: q, sessionToken: placesSessionTokenRef.current })
         .then((res) => { setPlaceSuggestions(Array.isArray(res?.suggestions) ? res.suggestions : []); setQuotaFallback(false); })
         .catch((err: any) => { setPlaceSuggestions([]); if (err?.response?.status === 429 || err?.quotaExhausted) setQuotaFallback(true); });
     }, 350);
@@ -128,6 +130,7 @@ export const LocationSelectionScreen = () => {
       return;
     }
     setEditProfilePickerResult(currentUserId, { city: cleanCity, ...(cityId ? { cityId } : {}) });
+    placesSessionTokenRef.current = createPlacesSessionToken();
     returnToEditProfile(navigation);
   };
 

@@ -23,7 +23,6 @@ import {
   ENABLE_LOGGING as envEnableLogging,
   DEFAULT_LANGUAGE as envDefaultLanguage,
   REQUEST_TIMEOUT_MS as envRequestTimeout,
-  GOOGLE_MAPS_API_KEY as envMapsKey,
   RAZORPAY_KEY_ID as envRazorpayKey,
 } from '@env';
 
@@ -36,7 +35,6 @@ export const getRuntimeEnv = (): Record<string, string | undefined> => {
     ENABLE_LOGGING: envEnableLogging ?? (typeof process !== 'undefined' ? process.env?.ENABLE_LOGGING : undefined),
     DEFAULT_LANGUAGE: envDefaultLanguage ?? (typeof process !== 'undefined' ? process.env?.DEFAULT_LANGUAGE : undefined),
     REQUEST_TIMEOUT_MS: envRequestTimeout ?? (typeof process !== 'undefined' ? process.env?.REQUEST_TIMEOUT_MS : undefined),
-    GOOGLE_MAPS_API_KEY: envMapsKey ?? (typeof process !== 'undefined' ? process.env?.GOOGLE_MAPS_API_KEY : undefined),
     RAZORPAY_KEY_ID: envRazorpayKey ?? (typeof process !== 'undefined' ? process.env?.RAZORPAY_KEY_ID : undefined),
   };
 };
@@ -91,7 +89,6 @@ export interface CustomerApiConfig {
   enableLogging: boolean;
   defaultLanguage: string;
   requestTimeoutMs: number;
-  googleMapsApiKey: string;
   razorpayKeyId: string;
 }
 
@@ -198,7 +195,6 @@ export function createApiConfig(
     enableLogging: parseBooleanFlag(source.ENABLE_LOGGING, false),
     defaultLanguage: source.DEFAULT_LANGUAGE || 'en',
     requestTimeoutMs,
-    googleMapsApiKey: source.GOOGLE_MAPS_API_KEY || '',
     razorpayKeyId: source.RAZORPAY_KEY_ID || '',
   };
 }

@@ -108,6 +108,11 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode (System.getenv("COBUDDY_VERSION_CODE")?.toInteger() ?: 1)
         versionName (System.getenv("COBUDDY_VERSION_NAME") ?: "1.0.0")
+        def mapsApiKey = (project.findProperty('GOOGLE_MAPS_ANDROID_API_KEY') ?: System.getenv('GOOGLE_MAPS_ANDROID_API_KEY') ?: '').toString().trim()
+        manifestPlaceholders = [
+            GOOGLE_MAPS_ANDROID_API_KEY: mapsApiKey
+        ]
+        buildConfigField "boolean", "GOOGLE_MAPS_SDK_ENABLED", mapsApiKey ? "true" : "false"
     }
     // Release signing must be explicitly configured. Never publish debug-signed builds.
     def requiredSigning = ['COBUDDY_RELEASE_STORE_FILE', 'COBUDDY_RELEASE_STORE_PASSWORD',
