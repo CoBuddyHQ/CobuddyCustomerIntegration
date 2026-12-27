@@ -1,6 +1,3 @@
-import * as fs from 'fs';
-import * as path from 'path';
-
 describe('P1 #07: Customer ActiveSessionScreen venue coordinate alignment & no Delhi fallback', () => {
   it('resolves Bhopal venue.lat/venue.lng cleanly and returns null when missing', () => {
     const extractVenueCoord = (sessionData: any) => {
@@ -16,6 +13,8 @@ describe('P1 #07: Customer ActiveSessionScreen venue coordinate alignment & no D
   });
 
   it('ActiveSessionScreen contains no hardcoded Delhi fallback coordinates', () => {
+    const fs = require('fs');
+    const path = require('path');
     const src = fs.readFileSync(
       path.resolve(__dirname, '../screens/session/ActiveSessionScreen.tsx'),
       'utf8',
