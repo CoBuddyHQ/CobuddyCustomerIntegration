@@ -30,13 +30,28 @@ export const LocationSelectionScreen = () => {
   const [placeSuggestions, setPlaceSuggestions] = useState<PlaceSuggestion[]>([]);
   const [quotaFallback, setQuotaFallback] = useState(false);
   const placesSessionTokenRef = React.useRef<string>(createPlacesSessionToken());
+  const autocompleteSeqRef = React.useRef<number>(0);
   React.useEffect(() => {
     const q = searchQuery.trim();
-    if (q.length < 3) { setPlaceSuggestions([]); return; }
+    if (q.length < 3) {
+      autocompleteSeqRef.current += 1;
+      setPlaceSuggestions([]);
+      setQuotaFallback(false);
+      return;
+    }
+    const seq = ++autocompleteSeqRef.current;
     const timer = setTimeout(() => {
       mapsApi.autocompletePlaces({ query: q, sessionToken: placesSessionTokenRef.current })
-        .then((res) => { setPlaceSuggestions(Array.isArray(res?.suggestions) ? res.suggestions : []); setQuotaFallback(false); })
-        .catch((err: any) => { setPlaceSuggestions([]); if (err?.response?.status === 429 || err?.quotaExhausted) setQuotaFallback(true); });
+        .then((res) => {
+          if (seq !== autocompleteSeqRef.current) return;
+          setPlaceSuggestions(Array.isArray(res?.suggestions) ? res.suggestions : []);
+          setQuotaFallback(Boolean((res as any)?.quotaExhausted));
+        })
+        .catch((err: any) => {
+          if (seq !== autocompleteSeqRef.current) return;
+          setPlaceSuggestions([]);
+          if (err?.response?.status === 429 || err?.quotaExhausted) setQuotaFallback(true);
+        });
     }, 350);
     return () => clearTimeout(timer);
   }, [searchQuery]);
@@ -153,15 +168,37 @@ export const LocationSelectionScreen = () => {
       const pos = await getCurrentDeviceLocation(8000);
       let detectedCity = '';
       let detectedCityId: string | undefined;
+      let geoLookupFailed = false;
+      let unsupportedRawCity = '';
       try {
         const geo = await mapsApi.reverseGeocode(pos.latitude, pos.longitude);
         const rawCity = String(geo?.city || '').trim();
         if (geo?.found && rawCity && !isCoordinateString(rawCity)) {
           const matched = admin.cities.find((c) => c.name.toLowerCase() === rawCity.toLowerCase());
-          detectedCity = matched ? matched.name : rawCity;
-          detectedCityId = matched?.id;
+          if (matched) {
+            detectedCity = matched.name;
+            detectedCityId = matched.id;
+          } else {
+            unsupportedRawCity = rawCity;
+          }
         }
-      } catch {}
+      } catch {
+        geoLookupFailed = true;
+      }
+      if (geoLookupFailed) {
+        Alert.alert(
+          t('cityLookupFailedTitle', 'Location Lookup Unavailable'),
+          t('cityLookupFailedMsg', 'Could not reach the city lookup service right now. Please select a supported city from the list below.'),
+        );
+        return;
+      }
+      if (unsupportedRawCity) {
+        Alert.alert(
+          t('unsupportedCityTitle', 'City Not Supported Yet'),
+          t('unsupportedCityMsg', `We detected "${unsupportedRawCity}", which is not yet an active CoBuddy city. Please pick a supported city below.`),
+        );
+        return;
+      }
       if (!detectedCity) {
         Alert.alert(
           t('cityUnavailableTitle', 'City Not Detected'),
@@ -259,6 +296,14 @@ export const LocationSelectionScreen = () => {
 
         {searchQuery.length > 0 && (
             <View style={styles.section}>
+                {quotaFallback && (
+                  <View style={[styles.row, { marginBottom: 10, borderRadius: 12, backgroundColor: 'rgba(245, 158, 11, 0.1)', borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.35)' }]}>
+                    <Icon name="alert-circle-outline" size={18} color={_tc.warning} />
+                    <Text style={[styles.sub, { flex: 1, color: _tc.warning }]}>
+                      Places search quota reached — showing supported local cities only.
+                    </Text>
+                  </View>
+                )}
                 <View style={styles.card}>
                     {filteredMatches.length > 0 ? (
                       filteredMatches.map((loc, index) => (

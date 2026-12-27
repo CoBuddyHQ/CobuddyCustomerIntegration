@@ -1659,7 +1659,7 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           bioText: {
             fontSize: 15,
             lineHeight: 23,
-            color: 'rgba(255,255,255,0.86)',
+            color: _tc.textSecondary,
             marginBottom: 14,
           },
           emptySectionText: {

@@ -73,11 +73,14 @@ export const PaymentScreen: React.FC = () => {
   const [creditsWallet, setCreditsWallet] = useState<WalletBalance | null>(null);
   const [selectedCreditBucket, setSelectedCreditBucket] = useState<CreditBucket>('paid');
   const [clock, setClock] = useState(Date.now);
+  const serverOffsetMsRef = useRef(0);
   const awaitingPayment = booking?.id === bookingId && booking?.status === 'accepted' &&
     normalizePaymentState(booking?.paymentStatus) !== 'completed' && !paymentSuccess;
   const deadline = awaitingPayment && booking?.paymentDueAt ? Date.parse(booking.paymentDueAt) : NaN;
-  const remaining = Number.isFinite(deadline) ? Math.max(0, Math.ceil((deadline - clock) / 1000)) : null;
-  const holdExpired = awaitingPayment && (booking?.paymentHoldExpired === true || remaining === 0);
+  const hasInvalidDueAt = awaitingPayment && Boolean(booking?.paymentDueAt) && !Number.isFinite(deadline);
+  const adjustedNow = clock + serverOffsetMsRef.current;
+  const remaining = Number.isFinite(deadline) ? Math.max(0, Math.ceil((deadline - adjustedNow) / 1000)) : null;
+  const holdExpired = awaitingPayment && (booking?.paymentHoldExpired === true || hasInvalidDueAt || remaining === 0);
   useEffect(() => {
     if (!Number.isFinite(deadline) || holdExpired) return;
     setClock(Date.now());
@@ -141,7 +144,8 @@ export const PaymentScreen: React.FC = () => {
 
       const bookingStatusNorm = String(fetchedBooking.status || '').toLowerCase();
       const paymentNorm = normalizePaymentState(fetchedBooking.paymentStatus);
-      const isServerPaid = paymentNorm === 'completed' && bookingStatusNorm === 'confirmed';
+      const isPaidBookingStatus = ['confirmed', 'checked_in', 'active', 'extending', 'completed'].includes(bookingStatusNorm);
+      const isServerPaid = paymentNorm === 'completed' && isPaidBookingStatus;
 
       if (isServerPaid) {
         setPaymentSuccess(true);
@@ -191,7 +195,7 @@ export const PaymentScreen: React.FC = () => {
         Boolean(savedMarker?.awaitingVerification) &&
         (!recoveredOrder?.orderId || savedMarker?.orderId === recoveredOrder.orderId);
 
-      if (recoveredOrder?.status === 'paid' && bookingStatusNorm !== 'confirmed') {
+      if (recoveredOrder?.status === 'paid' && !isPaidBookingStatus) {
         setPaymentSuccess(false);
         setReconciliationPending(true);
         setAwaitingVerification(false);
@@ -336,7 +340,12 @@ export const PaymentScreen: React.FC = () => {
         if (pendingKey) await AsyncStorage.removeItem(pendingKey).catch(() => {});
         return;
       }
-      if (latestBooking.paymentHoldExpired || (latestBooking.paymentDueAt && Date.parse(latestBooking.paymentDueAt) <= Date.now())) {
+      if (
+        latestBooking.paymentHoldExpired ||
+        (latestBooking.paymentDueAt &&
+          (!Number.isFinite(Date.parse(latestBooking.paymentDueAt)) ||
+            Date.parse(latestBooking.paymentDueAt) <= Date.now() + serverOffsetMsRef.current))
+      ) {
         throw new Error('Payment window ended. Refresh the booking before trying again.');
       }
       if (latestStatus !== 'accepted') {
@@ -486,7 +495,19 @@ export const PaymentScreen: React.FC = () => {
   };
 
   const handleCancelAttempt = async () => {
-    if (!activeOrderId || isProcessing || awaitingVerification || reconciliationPending) return;
+    if (
+      !activeOrderId ||
+      isProcessing ||
+      payLockRef.current ||
+      verifyLockRef.current ||
+      paymentSuccess ||
+      holdExpired ||
+      awaitingVerification ||
+      reconciliationPending
+    ) {
+      return;
+    }
+    payLockRef.current = true;
     setIsProcessing(true);
     try {
       const res = await markOrderFailed(activeOrderId, 'Cancelled by customer before completion');
@@ -503,6 +524,7 @@ export const PaymentScreen: React.FC = () => {
       setPaymentError(err?.response?.data?.message || 'Could not cancel this order. Check status first.');
       void syncAuthoritativePaymentState(false);
     } finally {
+      payLockRef.current = false;
       if (isMountedRef.current) setIsProcessing(false);
     }
   };
@@ -954,6 +976,26 @@ export const PaymentScreen: React.FC = () => {
                       setIsProcessing(true);
                       setPaymentError(null);
                       try {
+                        if (bookingId) {
+                          const freshBooking = await bookingApi.getBooking(bookingId);
+                          if (!isMountedRef.current) return;
+                          setBooking(freshBooking);
+                          const freshStatus = String(freshBooking?.status || '').toLowerCase();
+                          const freshPaid = normalizePaymentState(freshBooking?.paymentStatus) === 'completed';
+                          if (freshPaid || ['confirmed', 'checked_in', 'active', 'extending', 'completed'].includes(freshStatus)) {
+                            await syncAuthoritativePaymentState(false);
+                            return;
+                          }
+                          if (freshBooking?.paymentHoldExpired || freshStatus !== 'accepted') {
+                            setPaymentError(
+                              freshBooking?.paymentHoldExpired
+                                ? 'Payment hold has expired. Refreshing booking status.'
+                                : `This booking is no longer payable (status: ${freshStatus}).`,
+                            );
+                            await syncAuthoritativePaymentState(false);
+                            return;
+                          }
+                        }
                         const outcome = await openInAppRazorpayCheckout(activeOrderSnapshot, {
                           description: activeOrderSnapshot.description || 'KoBuddy Session Payment',
                           prefill: { name: authUser?.name, phone: authUser?.phone, email: authUser?.email },
@@ -1009,14 +1051,16 @@ export const PaymentScreen: React.FC = () => {
                   <Text style={{ color: _tc.primary, fontWeight: '700', fontSize: 12 }}>Reopen Checkout</Text>
                 </TouchableOpacity>
               ) : null}
-              <TouchableOpacity
-                disabled={isProcessing}
-                onPress={() => void handleCancelAttempt()}
-                accessibilityRole="button"
-                style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: _tc.error, opacity: isProcessing ? 0.5 : 1 }}
-              >
-                <Text style={{ color: _tc.error, fontWeight: '700', fontSize: 12 }}>Cancel Attempt</Text>
-              </TouchableOpacity>
+              {!holdExpired ? (
+                <TouchableOpacity
+                  disabled={isProcessing}
+                  onPress={() => void handleCancelAttempt()}
+                  accessibilityRole="button"
+                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: _tc.error, opacity: isProcessing ? 0.5 : 1 }}
+                >
+                  <Text style={{ color: _tc.error, fontWeight: '700', fontSize: 12 }}>Cancel Attempt</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           </View>
         )}

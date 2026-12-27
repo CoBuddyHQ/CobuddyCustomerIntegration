@@ -24,6 +24,7 @@ import { useAuthStore } from '../../store/slices/authStore';
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useThemeColors, useThemedStyles, type ThemeColors } from '../../theme/colors';
+import { PAYMENT_TEST_MODE } from '../../config/releaseBuild';
 
 export const TipGratuityScreen = () => {
   const { colors: _tc, isDark: _isDark } = useThemeColors();
@@ -42,6 +43,7 @@ export const TipGratuityScreen = () => {
   const [resolvedSessionId, setResolvedSessionId] = useState<string | null>(route.params?.sessionId || null);
 
   const customInputRef = useRef<TextInput>(null);
+  const tipPayLockRef = useRef(false);
   const tipVerifyLockRef = useRef(false);
   const TIPS = [100, 200, 500];
 
@@ -95,8 +97,17 @@ export const TipGratuityScreen = () => {
 
   const handlePayTip = async () => {
     const amount = selectedTip === -1 ? parseInt(customTip, 10) || 0 : selectedTip || 0;
-    if (amount <= 0 || isSubmitting || awaitingVerification || tipVerifyLockRef.current) return;
+    if (
+      amount <= 0 ||
+      isSubmitting ||
+      tipPayLockRef.current ||
+      awaitingVerification ||
+      tipVerifyLockRef.current
+    ) {
+      return;
+    }
 
+    tipPayLockRef.current = true;
     setIsSubmitting(true);
     try {
       let targetSessionId: string | undefined = route.params?.sessionId;
@@ -186,20 +197,26 @@ export const TipGratuityScreen = () => {
         e?.response?.data?.message || e?.message || 'Tip payment gateway is unavailable right now.',
       );
     } finally {
+      tipPayLockRef.current = false;
       setIsSubmitting(false);
     }
   };
 
+  const parsedCustomTip = /^\d+$/.test(customTip.trim()) ? parseInt(customTip.trim(), 10) : 0;
   const getButtonLabel = () => {
     if (selectedTip === null) return t('btnSelectTip', 'Select a Tip Amount');
     if (selectedTip === -1) {
-      if (!customTip) return t('btnEnterCustom', 'Enter Custom Amount');
-      return t('btnPayTip', 'Pay Tip (₹{{amount}})', { amount: customTip });
+      if (parsedCustomTip <= 0) return t('btnEnterCustom', 'Enter Custom Amount');
+      return t('btnPayTip', 'Pay Tip (₹{{amount}})', { amount: parsedCustomTip });
     }
     return t('btnPayTip', 'Pay Tip (₹{{amount}})', { amount: selectedTip });
   };
 
-  const isPayDisabled = selectedTip === null || (selectedTip === -1 && !customTip);
+  const isPayDisabled =
+    isSubmitting ||
+    awaitingVerification ||
+    selectedTip === null ||
+    (selectedTip === -1 ? parsedCustomTip <= 0 : selectedTip <= 0);
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
@@ -287,7 +304,9 @@ export const TipGratuityScreen = () => {
           <View style={styles.trustBanner}>
             <Icon name="shield-check" size={20} color={_tc.success} />
             <Text style={styles.trustText}>
-              Tip payments are verified via official Razorpay Checkout (TEST MODE — no real charge until live activation). 100% goes to the companion.
+              {PAYMENT_TEST_MODE
+                ? 'Tip payments are verified via official Razorpay Checkout (TEST MODE — no real charge). 100% goes to the companion.'
+                : 'Tip payments are verified server-side via official Razorpay Checkout. 100% goes to the companion.'}
             </Text>
           </View>
         </ScrollView>

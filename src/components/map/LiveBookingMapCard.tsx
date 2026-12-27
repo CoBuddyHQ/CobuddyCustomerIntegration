@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -43,6 +43,7 @@ function isValid(c?: MapCoord | null): c is MapCoord {
       typeof c.longitude === 'number' &&
       Number.isFinite(c.latitude) &&
       Number.isFinite(c.longitude) &&
+      !(c.latitude === 0 && c.longitude === 0) &&
       Math.abs(c.latitude) <= 90 &&
       Math.abs(c.longitude) <= 180,
   );
@@ -81,14 +82,26 @@ export const LiveBookingMapCard: React.FC<Props> = ({
   const center: MapCoord | null = validComp || validVenue || validUser || null;
   const validRoutePts = useMemo(() => routePoints.filter(isValid), [routePoints]);
   const mapsSdk = getSafeReactNativeMaps();
+  const mapRef = useRef<any>(null);
+  const lastRegionKeyRef = useRef<string | null>(null);
 
-  const region = useMemo(() => {
-    if (!center) return null;
-    const pts = [validVenue, validUser, validComp].filter(Boolean) as MapCoord[];
-    if (pts.length <= 1) {
+  const venueLat = validVenue?.latitude ?? null;
+  const venueLng = validVenue?.longitude ?? null;
+  const userLat = validUser?.latitude ?? null;
+  const userLng = validUser?.longitude ?? null;
+  const compLat = validComp?.latitude ?? null;
+  const compLng = validComp?.longitude ?? null;
+
+  const targetRegion = useMemo(() => {
+    const pts: MapCoord[] = [];
+    if (venueLat !== null && venueLng !== null) pts.push({ latitude: venueLat, longitude: venueLng });
+    if (userLat !== null && userLng !== null) pts.push({ latitude: userLat, longitude: userLng });
+    if (compLat !== null && compLng !== null) pts.push({ latitude: compLat, longitude: compLng });
+    if (!pts.length) return null;
+    if (pts.length === 1) {
       return {
-        latitude: center.latitude,
-        longitude: center.longitude,
+        latitude: pts[0].latitude,
+        longitude: pts[0].longitude,
         latitudeDelta: 0.015,
         longitudeDelta: 0.015,
       };
@@ -105,7 +118,21 @@ export const LiveBookingMapCard: React.FC<Props> = ({
       latitudeDelta: Math.max(0.012, (maxLat - minLat) * 1.45),
       longitudeDelta: Math.max(0.012, (maxLng - minLng) * 1.45),
     };
-  }, [center, validVenue, validUser, validComp]);
+  }, [venueLat, venueLng, userLat, userLng, compLat, compLng]);
+
+  const initialRegion = useMemo(() => targetRegion, [Boolean(targetRegion)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const targetRegionKey = targetRegion
+    ? `${targetRegion.latitude.toFixed(4)},${targetRegion.longitude.toFixed(4)},${targetRegion.latitudeDelta.toFixed(4)},${targetRegion.longitudeDelta.toFixed(4)}`
+    : null;
+
+  useEffect(() => {
+    if (!mapRef.current || !targetRegion || !targetRegionKey) return;
+    if (lastRegionKeyRef.current === targetRegionKey) return;
+    if (lastRegionKeyRef.current !== null) {
+      mapRef.current.animateToRegion?.(targetRegion, 320);
+    }
+    lastRegionKeyRef.current = targetRegionKey;
+  }, [targetRegion, targetRegionKey]);
 
   const destTarget = validVenue || validComp;
   const destUrl = destTarget || venueLabel
@@ -137,12 +164,12 @@ export const LiveBookingMapCard: React.FC<Props> = ({
   return (
     <View style={styles.wrap}>
       <View style={[styles.mapBox, { height }]}>
-        {MapView && region && !offline ? (
+        {MapView && initialRegion && !offline ? (
           <MapView
+            ref={mapRef}
             style={StyleSheet.absoluteFill}
             provider={mapsSdk.PROVIDER_GOOGLE}
-            initialRegion={region}
-            region={region}
+            initialRegion={initialRegion}
             showsCompass={false}
             toolbarEnabled={false}
             pitchEnabled={false}
@@ -224,9 +251,18 @@ export const LiveBookingMapCard: React.FC<Props> = ({
           </View>
         )}
 
-        {onRecenter && (
+        {(onRecenter || targetRegion) && (
           <View style={styles.controlsCol}>
-            <TouchableOpacity accessibilityLabel="Recenter map" style={styles.ctrlBtn} onPress={onRecenter}>
+            <TouchableOpacity
+              accessibilityLabel="Recenter map"
+              style={styles.ctrlBtn}
+              onPress={() => {
+                if (mapRef.current && targetRegion) {
+                  mapRef.current.animateToRegion?.(targetRegion, 280);
+                }
+                onRecenter?.();
+              }}
+            >
               <Icon name="crosshairs-gps" size={16} color={tc.primary} />
             </TouchableOpacity>
           </View>

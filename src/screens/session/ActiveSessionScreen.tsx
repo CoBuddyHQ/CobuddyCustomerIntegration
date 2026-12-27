@@ -74,6 +74,23 @@ export const ActiveSessionScreen = () => {
   const [liveUpdatedMs, setLiveUpdatedMs] = useState<number | null>(null);
   const liveUpdatedMsRef = useRef<number | null>(null);
   const gpsWatchCleanupRef = useRef<(() => void) | null>(null);
+  const extActionLockRef = useRef(false);
+
+  const parseStrictCoord = (v: unknown): number | null => {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+    if (typeof v === 'string' && v.trim() !== '') {
+      const n = Number(v.trim());
+      return Number.isFinite(n) ? n : null;
+    }
+    return null;
+  };
+  const getVenueCoord = (s: any): { latitude: number; longitude: number } | null => {
+    const lat = parseStrictCoord(s?.venue?.latitude ?? s?.venue?.lat ?? s?.booking?.venue?.lat);
+    const lng = parseStrictCoord(s?.venue?.longitude ?? s?.venue?.lng ?? s?.booking?.venue?.lng);
+    if (lat === null || lng === null || (lat === 0 && lng === 0)) return null;
+    if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+    return { latitude: lat, longitude: lng };
+  };
 
   const stopCustomerLiveLocation = React.useCallback(
     async (notifyServer = true) => {
@@ -194,17 +211,24 @@ export const ActiveSessionScreen = () => {
   useEffect(() => {
     const bId = route.params?.bookingId || (sessionData as any)?.bookingId;
     if (!bId || preview) return;
-    const vLat = Number((sessionData as any)?.venue?.latitude ?? (sessionData as any)?.venue?.lat ?? (sessionData as any)?.booking?.venue?.lat);
-    const vLng = Number((sessionData as any)?.venue?.longitude ?? (sessionData as any)?.venue?.lng ?? (sessionData as any)?.booking?.venue?.lng);
+    const vc = getVenueCoord(sessionData);
     void chatSocketService.joinBookingLocation(bId, {
       onUpdate: (loc: any) => {
-        if (typeof loc?.latitude !== 'number' || typeof loc?.longitude !== 'number') return;
+        if (
+          typeof loc?.latitude !== 'number' ||
+          typeof loc?.longitude !== 'number' ||
+          !Number.isFinite(loc.latitude) ||
+          !Number.isFinite(loc.longitude) ||
+          (loc.latitude === 0 && loc.longitude === 0)
+        ) {
+          return;
+        }
         setCompanionLiveCoord({ latitude: loc.latitude, longitude: loc.longitude, accuracy: loc.accuracy ?? null, updatedAt: loc.timestamp, isStale: false });
-        if (Number.isFinite(vLat) && Number.isFinite(vLng)) {
+        if (vc) {
           const prev = lastRouteOriginRef.current;
           if (!prev || Math.hypot(loc.latitude - prev.lat, loc.longitude - prev.lng) > 0.0025) {
             lastRouteOriginRef.current = { lat: loc.latitude, lng: loc.longitude };
-            mapsApi.computeRoute({ originLat: loc.latitude, originLng: loc.longitude, destLat: vLat, destLng: vLng, travelMode: 'DRIVE' })
+            mapsApi.computeRoute({ originLat: loc.latitude, originLng: loc.longitude, destLat: vc.latitude, destLng: vc.longitude, travelMode: 'DRIVE' })
               .then((rt: any) => { if (rt?.found) { setBookingRoutePts(rt.points || []); setBookingRouteMeta({ distance: rt.distanceText, duration: rt.durationText }); } })
               .catch((e: any) => { if (e?.response?.status === 429 || e?.quotaExhausted) setBookingRouteMeta({ quotaExhausted: true }); });
           }
@@ -471,7 +495,17 @@ export const ActiveSessionScreen = () => {
   };
 
   const handleCancelExtension = async () => {
-    if (!sessionData?.id || !activeExtension?.id || extActionLoading || extAwaitingVerification || extVerifyLockRef.current) return;
+    if (
+      !sessionData?.id ||
+      !activeExtension?.id ||
+      extActionLoading ||
+      extActionLockRef.current ||
+      extAwaitingVerification ||
+      extVerifyLockRef.current
+    ) {
+      return;
+    }
+    extActionLockRef.current = true;
     setExtActionLoading('cancel');
     try {
       await liveSessions.cancelSessionExtension(sessionData.id, activeExtension.id);
@@ -481,12 +515,23 @@ export const ActiveSessionScreen = () => {
       Alert.alert('Unable to Cancel', e?.response?.data?.message || e?.message || 'Please retry.');
       void refreshExtensions();
     } finally {
+      extActionLockRef.current = false;
       setExtActionLoading(null);
     }
   };
 
   const handlePayExtension = async (method: 'razorpay' | 'credits') => {
-    if (!sessionData?.id || !activeExtension?.id || extActionLoading || extAwaitingVerification || extVerifyLockRef.current) return;
+    if (
+      !sessionData?.id ||
+      !activeExtension?.id ||
+      extActionLoading ||
+      extActionLockRef.current ||
+      extAwaitingVerification ||
+      extVerifyLockRef.current
+    ) {
+      return;
+    }
+    extActionLockRef.current = true;
     setExtActionLoading(method);
     try {
       const bucket = activeExtension.isTestMode ? 'test' : 'paid';
@@ -1041,7 +1086,7 @@ export const ActiveSessionScreen = () => {
         {!preview && (
           <View style={{ marginBottom: 14 }}>
             <LiveBookingMapCard
-              venueCoord={Number.isFinite(Number((sessionData as any)?.venue?.latitude ?? (sessionData as any)?.venue?.lat ?? (sessionData as any)?.booking?.venue?.lat)) && Number.isFinite(Number((sessionData as any)?.venue?.longitude ?? (sessionData as any)?.venue?.lng ?? (sessionData as any)?.booking?.venue?.lng)) ? { latitude: Number((sessionData as any)?.venue?.latitude ?? (sessionData as any)?.venue?.lat ?? (sessionData as any)?.booking?.venue?.lat), longitude: Number((sessionData as any)?.venue?.longitude ?? (sessionData as any)?.venue?.lng ?? (sessionData as any)?.booking?.venue?.lng) } : null}
+              venueCoord={getVenueCoord(sessionData)}
               venueLabel={(sessionData as any)?.venue?.name || (sessionData as any)?.booking?.venueName || 'Meeting Venue'}
               userCoord={liveCoords ? { latitude: liveCoords.latitude, longitude: liveCoords.longitude } : null}
               companionCoord={companionLiveCoord}

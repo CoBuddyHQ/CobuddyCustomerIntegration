@@ -40,7 +40,11 @@ export const BookingTimeSelectScreen = () => {
   }, [admin.sessionDurations]);
 
   const { activity, venue, companionId, companionName, bookingMode: routeMode } = route.params || {};
-  const draftMode = useBookingStore(s => s.draftBooking?.companionId === companionId ? s.draftBooking?.bookingMode : undefined);
+  const draftMode = useBookingStore((s) =>
+    !s.draftBooking?.companionId || s.draftBooking.companionId === companionId
+      ? s.draftBooking?.bookingMode
+      : undefined,
+  );
   const bookingMode = routeMode ?? draftMode;
   const [duration, setDuration] = useState<number>(
     DURATION_HOURS.includes(2) ? 2 : DURATION_HOURS[0],
@@ -151,13 +155,16 @@ export const BookingTimeSelectScreen = () => {
   );
 
   const loadedAvailKeyRef = React.useRef<string | null>(null);
+  const availRequestSeqRef = React.useRef<number>(0);
   const loadAvailability = useCallback(async () => {
     if (!companionId) {
+      availRequestSeqRef.current += 1;
       setDays([]);
       setSlotsError('A valid companion is required to load available slots.');
       setLoadingSlots(false);
       return;
     }
+    const reqSeq = ++availRequestSeqRef.current;
     const availKey = [companionId, duration, bookingMode].join('|');
     const showLoader = loadedAvailKeyRef.current !== availKey;
     if (showLoader) setLoadingSlots(true);
@@ -169,6 +176,7 @@ export const BookingTimeSelectScreen = () => {
         ...(bookingMode ? { bookingMode } : {}),
         durationHours: duration,
       });
+      if (reqSeq !== availRequestSeqRef.current) return;
       const fetchedDays = Array.isArray(res?.days) ? res.days : [];
       loadedAvailKeyRef.current = availKey;
       setDays(fetchedDays);
@@ -181,6 +189,7 @@ export const BookingTimeSelectScreen = () => {
           : firstOpenDay?.date || '',
       );
     } catch (err: any) {
+      if (reqSeq !== availRequestSeqRef.current) return;
       const details = extractErrorDetails(err);
       const rawServerMsg = String((err?.response?.data as any)?.message || details.message || '');
       const isMissingRouteOnPreDeploy =
@@ -188,6 +197,7 @@ export const BookingTimeSelectScreen = () => {
       if (isMissingRouteOnPreDeploy) {
         try {
           const detail = await discoveryApi.getCompanionDetail(companionId, { refresh: true });
+          if (reqSeq !== availRequestSeqRef.current) return;
           const derived = buildProfileDerivedDays(detail, duration);
           setDays(derived.days);
           setSchedulePublished(derived.schedulePublished);
@@ -203,6 +213,7 @@ export const BookingTimeSelectScreen = () => {
           );
           return;
         } catch (detailErr) {
+          if (reqSeq !== availRequestSeqRef.current) return;
           setDays([]);
           setSlotsError(extractErrorDetails(detailErr).displayText);
           return;
@@ -211,7 +222,7 @@ export const BookingTimeSelectScreen = () => {
       setDays([]);
       setSlotsError(details.displayText);
     } finally {
-      setLoadingSlots(false);
+      if (reqSeq === availRequestSeqRef.current) setLoadingSlots(false);
     }
   }, [companionId, duration, bookingMode, buildProfileDerivedDays]);
 
@@ -413,6 +424,21 @@ export const BookingTimeSelectScreen = () => {
             ) : null}
             {renderStatusBanner()}
 
+            {!days.some((d) => d.slots?.some((s: CompanionAvailabilitySlot) => s.available)) && daySlots.length > 0 ? (
+              <View style={[styles.errorBox, { marginBottom: 12 }]}>
+                <Text accessibilityRole="alert" style={styles.statusMuted}>
+                  No upcoming slots available in the next 7 days for this duration.
+                </Text>
+                <TouchableOpacity
+                  style={styles.retryBtn}
+                  onPress={() => (navigation as any).navigate('MainTabs', { screen: 'DiscoverTab' })}
+                  accessibilityRole="button"
+                  accessibilityLabel="Choose another companion"
+                >
+                  <Text style={styles.retryText}>Choose Another Companion</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
             {daySlots.length === 0 ? (
               <View style={styles.errorBox}>
                 <Text accessibilityRole="alert" style={styles.statusMuted}>
@@ -424,7 +450,7 @@ export const BookingTimeSelectScreen = () => {
                 {!days.some((d) => d.slots?.some((s: CompanionAvailabilitySlot) => s.available)) ? (
                   <TouchableOpacity
                     style={styles.retryBtn}
-                    onPress={handleBack}
+                    onPress={() => (navigation as any).navigate('MainTabs', { screen: 'DiscoverTab' })}
                     accessibilityRole="button"
                     accessibilityLabel="Choose another companion"
                   >
@@ -493,7 +519,7 @@ export const BookingTimeSelectScreen = () => {
           <Icon
             name="arrow-right"
             size={20}
-            color={selectedTime && !loadingSlots ? _tc.onPrimary : 'rgba(255,255,255,0.4)'}
+            color={selectedTime && !loadingSlots ? _tc.onPrimary : _tc.placeholder}
           />
         </TouchableOpacity>
       </View>
@@ -727,6 +753,6 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             letterSpacing: 0.4,
           },
           nextBtnTextDisabled: {
-            color: 'rgba(255,255,255,0.4)',
+            color: _tc.placeholder,
           },
         });

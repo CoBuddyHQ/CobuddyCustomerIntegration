@@ -222,7 +222,7 @@ export const BookingActivitySelectScreen = () => {
           <Icon 
             name="arrow-right" 
             size={20} 
-            color={selectedActivityId ? _tc.onPrimary : 'rgba(255,255,255,0.4)'} 
+            color={selectedActivityId ? _tc.onPrimary : _tc.placeholder} 
           />
         </TouchableOpacity>
       </View>
@@ -372,6 +372,6 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             letterSpacing: 0.5,
           },
           nextBtnTextDisabled: {
-            color: 'rgba(255,255,255,0.4)',
+            color: _tc.placeholder,
           },
         });

@@ -16,6 +16,7 @@ import { syncRemoteConfigAndMasterData } from '../../services/api/discovery.api'
 import { RootStackParamList } from '../../types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useThemeColors, useThemedStyles, type ThemeColors } from "../../theme/colors";
+import { PAYMENT_TEST_MODE } from '../../config/releaseBuild';
 
 const PRESET_AMOUNTS = ['500', '1000', '2000', '5000'];
 const DEFAULT_PAYMENT = { id: 'instant_upi', icon: 'flash-outline', title: 'CoBuddy Instant Pay', sub: 'UPI / Debit Card / NetBanking' };
@@ -260,12 +261,21 @@ export const AddMoneyScreen = () => {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: 'rgba(245, 158, 11, 0.12)', borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.35)', marginBottom: 16 }}>
-              <Icon name="flask-outline" size={18} color={_tc.warning} />
-              <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: _tc.warning }}>
-                TEST / DEMO MODE — NO REAL CHARGE · Booking-only credits cannot be withdrawn.
-              </Text>
-            </View>
+            {PAYMENT_TEST_MODE ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: 'rgba(245, 158, 11, 0.12)', borderWidth: 1, borderColor: 'rgba(245, 158, 11, 0.35)', marginBottom: 16 }}>
+                <Icon name="flask-outline" size={18} color={_tc.warning} />
+                <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: _tc.warning }}>
+                  TEST / DEMO MODE — NO REAL CHARGE · Booking-only credits cannot be withdrawn.
+                </Text>
+              </View>
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: 'rgba(16, 185, 129, 0.10)', borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.30)', marginBottom: 16 }}>
+                <Icon name="shield-check-outline" size={18} color={_tc.success} />
+                <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: _tc.textSecondary }}>
+                  Booking-only credits cannot be withdrawn. Mode is confirmed by the server at checkout.
+                </Text>
+              </View>
+            )}
 
             <View style={styles.balanceInfoBox}>
                 <Text style={styles.balanceInfoLabel}>{t('balanceLabel', 'CURRENT BALANCE')}</Text>
@@ -411,5 +421,5 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
           demoTopupText: { fontSize: 14, fontWeight: '700', color: _tc.primary },
           proceedBtn: { backgroundColor: _tc.primary, paddingVertical: 18, borderRadius: 16, alignItems: 'center' },
           proceedBtnDisabled: { opacity: 0.5 },
-          proceedText: { fontSize: 16, fontWeight: 'bold', color: _tc.surface }
+          proceedText: { fontSize: 16, fontWeight: 'bold', color: _tc.onPrimary }
         });
