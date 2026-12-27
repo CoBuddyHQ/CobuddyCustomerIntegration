@@ -40,6 +40,9 @@ export const CompanionChatScreen = () => {
   const [conversationId, setConversationId] = useState<string>(paramConversationId);
   const activeConvIdRef = useRef<string>(paramConversationId);
   const [isOnline, setIsOnline] = useState<boolean>(initialIsOnline);
+  const [canMessage, setCanMessage] = useState<boolean>(true);
+  const [canCall, setCanCall] = useState<boolean>(false);
+  const [lockReason, setLockReason] = useState<string | null>(null);
   const [isOptionsMenuVisible, setOptionsMenuVisible] = useState(false);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [selectedMsg, setSelectedMsg] = useState<any | null>(null);
@@ -174,12 +177,20 @@ export const CompanionChatScreen = () => {
               setConversationId(conv.id);
               const cName = (conv as any).displayName || conv.companionName;
               if (cName) setCompanionName(cName);
+              if (typeof (conv as any).canMessage === 'boolean') setCanMessage((conv as any).canMessage);
+              if (typeof (conv as any).canCall === 'boolean') setCanCall((conv as any).canCall);
+              if ((conv as any).lockReason) setLockReason((conv as any).lockReason);
               if ((conv as any).isOnline !== undefined) {
                 setIsOnline(!!(conv as any).isOnline);
               }
             }
           }
-        } catch (e) {
+        } catch (e: any) {
+          if (isMounted) {
+            setCanMessage(false);
+            setCanCall(false);
+            setLockReason(extractErrorMessage(e) || 'Chat unlocks after companion acceptance and verified payment.');
+          }
           console.warn('Failed to get/create conversation:', e);
         }
       }
@@ -188,6 +199,15 @@ export const CompanionChatScreen = () => {
         activeConvIdRef.current = activeConvId;
         try {
           const apiMsgs = await chatApi.getMessages(activeConvId);
+          const convMeta = (apiMsgs as any)?.conversation;
+          if (isMounted && convMeta) {
+            const allowMsg = typeof convMeta.canMessage === 'boolean' ? convMeta.canMessage : convMeta.status === 'active';
+            const allowCall = typeof convMeta.canCall === 'boolean' ? convMeta.canCall : allowMsg && Boolean(convMeta.bookingId);
+            setCanMessage(allowMsg);
+            setCanCall(allowCall);
+            setLockReason(convMeta.lockReason || (allowMsg ? null : 'This booking has ended. Chat and call history are read-only.'));
+            if (!allowMsg) setIsOnline(false);
+          }
           if (isMounted && apiMsgs?.data) {
             const mapped = apiMsgs.data.map(mapRemoteMsg);
             setMessages(prev => {
@@ -257,6 +277,13 @@ export const CompanionChatScreen = () => {
                 ),
               );
             },
+            onLocked: (payload) => {
+              if (!isMounted) return;
+              setCanMessage(false);
+              setCanCall(false);
+              setIsOnline(false);
+              setLockReason(payload?.lockReason || 'This booking has ended. Chat and call history are read-only.');
+            },
           },
         );
         void chatApi.markConversationAsRead(activeConvId).catch(() => {});
@@ -299,6 +326,10 @@ export const CompanionChatScreen = () => {
     attachmentType?: string,
     existingClientId?: string,
   ) => {
+    if (!canMessage) {
+      Alert.alert('Chat Read-Only', lockReason || 'Messaging is closed for this booking.');
+      return;
+    }
     if (!text.trim() && !attachmentUrl) return;
 
     let activeConvId = activeConvIdRef.current || conversationId;
@@ -380,6 +411,10 @@ export const CompanionChatScreen = () => {
   };
 
   const handleCall = () => {
+    if (!canCall) {
+      Alert.alert('Call Unavailable', lockReason || 'Voice calling is only available on confirmed, paid active bookings.');
+      return;
+    }
     navigation.navigate('VoiceCallScreen', {
       companionName,
       companionId,
@@ -469,7 +504,7 @@ export const CompanionChatScreen = () => {
             </View>
           </View>
           
-          {isFeatureEnabled('ENABLE_VOICE_CALL') && (
+          {canCall && isFeatureEnabled('ENABLE_VOICE_CALL') && (
             <TouchableOpacity style={styles.callBtn} onPress={handleCall} accessibilityRole="button" accessibilityLabel={t('a11yCall', 'Call')}>
               <Icon name="phone" size={20} color={_tc.textPrimary} />
             </TouchableOpacity>
@@ -523,7 +558,7 @@ export const CompanionChatScreen = () => {
                 activeOpacity={0.92}
                 delayLongPress={280}
                 onLongPress={
-                  isMe && !msg.isDeleted && !msg.pending && !msg.failed
+                  canMessage && isMe && !msg.isDeleted && !msg.pending && !msg.failed
                     ? () => setSelectedMsg(msg)
                     : undefined
                 }
@@ -608,8 +643,27 @@ export const CompanionChatScreen = () => {
         })}
       </ScrollView>
 
-      {/* ── Input Area is now a separate component ── */}
-      <ChatInputBar onSend={handleSend} />
+      {/* ── Input Area (locked to read-only notice on unpaid or terminal bookings) ── */}
+      {canMessage ? (
+        <ChatInputBar onSend={handleSend} />
+      ) : (
+        <SafeAreaView edges={['bottom']} style={{ backgroundColor: _tc.surface, borderTopWidth: 1, borderTopColor: _tc.border }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 14 }}>
+            <Icon name="lock-outline" size={18} color={_tc.textSecondary} />
+            <Text style={{ flex: 1, fontSize: 13, color: _tc.textSecondary, lineHeight: 18 }}>
+              {lockReason || 'This booking has ended. Chat and call history are read-only.'}
+            </Text>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('ConciergeChatScreen')}
+              accessibilityRole="button"
+              accessibilityLabel="Contact Support"
+              style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: _tc.primarySubtle }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: _tc.primary }}>Support</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      )}
 
       {/* ── Polished Options Menu (Bottom Sheet) ── */}
       <Modal

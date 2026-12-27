@@ -40,6 +40,7 @@ export type RootStackParamList = {
     preselectedActivityId?: string;
     companionServices?: Array<{ id: string; activityId: string; activity: string; hourlyRate: number; icon: string }>;
     companionHourlyRate?: number | null;
+    bookingMode?: 'book_now' | 'scheduled';
   } | undefined;
   BookingVenueSelectScreen: {
     activity?: import('./booking.types').BookingActivity;
@@ -48,6 +49,7 @@ export type RootStackParamList = {
     companionCity?: string | null;
     companionServiceCities?: string[];
     companionHourlyRate?: number | null;
+    bookingMode?: 'book_now' | 'scheduled';
   } | undefined;
   BookingTimeSelectScreen: {
     activity?: import('./booking.types').BookingActivity;
@@ -55,8 +57,9 @@ export type RootStackParamList = {
     companionId?: string;
     companionName?: string;
     companionHourlyRate?: number | null;
+    bookingMode?: 'book_now' | 'scheduled';
   } | undefined;
-  BookingSummaryScreen: { activity?: import('./booking.types').BookingActivity; venue?: import('./booking.types').BookingVenue; date?: string; time?: string; duration?: number; bookingId?: string; companionId?: string; companionName?: string; } | undefined;
+  BookingSummaryScreen: { activity?: import('./booking.types').BookingActivity; venue?: import('./booking.types').BookingVenue; date?: string; time?: string; duration?: number; bookingId?: string; companionId?: string; companionName?: string; bookingMode?: 'book_now' | 'scheduled'; } | undefined;
   BookingSuccessScreen: undefined;
   BookingRequestSentScreen: { bookingId?: string; bookingRef?: string; companionName?: string; date?: string; time?: string; venue?: string; amount?: string; companionRequestStatus?: 'sent' | 'unavailable'; } | undefined;
   BookingAcceptedScreen: undefined;
@@ -73,7 +76,7 @@ export type RootStackParamList = {
   IncomingCallScreen: { callId?: string; callerName?: string; bookingId?: string; conversationId?: string } | undefined;
   VoiceCallScreen: { companionName?: string; companionId?: string; bookingId?: string; conversationId?: string; callId?: string; isIncoming?: boolean } | undefined;
   HomeScreen: undefined;
-  CompanionProfileScreen: { companionId?: string } | undefined;
+  CompanionProfileScreen: { companionId?: string; bookingMode?: 'book_now' | 'scheduled' } | undefined;
   DiscoverScreen: { category?: string } | undefined;
   NotificationsScreen: undefined;
   ActiveBookingsScreen: undefined;

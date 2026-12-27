@@ -34,9 +34,10 @@ export const BookingActivitySelectScreen = () => {
     preselectedActivityId,
     companionServices,
     companionHourlyRate,
+    bookingMode,
   } = route.params || {};
   const { smartGoBack } = useSmartNavigation();
-  const { setDraftBooking, clearDraftBooking } = useBookingStore();
+  const { setDraftBooking, clearDraftBooking, draftBooking } = useBookingStore();
 
   const [activitiesList, setActivitiesList] = React.useState<ActivityOption[]>([]);
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(
@@ -116,7 +117,11 @@ export const BookingActivitySelectScreen = () => {
     const activityTitle = selectedActivity.titleKey
       ? (t(selectedActivity.titleKey, selectedActivity.defaultTitle || selectedActivity.name || 'Activity') as string)
       : (selectedActivity.defaultTitle || selectedActivity.name || 'Activity');
-    setDraftBooking({ activity: activityTitle });
+    const effectiveBookingMode = bookingMode ?? draftBooking?.bookingMode;
+    setDraftBooking({
+      activity: activityTitle,
+      ...(effectiveBookingMode ? { bookingMode: effectiveBookingMode } : {}),
+    });
     
     navigation.navigate('BookingVenueSelectScreen', {
       activity: selectedActivity,
@@ -125,6 +130,7 @@ export const BookingActivitySelectScreen = () => {
       companionCity,
       companionServiceCities,
       companionHourlyRate,
+      ...(effectiveBookingMode ? { bookingMode: effectiveBookingMode } : {}),
     });
   };
 

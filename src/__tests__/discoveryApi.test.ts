@@ -1,5 +1,5 @@
 import { customerApiClient } from '../services/api/apiClient';
-import { getActivities, getCompanions } from '../services/api/discovery.api';
+import { getActivities, getCompanions, getCompanionAvailability } from '../services/api/discovery.api';
 
 jest.mock('../services/api/apiClient', () => ({
   customerApiClient: { get: jest.fn() },
@@ -7,6 +7,13 @@ jest.mock('../services/api/apiClient', () => ({
 
 describe('Customer discovery companion API contract', () => {
   beforeEach(() => jest.clearAllMocks());
+
+  it.each(['book_now', 'scheduled'] as const)('forwards %s through slot lookup', async bookingMode => {
+    (customerApiClient.get as jest.Mock).mockResolvedValue({ data: { days: [] } });
+    await getCompanionAvailability('c1', { days: 7, durationHours: 2, bookingMode });
+    expect(customerApiClient.get).toHaveBeenCalledWith('/discovery/companions/c1/availability',
+      { params: { days: 7, durationHours: 2, bookingMode } });
+  });
 
   it('accepts a paginated Companion service response with no published profiles', async () => {
     (customerApiClient.get as jest.Mock).mockResolvedValue({ data: {

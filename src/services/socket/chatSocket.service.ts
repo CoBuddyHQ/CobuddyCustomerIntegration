@@ -9,6 +9,7 @@ export interface ChatLifecycleHandlers {
   onRead?: (payload: any) => void;
   onEdited?: (payload: any) => void;
   onDeleted?: (payload: any) => void;
+  onLocked?: (payload: any) => void;
 }
 
 class ChatSocketService {
@@ -24,6 +25,7 @@ class ChatSocketService {
   private onSessionUpdatedHandler: ((payload: any) => void) | null = null;
   private onSessionExtensionUpdatedHandler: ((payload: any) => void) | null = null;
   private currentLocationBookingId: string | null = null;
+  private lastLocationPingMsByBooking = new Map<string, number>();
   private seenMessageKeys = new Set<string>();
 
   setSessionRevokedHandler(handler: ((payload: any) => void) | null) {
@@ -124,11 +126,24 @@ class ChatSocketService {
     this.socket.on('message_deleted', (payload: any) => {
       this.lifecycleHandlers.onDeleted?.(payload);
     });
+    this.socket.on('conversation_locked', (payload: any) => {
+      this.lifecycleHandlers.onLocked?.(payload);
+    });
     this.socket.on('call_signal', handleCallSignal);
     this.socket.on('booking_location_updated', (payload: any) => {
+      if (!payload) return;
+      const bId = String(payload.bookingId || this.currentLocationBookingId || '');
+      const tsMs = Date.parse(String(payload.timestamp || ''));
+      if (bId && Number.isFinite(tsMs)) {
+        const prevMs = this.lastLocationPingMsByBooking.get(bId) ?? 0;
+        if (tsMs <= prevMs) return; // Drop stale / replayed pings on reconnect
+        this.lastLocationPingMsByBooking.set(bId, tsMs);
+      }
       this.onBookingLocationHandler?.(payload);
     });
     this.socket.on('booking_location_stopped', (payload: any) => {
+      const bId = String(payload?.bookingId || this.currentLocationBookingId || '');
+      if (bId) this.lastLocationPingMsByBooking.delete(bId);
       this.onBookingLocationStoppedHandler?.(payload);
     });
     this.socket.on('session:updated', (payload: any) => {
@@ -218,6 +233,7 @@ class ChatSocketService {
       this.socket.emit('leave_booking_location', { bookingId: id });
     }
     if (!bookingId || bookingId === this.currentLocationBookingId) {
+      if (id) this.lastLocationPingMsByBooking.delete(id);
       this.currentLocationBookingId = null;
       this.onBookingLocationHandler = null;
       this.onBookingLocationStoppedHandler = null;

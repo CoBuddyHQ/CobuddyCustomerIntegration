@@ -108,6 +108,11 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode (System.getenv("COBUDDY_VERSION_CODE")?.toInteger() ?: 1)
         versionName (System.getenv("COBUDDY_VERSION_NAME") ?: "1.0.0")
+        def mapsApiKey = (project.findProperty('GOOGLE_MAPS_ANDROID_API_KEY') ?: System.getenv('GOOGLE_MAPS_ANDROID_API_KEY') ?: '').toString().trim()
+        manifestPlaceholders = [
+            GOOGLE_MAPS_ANDROID_API_KEY: mapsApiKey
+        ]
+        buildConfigField "boolean", "GOOGLE_MAPS_SDK_ENABLED", mapsApiKey ? "true" : "false"
     }
     // Release signing must be explicitly configured. Never publish debug-signed builds.
     def requiredSigning = ['COBUDDY_RELEASE_STORE_FILE', 'COBUDDY_RELEASE_STORE_PASSWORD',
@@ -151,7 +156,6 @@ dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
     implementation("androidx.biometric:biometric:1.1.0")
-
     // In-app front-camera selfie & real-time face landmark liveness guidance
     // CameraX 1.4.2 ships 16KB-aligned libimage_processing_util_jni.so
     def cameraxVersion = "1.4.2"

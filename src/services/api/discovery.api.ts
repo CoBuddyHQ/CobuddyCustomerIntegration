@@ -21,8 +21,14 @@ export interface CompanionCard {
   sessions?: number;
   rate?: string;
   distance?: string;
+  approximateDistanceKm?: number;
+  distanceLabel?: string;
+  serviceAreaLabel?: string | null;
   isOnline?: boolean;
   isAvailable?: boolean;
+  isBookable?: boolean;
+  acceptsBookNow?: boolean;
+  acceptsScheduled?: boolean;
   category?: string;
   gender?: string;
   avatar?: string | null;
@@ -151,6 +157,8 @@ export interface CompanionFilterParams {
   city?: string;
   minRating?: number;
   maxDistance?: number;
+  radiusKm?: number;
+  bookingMode?: 'book_now' | 'scheduled';
   lat?: number;
   lng?: number;
   isOnline?: boolean;
@@ -230,7 +238,7 @@ export const getCompanionDetail = async (
 // ─── Get companion availability & slots ───────────────────────────────────────
 export const getCompanionAvailability = async (
   id: string,
-  params?: { startDate?: string; days?: number; durationHours?: number },
+  params?: { startDate?: string; days?: number; durationHours?: number; bookingMode?: 'scheduled' | 'book_now' },
 ): Promise<CompanionAvailabilityResponse> => {
   const res = await customerApiClient.get<CompanionAvailabilityResponse>(
     `/discovery/companions/${encodeURIComponent(id)}/availability`,

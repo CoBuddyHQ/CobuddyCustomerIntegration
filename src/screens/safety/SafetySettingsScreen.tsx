@@ -200,7 +200,20 @@ export const SafetySettingsScreen = () => {
                 </View>
                 <View style={styles.settingTextContent}>
                     <Text style={styles.settingTitle}>{t('liveMonitoring', 'Live Safety Monitoring')}</Text>
-                    <Text style={styles.settingDesc}>{t('liveMonitoringSub', 'Live session tracking and anomaly detection are not configured in this build.')}</Text>
+                    <Text style={styles.settingDesc}>{t('liveMonitoringSub', 'Consented live GPS sharing works during active sessions. Automated anomaly detection and external emergency dispatch are not configured.')}</Text>
+                </View>
+                <CapabilityStatus label={t('unavailable', 'Partial / Manual')} />
+            </View>
+
+            <View style={styles.divider} />
+
+            <View style={styles.settingRow}>
+                <View style={styles.iconBox}>
+                    <Icon name="phone-lock-outline" size={20} color={_tc.textSecondary} />
+                </View>
+                <View style={styles.settingTextContent}>
+                    <Text style={styles.settingTitle}>{t('maskedPstnCall', 'Masked Phone Call (PSTN)')}</Text>
+                    <Text style={styles.settingDesc}>{t('maskedPstnCallSub', 'Twilio/Exotel number-masked calling is not configured. In-app WebRTC voice calling is separate and available inside active session chat.')}</Text>
                 </View>
                 <CapabilityStatus label={t('unavailable', 'Unavailable')} />
             </View>

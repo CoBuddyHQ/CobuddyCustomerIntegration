@@ -31,6 +31,10 @@ class LocationModule(private val reactContext: ReactApplicationContext) :
 
   override fun getName(): String = "LocationModule"
 
+  override fun getConstants(): Map<String, Any> {
+    return mapOf("googleMapsSdkEnabled" to BuildConfig.GOOGLE_MAPS_SDK_ENABLED)
+  }
+
   private fun hasLocationPermission(): Boolean {
     val fine = ContextCompat.checkSelfPermission(
       reactContext,

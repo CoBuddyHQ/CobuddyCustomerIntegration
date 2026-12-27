@@ -148,7 +148,7 @@ describe('Step 7: PaymentScreen real checkout, double-tap guard & reopen recover
     expect(openUrlSpy).not.toHaveBeenCalled();
     expect(mockRazorpayOpen).toHaveBeenCalledTimes(1);
     expect(mockRazorpayOpen).toHaveBeenCalledWith(expect.objectContaining({key: 'rzp_test_key', order_id: 'order_live_77', amount: 100000, currency: 'INR'}));
-    expect(verify).toHaveBeenCalledWith({...proof, bookingId: 'bk-pay-1'});
+    expect(verify).toHaveBeenCalledWith(proof);
 
     expect(getBookingSpy).toHaveBeenCalledTimes(3);
     expect(latestOrderSpy).toHaveBeenCalledTimes(2);

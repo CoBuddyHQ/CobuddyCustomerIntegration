@@ -49,7 +49,7 @@ export const CompanionProfileScreen = ({
 }) => {
     const { colors: _tc, isDark: _isDark } = useThemeColors();
     const styles = useThemedStyles(_create_styles);
-  const { companionId } = route?.params || {};
+  const { companionId, bookingMode: routeBookingMode } = route?.params || {};
   const { t } = useTranslation(['companionProfile']);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { smartGoBack } = useSmartNavigation();
@@ -252,6 +252,11 @@ export const CompanionProfileScreen = ({
       return;
     }
 
+    const effectiveBookingMode: 'book_now' | 'scheduled' | undefined =
+      !profile.isOnline && profile.acceptsScheduled
+        ? 'scheduled'
+        : routeBookingMode ?? (profile.isOnline ? 'book_now' : undefined);
+
     navigation.navigate('BookingFlowStack', {
       screen: 'BookingActivitySelectScreen',
       params: {
@@ -268,6 +273,7 @@ export const CompanionProfileScreen = ({
           icon: s.icon,
         })),
         companionHourlyRate: profile.rawHourlyRate,
+        ...(effectiveBookingMode ? { bookingMode: effectiveBookingMode } : {}),
       },
     });
   };
@@ -606,7 +612,7 @@ export const CompanionProfileScreen = ({
                 </View>
               )}
 
-              {!profile.isBookable && (
+              {!profile.isBookable ? (
                 <View
                   style={{
                     flexDirection: 'row',
@@ -626,10 +632,45 @@ export const CompanionProfileScreen = ({
                   <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: _tc.textPrimary }}>
                     {profile.unavailableReason === 'vacation_mode'
                       ? 'Companion is currently on vacation and unavailable for new bookings.'
-                      : 'Companion currently unavailable. New bookings are paused while offline.'}
+                      : profile.unavailableReason === 'no_upcoming_slots'
+                        ? 'No upcoming slots available in the next 7 days. Explore other companions.'
+                        : profile.unavailableReason === 'scheduled_disabled'
+                          ? 'Companion is offline and not accepting scheduled bookings right now.'
+                          : 'Companion currently unavailable. New bookings are paused while offline.'}
+                  </Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Browse alternatives"
+                    onPress={() => smartGoBack()}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: _tc.primary }}>
+                      Browse Alternatives
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : !profile.isOnline && profile.acceptsScheduled ? (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    marginTop: 8,
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: 12,
+                    backgroundColor: _tc.warningSubtle,
+                    borderWidth: 1,
+                    borderColor: _tc.primary,
+                  }}
+                  accessibilityRole="text"
+                >
+                  <Icon name="calendar-clock-outline" size={16} color={_tc.primary} />
+                  <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: _tc.textPrimary }}>
+                    Offline right now — available for scheduled bookings in the next 7 days.
                   </Text>
                 </View>
-              )}
+              ) : null}
 
               <View style={styles.metaRow}>
                 {Boolean(profile.pronouns) && (
@@ -1176,8 +1217,12 @@ export const CompanionProfileScreen = ({
             ]}
           >
             {!profile.isBookable
-              ? 'Unavailable'
-              : t('btn_request', 'Request Booking')}
+              ? profile.unavailableReason === 'no_upcoming_slots'
+                ? 'No Upcoming Slots'
+                : 'Unavailable'
+              : !profile.isOnline && profile.acceptsScheduled
+                ? 'Schedule Booking'
+                : t('btn_request', 'Request Booking')}
           </Text>
         </TouchableOpacity>
       </View>

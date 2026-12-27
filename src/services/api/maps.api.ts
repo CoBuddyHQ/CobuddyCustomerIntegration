@@ -20,6 +20,21 @@ export interface PlaceResult {
   longitude: number;
 }
 
+export interface PlaceDetailsResponse {
+  found: boolean;
+  placeId: string;
+  name?: string;
+  address?: string;
+  city?: string | null;
+  area?: string | null;
+  state?: string | null;
+  types?: string[];
+  latitude?: number;
+  longitude?: number;
+  provider?: string;
+  isDemo?: boolean;
+}
+
 export interface MapsStatusResponse {
   mode: 'demo' | 'production' | 'disabled';
   configured: boolean;
@@ -36,8 +51,13 @@ export interface MapsStatusResponse {
 
 export interface ComputeRouteResponse {
   found: boolean;
+  fallbackUsed?: boolean;
+  distanceSource?: 'google_routes_v2' | 'haversine_straight_line' | string;
+  drivingEtaAvailable?: boolean;
   distanceMeters: number | null;
   distanceText?: string | null;
+  straightLineDistanceMeters?: number | null;
+  straightLineDistanceText?: string | null;
   durationSeconds: number | null;
   durationText: string | null;
   encodedPolyline: string | null;
@@ -47,22 +67,62 @@ export interface ComputeRouteResponse {
   isDemo?: boolean;
   cached?: boolean;
   quotaExhausted?: boolean;
+  reason?: string;
 }
 
 export const mapsApi = {
   getStatus: async (): Promise<MapsStatusResponse> => (await apiClient.get('/maps/status')).data,
 
-  autocompletePlaces: async (payload: { query: string; lat?: number; lng?: number; radiusMeters?: number }): Promise<{ suggestions: PlaceSuggestion[]; cached?: boolean; isDemo?: boolean }> =>
+  autocompletePlaces: async (payload: {
+    query: string;
+    lat?: number;
+    lng?: number;
+    radiusMeters?: number;
+    sessionToken?: string;
+  }): Promise<{ suggestions: PlaceSuggestion[]; cached?: boolean; isDemo?: boolean }> =>
     (await apiClient.post('/maps/places/autocomplete', payload)).data,
 
-  searchPlaces: async (payload: { query: string; lat?: number; lng?: number; maxResults?: number }): Promise<{ places: PlaceResult[]; cached?: boolean; isDemo?: boolean }> =>
+  searchPlaces: async (payload: {
+    query: string;
+    lat?: number;
+    lng?: number;
+    maxResults?: number;
+  }): Promise<{ places: PlaceResult[]; cached?: boolean; isDemo?: boolean }> =>
     (await apiClient.post('/maps/places/search', payload)).data,
 
-  forwardGeocode: async (address: string): Promise<{ found: boolean; address?: string; latitude?: number; longitude?: number; placeId?: string; cached?: boolean }> =>
-    (await apiClient.get(`/maps/geocode/forward?address=${encodeURIComponent(address)}`)).data,
+  getPlaceDetails: async (payload: {
+    placeId: string;
+    sessionToken?: string;
+  }): Promise<PlaceDetailsResponse> =>
+    (await apiClient.post('/maps/places/details', payload)).data,
 
-  reverseGeocode: async (lat: number, lng: number): Promise<{ found: boolean; address: string; city?: string | null; area?: string | null; state?: string | null; cached?: boolean }> =>
-    (await apiClient.get(`/maps/geocode/reverse?lat=${encodeURIComponent(String(lat))}&lng=${encodeURIComponent(String(lng))}`)).data,
+  forwardGeocode: async (
+    address: string,
+  ): Promise<{
+    found: boolean;
+    address?: string;
+    latitude?: number;
+    longitude?: number;
+    placeId?: string;
+    cached?: boolean;
+  }> => (await apiClient.get(`/maps/geocode/forward?address=${encodeURIComponent(address)}`)).data,
+
+  reverseGeocode: async (
+    lat: number,
+    lng: number,
+  ): Promise<{
+    found: boolean;
+    address: string;
+    city?: string | null;
+    area?: string | null;
+    state?: string | null;
+    cached?: boolean;
+  }> =>
+    (
+      await apiClient.get(
+        `/maps/geocode/reverse?lat=${encodeURIComponent(String(lat))}&lng=${encodeURIComponent(String(lng))}`,
+      )
+    ).data,
 
   computeRoute: async (payload: {
     originLat: number;
@@ -71,4 +131,11 @@ export const mapsApi = {
     destLng: number;
     travelMode?: 'DRIVE' | 'WALK' | 'TRANSIT';
   }): Promise<ComputeRouteResponse> => (await apiClient.post('/maps/routes', payload)).data,
+
+  computeRouteMatrix: async (payload: {
+    origins: RoutePoint[];
+    destinations: RoutePoint[];
+    travelMode?: 'DRIVE' | 'WALK' | 'TRANSIT';
+  }): Promise<{ fallbackUsed: boolean; provider: string; elements: any[] }> =>
+    (await apiClient.post('/maps/routes/matrix', payload)).data,
 };

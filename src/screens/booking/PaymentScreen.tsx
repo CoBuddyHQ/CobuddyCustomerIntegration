@@ -251,7 +251,7 @@ export const PaymentScreen: React.FC = () => {
         ).catch(() => {});
       }
 
-      await completeNativeRazorpay(order, proof => verifyBookingPayment({...proof, bookingId}));
+      await completeNativeRazorpay(order, proof => verifyBookingPayment(proof));
       await syncAuthoritativePaymentState(false);
     } catch (err: any) {
       if (isMountedRef.current) {

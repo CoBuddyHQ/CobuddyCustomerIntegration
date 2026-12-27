@@ -22,6 +22,7 @@ export interface Booking {
   venue: Venue;
   scheduledStart: string;
   scheduledEnd: string;
+  bookingMode?: 'book_now' | 'scheduled';
   sessionPassCode: string;
   matchScore?: number | null;
   safetyTimerActive?: boolean;

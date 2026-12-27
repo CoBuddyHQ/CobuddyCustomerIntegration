@@ -91,6 +91,7 @@ export interface CreateBookingRequest {
   specialInstructions?: string;
   quotedHourlyRate?: number;
   quotedTotalAmount?: number;
+  bookingMode?: 'book_now' | 'scheduled';
 }
 
 export interface BookingPriceQuote {
@@ -115,7 +116,19 @@ export interface RefundQuoteMethod {
   disabledReason: string | null;
 }
 
+export interface RefundPolicyTier {
+  label: string;
+  minHours: number | null;
+  maxHours: number | null;
+  refundPercent: number;
+}
+
 export interface RefundQuote {
+  quoteId?: string;
+  quoteExpiresAt?: string;
+  policyVersion?: string;
+  isSandboxPolicy?: boolean;
+  policyTiers?: RefundPolicyTier[];
   bookingId: string;
   status: string;
   paymentStatus: string;
@@ -123,6 +136,13 @@ export interface RefundQuote {
   isPaid: boolean;
   currency: string;
   totalAmount: number;
+  paidAmountPaise?: number;
+  refundableAmountPaise?: number;
+  cancellationFeePaise?: number;
+  duplicateCaptureAmount?: number;
+  duplicateCaptureAmountPaise?: number;
+  capturedPaymentsCount?: number;
+  capturedPaymentIds?: string[];
   hoursBeforeStart: number;
   refundPercent: number;
   policyApplied: string;
@@ -144,6 +164,8 @@ export interface CancelBookingRequest {
   reason: string;
   refundMethod?: 'original_payment' | 'cobuddy_credits';
   refundCreditConsent?: boolean;
+  expectedQuoteExpiresAt?: string;
+  expectedPolicyVersion?: string;
 }
 
 export interface CancelBookingResponse extends Booking {
@@ -151,7 +173,15 @@ export interface CancelBookingResponse extends Booking {
     hoursBeforeStart: number;
     refundPercent: number;
     refundAmount: number;
+    refundAmountPaise?: number;
+    paidAmount?: number;
+    paidAmountPaise?: number;
     cancellationFee?: number;
+    cancellationFeePaise?: number;
+    duplicateCaptureAmount?: number;
+    duplicateCaptureAmountPaise?: number;
+    policyVersion?: string;
+    isSandboxPolicy?: boolean;
     refundMethod?: 'original_payment' | 'cobuddy_credits' | null;
     refundStatus?: string;
     refundId?: string | null;
@@ -244,6 +274,7 @@ export const createBooking = async (data: CreateBookingRequest): Promise<Booking
     specialInstructions: data.specialInstructions || data.notes,
     ...(data.quotedHourlyRate !== undefined ? { quotedHourlyRate: data.quotedHourlyRate } : {}),
     ...(data.quotedTotalAmount !== undefined ? { quotedTotalAmount: data.quotedTotalAmount } : {}),
+    ...(data.bookingMode ? { bookingMode: data.bookingMode } : {}),
   };
   const res = await apiClient.post<Booking>('/bookings', payload);
   return res.data;

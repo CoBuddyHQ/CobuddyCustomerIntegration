@@ -409,21 +409,35 @@ export const BookingDetailScreen = () => {
           </TouchableOpacity>
           )}
 
-          <View style={styles.actionRow}>
-            <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, width: undefined, backgroundColor: 'rgba(212, 175, 55, 0.1)', borderColor: _tc.primary, flexDirection: 'row', gap: 6 }]} onPress={handleMessage} accessibilityRole="button" accessibilityLabel={t('a11yMessage', 'Message')}>
-              <Icon name="chat" size={18} color={_tc.primary} />
-              <Text style={[styles.secondaryBtnText, { color: _tc.primary }]}>{t('message', 'Message')}</Text>
-            </TouchableOpacity>
-            {isFeatureEnabled('ENABLE_VOICE_CALL') && (
-              <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, width: undefined, backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: _tc.success, flexDirection: 'row', gap: 6 }]} onPress={handleCall} accessibilityRole="button" accessibilityLabel={t('a11yCall', 'Voice Call')}>
-                <Icon name="phone" size={18} color={_tc.success} />
-                <Text style={[styles.secondaryBtnText, { color: _tc.success }]}>{t('call', 'Call')}</Text>
+          {isPaid ? (
+            <View style={styles.actionRow}>
+              <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, width: undefined, backgroundColor: 'rgba(212, 175, 55, 0.1)', borderColor: _tc.primary, flexDirection: 'row', gap: 6 }]} onPress={handleMessage} accessibilityRole="button" accessibilityLabel={t('a11yMessage', 'Message')}>
+                <Icon name="chat" size={18} color={_tc.primary} />
+                <Text style={[styles.secondaryBtnText, { color: _tc.primary }]}>{t('message', 'Message')}</Text>
               </TouchableOpacity>
-            )}
-            <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, width: undefined }]} onPress={() => navigation.navigate('CancelBookingScreen', { bookingId: data.id })} accessibilityRole="button" accessibilityLabel={t('a11yCancel', 'Cancel')}>
-              <Text style={[styles.secondaryBtnText, { color: _tc.error }]}>{t('cancel', 'Cancel')}</Text>
-            </TouchableOpacity>
-          </View>
+              {isFeatureEnabled('ENABLE_VOICE_CALL') && (
+                <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, width: undefined, backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: _tc.success, flexDirection: 'row', gap: 6 }]} onPress={handleCall} accessibilityRole="button" accessibilityLabel={t('a11yCall', 'Voice Call')}>
+                  <Icon name="phone" size={18} color={_tc.success} />
+                  <Text style={[styles.secondaryBtnText, { color: _tc.success }]}>{t('call', 'Call')}</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, width: undefined }]} onPress={() => navigation.navigate('CancelBookingScreen', { bookingId: data.id })} accessibilityRole="button" accessibilityLabel={t('a11yCancel', 'Cancel')}>
+                <Text style={[styles.secondaryBtnText, { color: _tc.error }]}>{t('cancel', 'Cancel')}</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: _tc.subtleTint, borderWidth: 1, borderColor: _tc.border }}>
+                <Icon name="lock-outline" size={16} color={_tc.textSecondary} />
+                <Text style={{ flex: 1, fontSize: 12, color: _tc.textSecondary, lineHeight: 17 }}>
+                  Chat and voice calling unlock automatically once your payment is verified.
+                </Text>
+              </View>
+              <TouchableOpacity style={[styles.secondaryBtn, { width: '100%' }]} onPress={() => navigation.navigate('CancelBookingScreen', { bookingId: data.id })} accessibilityRole="button" accessibilityLabel={t('a11yCancel', 'Cancel')}>
+                <Text style={[styles.secondaryBtnText, { color: _tc.error }]}>{t('cancel', 'Cancel')}</Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
       );
     }

@@ -38,50 +38,75 @@ export const CancelBookingScreen = () => {
   const [selectedRefundMethod, setSelectedRefundMethod] = useState<'original_payment' | 'cobuddy_credits'>('original_payment');
   const [creditConsent, setCreditConsent] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [isRetryingRefund, setIsRetryingRefund] = useState(false);
+  const [isRefreshingQuote, setIsRefreshingQuote] = useState(false);
+  const [quoteExpired, setQuoteExpired] = useState(false);
+  const [quoteSecsLeft, setQuoteSecsLeft] = useState<number | null>(null);
+  const [receiptSummary, setReceiptSummary] = useState<any | null>(null);
   const cancelBooking = useBookingStore(selectCancelBooking);
+
+  const refreshQuoteAndBooking = React.useCallback(async (showLoader = false) => {
+    if (!bookingId) return;
+    if (showLoader) setIsLoading(true);
+    else setIsRefreshingQuote(true);
+    try {
+      const [bookingRes, quoteRes] = await Promise.allSettled([
+        bookingApi.getBooking(bookingId),
+        bookingApi.getRefundQuote(bookingId),
+      ]);
+      if (bookingRes.status === 'fulfilled' && bookingRes.value) {
+        const res = bookingRes.value;
+        setBooking({
+          ...res,
+          companionName: res.companionName || 'Companion',
+          rawDateIso: res.date || null,
+          date: res.date
+            ? new Date(res.date).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })
+            : 'Scheduled Date',
+          time: res.time || '18:00',
+          price: res.pricing?.totalAmount ?? res.totalAmount ?? 0,
+        });
+      } else {
+        setBooking(null);
+      }
+      if (quoteRes.status === 'fulfilled' && quoteRes.value) {
+        setRefundQuote(quoteRes.value);
+        setSelectedRefundMethod(quoteRes.value.defaultRefundMethod || 'original_payment');
+        setQuoteExpired(false);
+      } else {
+        setRefundQuote(null);
+      }
+    } finally {
+      setIsLoading(false);
+      setIsRefreshingQuote(false);
+    }
+  }, [bookingId]);
 
   useEffect(() => {
     if (!bookingId) {
       setIsLoading(false);
       return;
     }
-    let isMounted = true;
-    setIsLoading(true);
-    Promise.allSettled([
-      bookingApi.getBooking(bookingId),
-      bookingApi.getRefundQuote(bookingId),
-    ])
-      .then(([bookingRes, quoteRes]) => {
-        if (!isMounted) return;
-        if (bookingRes.status === 'fulfilled' && bookingRes.value) {
-          const res = bookingRes.value;
-          setBooking({
-            ...res,
-            companionName: res.companionName || 'Companion',
-            rawDateIso: res.date || null,
-            date: res.date
-              ? new Date(res.date).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })
-              : 'Scheduled Date',
-            time: res.time || '18:00',
-            price: res.pricing?.totalAmount ?? res.totalAmount ?? 0,
-          });
-        } else {
-          setBooking(null);
-        }
-        if (quoteRes.status === 'fulfilled' && quoteRes.value) {
-          setRefundQuote(quoteRes.value);
-          setSelectedRefundMethod(quoteRes.value.defaultRefundMethod || 'original_payment');
-        } else {
-          setRefundQuote(null);
-        }
-      })
-      .finally(() => {
-        if (isMounted) setIsLoading(false);
-      });
-    return () => {
-      isMounted = false;
+    void refreshQuoteAndBooking(true);
+  }, [bookingId, refreshQuoteAndBooking]);
+
+  useEffect(() => {
+    if (!refundQuote?.quoteExpiresAt) {
+      setQuoteSecsLeft(null);
+      setQuoteExpired(false);
+      return;
+    }
+    const tick = () => {
+      const exp = new Date(refundQuote.quoteExpiresAt as string).getTime();
+      if (!Number.isFinite(exp)) return;
+      const secs = Math.max(0, Math.floor((exp - Date.now()) / 1000));
+      setQuoteSecsLeft(secs);
+      setQuoteExpired(secs <= 0);
     };
-  }, [bookingId]);
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [refundQuote?.quoteExpiresAt]);
 
   useEffect(() => {
     if (!bookingId) {
@@ -147,8 +172,34 @@ export const CancelBookingScreen = () => {
     !isCancelling &&
     !isAlreadyTerminal &&
     !alreadyRefunded &&
+    !quoteExpired &&
     !providerRefundUnavailable &&
     (!requiresConsentCheck || creditConsent);
+
+  const handleRetryRefund = async () => {
+    if (!bookingId || isRetryingRefund) return;
+    setIsRetryingRefund(true);
+    try {
+      const res = await bookingApi.retryBookingRefund(bookingId);
+      setReceiptSummary((prev: any) => ({
+        ...(prev || {}),
+        refundId: res.refundId,
+        refundStatus: res.refundStatus,
+        refundAmount: res.refundAmount,
+        isTestMode: res.isTestMode,
+      }));
+      await refreshQuoteAndBooking(false);
+      Alert.alert(
+        'Refund Status Updated',
+        `₹${res.refundAmount.toLocaleString('en-IN')} is ${res.refundStatus === 'completed' ? 'Completed' : 'Processing'}.\nRef: ${res.refundId}`,
+      );
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Refund retry deferred safely. Please try again shortly.';
+      Alert.alert('Refund Pending Retry', String(msg));
+    } finally {
+      setIsRetryingRefund(false);
+    }
+  };
 
   const handleConfirmCancel = async () => {
     if (!bookingId || !canConfirm) return;
@@ -156,6 +207,8 @@ export const CancelBookingScreen = () => {
     try {
       const payload = {
         reason: selectedReason || 'Booked By Mistake',
+        ...(refundQuote?.quoteExpiresAt ? { expectedQuoteExpiresAt: refundQuote.quoteExpiresAt } : {}),
+        ...(refundQuote?.policyVersion ? { expectedPolicyVersion: refundQuote.policyVersion } : {}),
         ...(needsRefundChoice
           ? {
               refundMethod: paidWithCredits ? 'cobuddy_credits' : selectedRefundMethod,
@@ -170,6 +223,10 @@ export const CancelBookingScreen = () => {
         // Backend is authoritative; cache refreshes on reload.
       }
       const summary = result?.cancellationSummary;
+      if (summary) {
+        setReceiptSummary(summary);
+      }
+      await refreshQuoteAndBooking(false);
       const refundMsg =
         summary && summary.refundAmount > 0
           ? summary.refundStatus === 'pending_retry'
@@ -258,18 +315,99 @@ export const CancelBookingScreen = () => {
           </Text>
         ) : null}
 
+        {/* Cancellation Receipt & Refund Tracking (shown after cancel or on cancelled booking reopen) */}
+        {(receiptSummary || String(booking?.status || '').toLowerCase() === 'cancelled') ? (
+          <View style={[styles.breakdownCard, { borderColor: _tc.primary }]}>
+            <Text style={styles.sectionTitle}>CANCELLATION RECEIPT & REFUND TRACKING</Text>
+            <View style={styles.breakdownRow}>
+              <Text style={styles.breakdownLabel}>Booking Ref</Text>
+              <Text style={styles.breakdownVal}>{booking?.bookingRef || bookingId}</Text>
+            </View>
+            <View style={styles.breakdownRow}>
+              <Text style={styles.breakdownLabel}>Policy Version</Text>
+              <Text style={styles.breakdownVal}>
+                {receiptSummary?.policyVersion || refundQuote?.policyVersion || 'v2.0-sandbox'}
+              </Text>
+            </View>
+            <View style={styles.breakdownRow}>
+              <Text style={styles.breakdownLabel}>Refund Status</Text>
+              <Text style={[styles.breakdownVal, { color: (receiptSummary?.refundStatus || booking?.refundStatus) === 'completed' ? _tc.success : _tc.warning }]}>
+                {String(receiptSummary?.refundStatus || booking?.refundStatus || 'none').replace(/_/g, ' ').toUpperCase()}
+              </Text>
+            </View>
+            {(receiptSummary?.refundId || booking?.refundId) ? (
+              <View style={styles.breakdownRow}>
+                <Text style={styles.breakdownLabel}>Refund Ref</Text>
+                <Text style={styles.breakdownVal}>{receiptSummary?.refundId || booking?.refundId}</Text>
+              </View>
+            ) : null}
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+              {['pending_retry', 'failed'].includes(String(receiptSummary?.refundStatus || booking?.refundStatus || '')) ? (
+                <TouchableOpacity
+                  onPress={() => void handleRetryRefund()}
+                  disabled={isRetryingRefund}
+                  accessibilityRole="button"
+                  style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: _tc.primary }}
+                >
+                  <Text style={{ color: _tc.onPrimary, fontWeight: '700', fontSize: 12 }}>
+                    {isRetryingRefund ? 'Retrying...' : 'Retry Refund'}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity
+                onPress={() => navigation.navigate('DisputeRefundScreen', { bookingId: bookingId as string })}
+                accessibilityRole="button"
+                style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: _tc.border }}
+              >
+                <Text style={{ color: _tc.textPrimary, fontWeight: '600', fontSize: 12 }}>Support / Dispute</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : null}
+
         {/* Refund Breakdown Card */}
         {booking ? (
           <View style={styles.breakdownCard}>
-            <Text style={styles.sectionTitle}>REFUND BREAKDOWN</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>REFUND BREAKDOWN</Text>
+              {refundQuote?.policyVersion ? (
+                <View style={refundQuote.isSandboxPolicy ? styles.testTag : styles.defaultTag}>
+                  <Text style={refundQuote.isSandboxPolicy ? styles.testTagText : styles.defaultTagText}>
+                    {refundQuote.isSandboxPolicy ? `SANDBOX ${refundQuote.policyVersion}` : `LIVE ${refundQuote.policyVersion}`}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            {quoteSecsLeft !== null ? (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <Text style={{ fontSize: 11, color: quoteExpired ? _tc.error : _tc.textSecondary }}>
+                  {quoteExpired
+                    ? 'Quote expired — refresh before cancelling.'
+                    : `Quote valid for ${Math.floor(quoteSecsLeft / 60)}:${String(quoteSecsLeft % 60).padStart(2, '0')}`}
+                </Text>
+                <TouchableOpacity onPress={() => void refreshQuoteAndBooking(false)} disabled={isRefreshingQuote} accessibilityRole="button">
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: _tc.primary }}>
+                    {isRefreshingQuote ? 'Refreshing...' : 'Refresh Quote'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
             <View style={styles.breakdownRow}>
               <Text style={styles.breakdownLabel}>Policy tier</Text>
               <Text style={styles.breakdownVal}>{refundQuote?.policyApplied || `${refundPercent}% eligible`}</Text>
             </View>
             <View style={styles.breakdownRow}>
-              <Text style={styles.breakdownLabel}>Amount paid</Text>
+              <Text style={styles.breakdownLabel}>Captured amount</Text>
               <Text style={styles.breakdownVal}>{isPaid ? `₹${totalPaid.toLocaleString('en-IN')}` : '₹0 (Unpaid)'}</Text>
             </View>
+            {Number(refundQuote?.duplicateCaptureAmount || 0) > 0 ? (
+              <View style={styles.breakdownRow}>
+                <Text style={[styles.breakdownLabel, { color: _tc.success }]}>Duplicate extra refund (100%)</Text>
+                <Text style={[styles.breakdownVal, { color: _tc.success }]}>
+                  + ₹{Number(refundQuote?.duplicateCaptureAmount || 0).toLocaleString('en-IN')}
+                </Text>
+              </View>
+            ) : null}
             {isPaid ? (
               <>
                 <View style={styles.breakdownRow}>
@@ -287,6 +425,13 @@ export const CancelBookingScreen = () => {
             ) : (
               <Text style={styles.warningDesc}>No payment was collected for this booking, so no refund is required.</Text>
             )}
+            <TouchableOpacity
+              onPress={() => navigation.navigate('DisputeRefundScreen', { bookingId: bookingId as string })}
+              accessibilityRole="button"
+              style={{ marginTop: 10, alignSelf: 'flex-start' }}
+            >
+              <Text style={{ fontSize: 12, color: _tc.primary, fontWeight: '600' }}>Need help with cancellation or refund? Contact Support →</Text>
+            </TouchableOpacity>
           </View>
         ) : null}
 
@@ -423,13 +568,15 @@ export const CancelBookingScreen = () => {
               ? 'Already Finalised'
               : alreadyRefunded
                 ? 'Refund Already Initiated'
-                : isCancelling
-                  ? 'Cancelling...'
-                  : providerRefundUnavailable
-                    ? 'Refund provider unavailable'
-                    : requiresConsentCheck && !creditConsent
-                      ? 'Accept Credit Terms to Confirm'
-                      : t('btn.confirmCancellation', 'Confirm Cancellation')}
+                : quoteExpired
+                  ? 'Refresh Expired Quote First'
+                  : isCancelling
+                    ? 'Cancelling...'
+                    : providerRefundUnavailable
+                      ? 'Refund provider unavailable'
+                      : requiresConsentCheck && !creditConsent
+                        ? 'Accept Credit Terms to Confirm'
+                        : t('btn.confirmCancellation', 'Confirm Cancellation')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity

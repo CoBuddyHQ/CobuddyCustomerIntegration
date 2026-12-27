@@ -26,6 +26,8 @@ export interface NormalizedCompanionProfile {
   isOnline: boolean;
   isAvailable: boolean;
   isBookable: boolean;
+  isBookNowAvailable: boolean;
+  acceptsScheduled: boolean;
   unavailableReason: string | null;
   lastActive: string | null;
   responseRate: number | null;
@@ -441,10 +443,15 @@ export function buildNormalizedCompanionProfile(
     Number.isFinite(responseRateNum) && responseRateNum > 0 ? Math.round(responseRateNum) : null;
 
   const onlineNow = Boolean(raw.isOnline || raw.isAvailable);
+  const acceptsScheduled = Boolean((raw as any).acceptsScheduled);
+  const isBookNowAvailable =
+    (raw as any).isBookNowAvailable !== undefined
+      ? Boolean((raw as any).isBookNowAvailable)
+      : onlineNow;
   const isBookable =
     (raw as any).isBookable !== undefined
       ? Boolean((raw as any).isBookable)
-      : onlineNow && !vacationMode.enabled;
+      : (onlineNow || acceptsScheduled) && !vacationMode.enabled;
   const unavailableReason =
     typeof (raw as any).unavailableReason === 'string' && (raw as any).unavailableReason
       ? String((raw as any).unavailableReason)
@@ -467,6 +474,8 @@ export function buildNormalizedCompanionProfile(
     isOnline: onlineNow,
     isAvailable: Boolean(raw.isAvailable),
     isBookable,
+    isBookNowAvailable,
+    acceptsScheduled,
     unavailableReason,
     lastActive: raw.lastActive
       ? String(raw.lastActive).trim()

@@ -37,7 +37,8 @@ export const BookingSummaryScreen = () => {
   }, []);
 
   
-  const { activity, venue, date, time, duration = 1, companionId } = route.params || {};
+  const { activity, venue, date, time, duration = 1, companionId, bookingMode: routeBookingMode } = route.params || {};
+  const effectiveBookingMode = routeBookingMode ?? draftBooking?.bookingMode;
   const activityId = activity?.id;
   const activityTitle = draftBooking?.activity || activity?.defaultTitle;
   const venueInfo = draftBooking?.venue || (typeof venue === 'object' ? venue : undefined);
@@ -252,6 +253,7 @@ export const BookingSummaryScreen = () => {
         specialInstructions: specialInstructions.trim() || undefined,
         quotedHourlyRate: Math.round(priceQuote.baseRate),
         quotedTotalAmount: Math.round(priceQuote.totalAmount),
+        ...(effectiveBookingMode ? { bookingMode: effectiveBookingMode } : {}),
       });
       if (!resBooking?.id) {
         throw new Error('The Customer Backend did not return a booking identifier.');
