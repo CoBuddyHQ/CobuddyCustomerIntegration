@@ -406,10 +406,24 @@ export const BookingTimeSelectScreen = () => {
             {renderStatusBanner()}
 
             {daySlots.length === 0 ? (
-              <Text accessibilityRole="alert" style={styles.statusMuted}>
-                {selectedDay?.reason ||
-                  'No available slots for this date. Try another date above.'}
-              </Text>
+              <View style={styles.errorBox}>
+                <Text accessibilityRole="alert" style={styles.statusMuted}>
+                  {days.some((d) => d.slots?.some((s: CompanionAvailabilitySlot) => s.available))
+                    ? selectedDay?.reason ||
+                      'No available slots for this date. Try another date above.'
+                    : 'No upcoming slots available in the next 7 days.'}
+                </Text>
+                {!days.some((d) => d.slots?.some((s: CompanionAvailabilitySlot) => s.available)) ? (
+                  <TouchableOpacity
+                    style={styles.retryBtn}
+                    onPress={handleBack}
+                    accessibilityRole="button"
+                    accessibilityLabel="Choose another companion"
+                  >
+                    <Text style={styles.retryText}>Choose Another Companion</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
             ) : (
               <View style={styles.timeGrid}>
                 {daySlots.map((slot: CompanionAvailabilitySlot) => {
