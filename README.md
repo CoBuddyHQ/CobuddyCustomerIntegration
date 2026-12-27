@@ -8,19 +8,19 @@
 
 The **CoBuddy Customer Mobile App** is the flagship cross-platform mobile application for customers seeking vetted, trusted companions for social activities, dining, events, city tours, and lifestyle experiences. Built on modern **React Native** and **TypeScript**, the app features real-time companion discovery, secure multi-step booking lifecycles, KYC identity verification, in-app chat, payment processing, and safety emergency dispatch.
 
-### Signed Android beta [v1.0.79](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.79)
+### Signed Android beta [v1.0.87](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/tag/v1.0.87)
 
-[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.79/CoBuddy-Customer_v1.0.79-arm64-v8a.apk) (59.96 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.141](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.141)
+[**Download Customer for ARM64**](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.87/CoBuddy-Customer_v1.0.87-arm64-v8a.apk) (61.33 MB) · [All releases](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases) · Companion [v1.0.149](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/releases/tag/v1.0.149)
 
 For a 64-bit ARM phone, choose **arm64-v8a**. Choose **x86_64** for an x86_64 emulator. Use **Universal** for 32-bit devices or if you are unsure. Install one APK per app.
 
 | Android device | Download and checksum |
 |:--|:--|
-| 64-bit ARM phone (`arm64-v8a`) | [Download 59.96 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.79/CoBuddy-Customer_v1.0.79-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.79/CoBuddy-Customer_v1.0.79-arm64-v8a.apk.sha256) |
-| x86_64 emulator | [Download 65.64 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.79/CoBuddy-Customer_v1.0.79-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.79/CoBuddy-Customer_v1.0.79-x86_64.apk.sha256) |
-| Universal | [Download 171.00 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.79/CoBuddy-Customer-v1.0.79.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.79/CoBuddy-Customer-v1.0.79.apk.sha256) |
+| 64-bit ARM phone (`arm64-v8a`) | [Download 61.33 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.87/CoBuddy-Customer_v1.0.87-arm64-v8a.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.87/CoBuddy-Customer_v1.0.87-arm64-v8a.apk.sha256) |
+| x86_64 emulator | [Download 67.03 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.87/CoBuddy-Customer_v1.0.87-x86_64.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.87/CoBuddy-Customer_v1.0.87-x86_64.apk.sha256) |
+| Universal | [Download 174.91 MB](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.87/CoBuddy-Customer-v1.0.87.apk) · [SHA-256](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/releases/download/v1.0.87/CoBuddy-Customer-v1.0.87.apk.sha256) |
 
-**QA status (Dec 26, 2026):** Customer signed release [51830597392](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/actions/runs/51830597392) (`8cb4711`, two-tab Book Now / Schedule Later switcher, 3/5/10 km radius pills, expand & scheduled CTAs, rounded distance privacy note, includes `v1.0.78` booking rules) and Companion signed release [51832648912](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/actions/runs/51832648912) (`86a90ff`, independent Schedule Later opt-in toggle + consented foreground live GPS heartbeat, includes `v1.0.140` Book Now / Scheduled rules copy) succeeded. Companion [PR #39](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/pull/39) is included in signed release [51780568372](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/actions/runs/51780568372); main TypeScript and 249/249 unit tests passed. Test-only [PR #40](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/pull/40) passed 251/251 tests, including the rendered category screen with mocked save/reload and retry. [Fresh API 35 x86_64 emulator smoke](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/actions/runs/51783592729) verified checksum, installation and launch without immediate app crash. Physical ARM64 phone, actual account login/category save/relogin and end-to-end KYC/payment remain unverified.
+**Status (Dec 27, 2026):** All 12 flow-audit findings (`#01`–`#12`) + **Google Maps Platform unification** (`react-native-maps` `PROVIDER_GOOGLE`, zero OSM/Leaflet/Carto tiles, Places API (New) `sessionToken`, separated restricted keys, honest address-only fallback when SDK key unset) shipped and CI-verified: Customer [`e42ef05`](https://github.com/CoBuddyHQ/CobuddyCustomerIntegration/actions/runs/52068297331) (`58/58` suites, `214/214` tests, `tsc=0`) · Companion [`c37d3c6`](https://github.com/CoBuddyHQ/CoBuddyCompanion-Integration/actions/runs/52068365142) (`51/51` suites, `259/259` tests, `tsc=0`) · Customer BE [`141e30c`](https://github.com/CoBuddyHQ/CobuddyCustomerBackend/actions/runs/52067768755) (`53/53` suites, `347/347` tests) · Companion BE [`9a6880e`](https://github.com/CoBuddyHQ/CoBuddyCompanionBackend/actions/runs/52067768734) (`61/61` suites, `315/315` tests) · Admin [`af87cd0`](https://github.com/CoBuddyHQ/CoBuddy-Admin/actions/runs/52068474842) / `2ec4c0f`. Live payments/payouts, Razorpay Route split, live Google Maps billing, and Cashfree Azure egress remain **OFF / external config pending**. Physical 2-phone & Vivo Y56 Camera2 E2E remain **PENDING** (`adb devices` empty).
 
 ---
 
@@ -422,9 +422,10 @@ npx tsc --noEmit
 
 ---
 
-## 20. December 24, 2026 — Live Booking Map, Places Search & Safe Auto-Stop
+## 20. December 24, 2026 — Live Booking Map, Places Search & Safe Auto-Stop (Superseded Dec 27 by Google Maps Unification)
 
-* **Server Proxy & Map Card (`src/services/api/maps.api.ts`, `src/components/map/LiveBookingMapCard.tsx`)**: Zero native Android SDK dependency (honest demo compatibility). Carto slippy map with venue pin, live assigned companion marker, route polyline, distance/ETA, zoom/recenter, loading/offline/permission-denied/stale/quota fallbacks, and official Google Maps URL navigation.
+* **Note (Dec 27, 2026):** Replaced all slippy/Carto/OSM tiles in `LiveBookingMapCard.tsx` with `react-native-maps` (`PROVIDER_GOOGLE`) + honest address-only fallback when `GOOGLE_MAPS_ANDROID_API_KEY` is unset; added `sessionToken` + `getPlaceDetails` + `computeRouteMatrix` proxies (`e42ef05`, `v1.0.87`).
+* **Server Proxy & Map Card (`src/services/api/maps.api.ts`, `src/components/map/LiveBookingMapCard.tsx`)**: Historical Dec 24 note — previously used Carto slippy map before the Dec 27 Google Maps Platform unification.
 * **Screens (`LocationSelectionScreen.tsx`, `SessionReminderScreen.tsx`, `ActiveSessionScreen.tsx`, `chatSocket.service.ts`, `authStore.ts`)**: Replaced fake `setTimeout` GPS mock with real `LocationModule` + Geocoding v4 reverse lookup + Places (New) autocomplete (graceful local fallback on 429/offline), wired `join_booking_location` room updates + cached route calc, and explicit `LocationModule.stopWatch()` on logout.
 * **Verification**: `tsc --noEmit` (`0`), Jest **4/4 suites (6/6 tests) PASS**. Released to `main` (Batch 6).
 
