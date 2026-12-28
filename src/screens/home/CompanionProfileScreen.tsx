@@ -310,14 +310,8 @@ export const CompanionProfileScreen = ({
         return;
       }
       if (!profile.isOnline && profile.acceptsScheduled) {
-        Alert.alert(
-          'Schedule Later Only',
-          `${profile.name} is currently offline for instant requests. Continue with Schedule Later to view upcoming slots?`,
-          [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Schedule Later', onPress: () => navigateToBooking('scheduled') },
-          ],
-        );
+        // Button explicitly shows "Schedule Booking" on offline schedule-only profiles.
+        navigateToBooking('scheduled');
         return;
       }
       if (!profile.isOnline) {
