@@ -51,10 +51,13 @@ export interface CompanionServiceRate {
 }
 
 export interface CompanionAvailabilitySlot {
+  slotId?: string;
   time: string;
   isoStart: string;
+  isoEnd?: string;
   available: boolean;
   reason?: string;
+  reasonCode?: string;
 }
 
 export interface CompanionAvailabilityDay {
@@ -62,16 +65,24 @@ export interface CompanionAvailabilityDay {
   dayName: string;
   status: 'available' | 'vacation' | 'blocked_date' | 'day_off' | 'offline' | 'unscheduled_default' | 'no_slots';
   reason?: string;
+  reasonCode?: string;
   slots: CompanionAvailabilitySlot[];
 }
 
 export interface CompanionAvailabilityResponse {
   companionId: string;
+  serverTime?: string;
+  timezone?: string;
   timeZone: string;
+  policyVersion?: string;
+  bookingMode?: 'book_now' | 'scheduled' | null;
+  durationHours?: number;
   schedulePublished: boolean;
   isAvailable: boolean;
   hourlyRate?: number | null;
   sessionDuration?: number | null;
+  nextAvailableStart?: string | null;
+  reasonCode?: string;
   vacationMode?: { enabled: boolean; awayFrom?: string | null; returnOn?: string | null };
   days: CompanionAvailabilityDay[];
 }

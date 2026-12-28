@@ -33,11 +33,16 @@ export const BookingTimeSelectScreen = () => {
   const admin = useAdminValues();
 
   const DURATION_HOURS = useMemo(() => {
-    const hrs = (admin.sessionDurations || [60, 120, 180, 240])
-      .map((mins) => Math.max(1, Math.round(Number(mins) / 60)))
-      .filter((h, idx, arr) => Number.isFinite(h) && h >= 1 && h <= 8 && arr.indexOf(h) === idx);
-    return hrs.length > 0 ? hrs : [1, 2, 3, 4];
-  }, [admin.sessionDurations]);
+    const configured = admin.booking?.durationOptionsHours;
+    if (Array.isArray(configured) && configured.length > 0) {
+      const valid = configured
+        .map((h) => Number(h))
+        .filter((h, idx, arr) => Number.isInteger(h) && h >= 1 && h <= 8 && arr.indexOf(h) === idx)
+        .sort((a, b) => a - b);
+      if (valid.length > 0) return valid;
+    }
+    return [1, 2, 3];
+  }, [admin.booking?.durationOptionsHours]);
 
   const { activity, venue, companionId, companionName, bookingMode: routeMode } = route.params || {};
   const draftMode = useBookingStore((s) =>
@@ -45,114 +50,20 @@ export const BookingTimeSelectScreen = () => {
       ? s.draftBooking?.bookingMode
       : undefined,
   );
-  const bookingMode = routeMode ?? draftMode;
+  const [explicitModeOverride, setExplicitModeOverride] = useState<'book_now' | 'scheduled' | null>(null);
+  const bookingMode = explicitModeOverride ?? routeMode ?? draftMode;
+  const isBookNow = bookingMode === 'book_now';
   const [duration, setDuration] = useState<number>(
-    DURATION_HOURS.includes(2) ? 2 : DURATION_HOURS[0],
+    DURATION_HOURS.includes(1) ? 1 : DURATION_HOURS[0],
   );
   const [days, setDays] = useState<CompanionAvailabilityDay[]>([]);
+  const [serverTimeZone, setServerTimeZone] = useState<string>('Asia/Kolkata');
   const [schedulePublished, setSchedulePublished] = useState<boolean>(true);
   const [previewNotice, setPreviewNotice] = useState<string | null>(null);
   const [loadingSlots, setLoadingSlots] = useState<boolean>(true);
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [selectedDateId, setSelectedDateId] = useState<string>('');
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
-
-  const buildProfileDerivedDays = useCallback(
-    (
-      detail: any,
-      durationHrs: number,
-    ): { days: CompanionAvailabilityDay[]; schedulePublished: boolean } => {
-      const weekly = Array.isArray(detail?.availabilitySlots) ? detail.availabilitySlots : [];
-      const hasWeekly = weekly.length > 0;
-      const now = new Date();
-
-      const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-      const parseMin = (hhmm: string): number | null => {
-        const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(hhmm || '').trim());
-        if (!m) return null;
-        let h = Number(m[1]);
-        const min = Number(m[2]);
-        const mer = m[3]?.toUpperCase();
-        if (mer) {
-          h = mer === 'AM' ? (h === 12 ? 0 : h) : (h === 12 ? 12 : h + 12);
-        }
-        return h * 60 + min;
-      };
-      const fmtMin = (total: number): string => {
-        const h24 = Math.floor(total / 60);
-        const min = total % 60;
-        const mer = h24 >= 12 ? 'PM' : 'AM';
-        const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-        return `${String(h12).padStart(2, '0')}:${String(min).padStart(2, '0')} ${mer}`;
-      };
-
-      const openDefault = parseMin(admin.serviceHours?.openTime || '09:00') ?? 9 * 60;
-      const closeDefault = parseMin(admin.serviceHours?.closeTime || '21:00') ?? 21 * 60;
-      const durMin = Math.max(60, durationHrs * 60);
-
-      const out: CompanionAvailabilityDay[] = [];
-      for (let i = 0; i < 7; i += 1) {
-        const dt = new Date(now);
-        dt.setDate(now.getDate() + i);
-        const yyyy = dt.getFullYear();
-        const mm = String(dt.getMonth() + 1).padStart(2, '0');
-        const dd = String(dt.getDate()).padStart(2, '0');
-        const ymd = `${yyyy}-${mm}-${dd}`;
-        const dayName = dayNames[dt.getDay()];
-
-        let winStart = openDefault;
-        let winEnd = closeDefault;
-        let status: CompanionAvailabilityDay['status'] = hasWeekly ? 'available' : 'unscheduled_default';
-        let reason: string | undefined;
-
-        if (hasWeekly) {
-          const entry = weekly.find((w: any) => String(w.day || '').toLowerCase() === dayName.toLowerCase());
-          if (!entry || !entry.active) {
-            out.push({ date: ymd, dayName, status: 'day_off', reason: `Not scheduled on ${dayName}.`, slots: [] });
-            continue;
-          }
-          const parts = String(entry.times || '').split(/\s*(?:-|to|–|—)\s*/i);
-          const sMin = parseMin(parts[0]);
-          const eMin = parseMin(parts[1]);
-          if (sMin !== null && eMin !== null && eMin > sMin) {
-            winStart = sMin;
-            winEnd = eMin;
-          }
-        } else if (!detail?.isAvailable && !detail?.isOnline) {
-          out.push({ date: ymd, dayName, status: 'offline', reason: 'Companion is currently offline.', slots: [] });
-          continue;
-        }
-
-        const slots: CompanionAvailabilityDay['slots'] = [];
-        for (let m = Math.ceil(winStart / 60) * 60; m + durMin <= winEnd; m += 60) {
-          const slotDate = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), Math.floor(m / 60), m % 60, 0, 0);
-          // Preview only. The server rechecks policy and conflicts on submit.
-          const away = slotDate.getTime() - now.getTime();
-          const mode = bookingMode ?? (away <= 2 * 3600000 ? 'book_now' : 'scheduled');
-          const hold = mode === 'book_now' ? 10 : away < 24 * 3600000 ? 15 : 30;
-          const leadCutoff = now.getTime() + (5 + hold + 30) * 60000;
-          slots.push({
-            time: fmtMin(m),
-            isoStart: slotDate.toISOString(),
-            available: slotDate.getTime() >= leadCutoff,
-            ...(slotDate.getTime() < leadCutoff ? { reason: 'Past or too soon' } : {}),
-          });
-        }
-        const anyOpen = slots.some((s) => s.available);
-        out.push({
-          date: ymd,
-          dayName,
-          status: anyOpen ? status : 'no_slots',
-          reason: anyOpen ? reason : 'All slots for today have passed.',
-          slots,
-        });
-      }
-
-      return { days: out, schedulePublished: hasWeekly };
-    },
-    [admin.serviceHours?.openTime, admin.serviceHours?.closeTime, bookingMode],
-  );
 
   const loadedAvailKeyRef = React.useRef<string | null>(null);
   const availRequestSeqRef = React.useRef<number>(0);
@@ -172,59 +83,39 @@ export const BookingTimeSelectScreen = () => {
     setPreviewNotice(null);
     try {
       const res = await discoveryApi.getCompanionAvailability(companionId, {
-        days: 7,
+        days: isBookNow ? 1 : 7,
         ...(bookingMode ? { bookingMode } : {}),
         durationHours: duration,
       });
       if (reqSeq !== availRequestSeqRef.current) return;
       const fetchedDays = Array.isArray(res?.days) ? res.days : [];
+      const scopedDays = isBookNow ? fetchedDays.slice(0, 1) : fetchedDays;
       loadedAvailKeyRef.current = availKey;
-      setDays(fetchedDays);
+      setServerTimeZone(res?.timezone || res?.timeZone || 'Asia/Kolkata');
+      setDays(scopedDays);
       setSchedulePublished(res?.schedulePublished !== false);
-      const firstOpenDay =
-        fetchedDays.find((d) => d.slots?.some((s: CompanionAvailabilitySlot) => s.available)) || fetchedDays[0];
-      setSelectedDateId((prev) =>
-        prev && fetchedDays.some((d) => d.date === prev)
-          ? prev
-          : firstOpenDay?.date || '',
-      );
+      if (isBookNow) {
+        setSelectedDateId(scopedDays[0]?.date || '');
+      } else {
+        const firstOpenDay =
+          scopedDays.find((d) => d.slots?.some((s: CompanionAvailabilitySlot) => s.available)) || scopedDays[0];
+        setSelectedDateId((prev) =>
+          prev && scopedDays.some((d) => d.date === prev)
+            ? prev
+            : firstOpenDay?.date || '',
+        );
+      }
     } catch (err: any) {
       if (reqSeq !== availRequestSeqRef.current) return;
       const details = extractErrorDetails(err);
-      const rawServerMsg = String((err?.response?.data as any)?.message || details.message || '');
-      const isMissingRouteOnPreDeploy =
-        details.statusCode === 404 && /cannot get/i.test(rawServerMsg);
-      if (isMissingRouteOnPreDeploy) {
-        try {
-          const detail = await discoveryApi.getCompanionDetail(companionId, { refresh: true });
-          if (reqSeq !== availRequestSeqRef.current) return;
-          const derived = buildProfileDerivedDays(detail, duration);
-          setDays(derived.days);
-          setSchedulePublished(derived.schedulePublished);
-          setPreviewNotice(
-            'Schedule derived from companion profile (slot availability rechecked when request is sent).',
-          );
-          const firstOpenDay =
-            derived.days.find((d) => d.slots?.some((s: CompanionAvailabilitySlot) => s.available)) || derived.days[0];
-          setSelectedDateId((prev) =>
-            prev && derived.days.some((d) => d.date === prev)
-              ? prev
-              : firstOpenDay?.date || '',
-          );
-          return;
-        } catch (detailErr) {
-          if (reqSeq !== availRequestSeqRef.current) return;
-          setDays([]);
-          setSlotsError(extractErrorDetails(detailErr).displayText);
-          return;
-        }
-      }
       setDays([]);
-      setSlotsError(details.displayText);
+      setSelectedDateId('');
+      setSelectedTime(null);
+      setSlotsError(details.displayText || 'Unable to verify live availability. Please retry.');
     } finally {
       if (reqSeq === availRequestSeqRef.current) setLoadingSlots(false);
     }
-  }, [companionId, duration, bookingMode, buildProfileDerivedDays]);
+  }, [companionId, duration, bookingMode, isBookNow]);
 
   useFocusEffect(
     useCallback(() => {
@@ -260,7 +151,9 @@ export const BookingTimeSelectScreen = () => {
 
     const effectiveBookingMode = bookingMode;
     setDraftBooking({
+      ...(companionId ? { companionId } : {}),
       scheduledStart: chosenSlot.isoStart,
+      ...(chosenSlot.isoEnd ? { scheduledEnd: chosenSlot.isoEnd } : {}),
       ...(effectiveBookingMode ? { bookingMode: effectiveBookingMode } : {}),
     });
 
@@ -269,6 +162,8 @@ export const BookingTimeSelectScreen = () => {
       venue,
       date: selectedDay.date,
       time: selectedTime,
+      scheduledStart: chosenSlot.isoStart,
+      ...(chosenSlot.isoEnd ? { scheduledEnd: chosenSlot.isoEnd } : {}),
       duration,
       companionId,
       companionName,
@@ -330,9 +225,13 @@ export const BookingTimeSelectScreen = () => {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={styles.title}>{t('title', 'When do you want to meet?')}</Text>
+        <Text style={styles.title}>
+          {isBookNow ? 'Book Now — Today Only' : t('title', 'When do you want to meet?')}
+        </Text>
         <Text style={styles.subtitle}>
-          {t('subtitle', 'Select a verified available date and time slot.')}
+          {isBookNow
+            ? `Near-term verified slots for today (${serverTimeZone === 'Asia/Kolkata' ? 'IST' : serverTimeZone}) — starts at least 60 min from now.`
+            : t('subtitle', 'Select a verified available date and time slot.')}
         </Text>
 
         <Text style={styles.sectionTitle}>{t('sectionTitleDuration', 'Duration')}</Text>
@@ -343,7 +242,10 @@ export const BookingTimeSelectScreen = () => {
               <TouchableOpacity
                 key={hrs}
                 style={[styles.durationBtn, isSelected && styles.durationBtnSelected]}
-                onPress={() => setDuration(hrs)}
+                onPress={() => {
+                  setDuration(hrs);
+                  setSelectedTime(null);
+                }}
                 accessibilityRole="button"
                 accessibilityLabel={hrs === 1 ? t('units.hr', 'hr') : t('units.hrs', 'hrs')}
               >
@@ -375,46 +277,57 @@ export const BookingTimeSelectScreen = () => {
           </View>
         ) : (
           <>
-            <Text style={[styles.sectionTitle, { marginTop: 28 }]}>
-              {t('sectionTitleDate', 'Select Date')}
-            </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.dateList}
-            >
-              {days.map((d, index) => {
-                const isSelected = selectedDay?.date === d.date;
-                const dayNumber = d.date.slice(8, 10);
-                const hasOpen = d.slots?.some((s: CompanionAvailabilitySlot) => s.available);
-                return (
-                  <TouchableOpacity
-                    key={d.date}
-                    style={[
-                      styles.dateCard,
-                      !hasOpen && styles.dateCardUnavailable,
-                      isSelected && styles.dateCardSelected,
-                    ]}
-                    onPress={() => {
-                      setSelectedDateId(d.date);
-                      setSelectedTime(null);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${d.dayName} ${dayNumber}`}
-                  >
-                    <Text style={[styles.dayName, isSelected && styles.textSelected]}>
-                      {index === 0 ? t('today', 'Today') : d.dayName}
-                    </Text>
-                    <Text style={[styles.dayNumber, isSelected && styles.textSelected]}>
-                      {dayNumber}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+            {isBookNow ? (
+              <View style={styles.noticeBanner}>
+                <Icon name="lightning-bolt" size={18} color={_tc.primary} />
+                <Text style={styles.noticeText}>
+                  Book Now · Today ({selectedDay?.date || 'IST'}) · 15-min instant start steps.
+                </Text>
+              </View>
+            ) : (
+              <>
+                <Text style={[styles.sectionTitle, { marginTop: 28 }]}>
+                  {t('sectionTitleDate', 'Select Date')}
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.dateList}
+                >
+                  {days.map((d, index) => {
+                    const isSelected = selectedDay?.date === d.date;
+                    const dayNumber = d.date.slice(8, 10);
+                    const hasOpen = d.slots?.some((s: CompanionAvailabilitySlot) => s.available);
+                    return (
+                      <TouchableOpacity
+                        key={d.date}
+                        style={[
+                          styles.dateCard,
+                          !hasOpen && styles.dateCardUnavailable,
+                          isSelected && styles.dateCardSelected,
+                        ]}
+                        onPress={() => {
+                          setSelectedDateId(d.date);
+                          setSelectedTime(null);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${d.dayName} ${dayNumber}`}
+                      >
+                        <Text style={[styles.dayName, isSelected && styles.textSelected]}>
+                          {index === 0 ? t('today', 'Today') : d.dayName}
+                        </Text>
+                        <Text style={[styles.dayNumber, isSelected && styles.textSelected]}>
+                          {dayNumber}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </>
+            )}
 
             <Text style={[styles.sectionTitle, { marginTop: 28 }]}>
-              {t('sectionTitleTime', 'Select Time')}
+              {isBookNow ? 'Select Today Start Time' : t('sectionTitleTime', 'Select Time')}
             </Text>
             {previewNotice ? (
               <View style={styles.noticeBanner}>
@@ -424,7 +337,39 @@ export const BookingTimeSelectScreen = () => {
             ) : null}
             {renderStatusBanner()}
 
-            {!days.some((d) => d.slots?.some((s: CompanionAvailabilitySlot) => s.available)) && daySlots.length > 0 ? (
+            {isBookNow && openSlots.length === 0 ? (
+              <View style={[styles.errorBox, { marginBottom: 12 }]}>
+                <Icon name="clock-alert-outline" size={28} color={_tc.primary} />
+                <Text accessibilityRole="alert" style={styles.errorText}>
+                  No instant availability today
+                </Text>
+                <Text style={[styles.statusMuted, { textAlign: 'center' }]}>
+                  {selectedDay?.reason ||
+                    'No near-term Book Now slots fit today. Switch explicitly to Schedule Later or choose a nearby alternative.'}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+                  <TouchableOpacity
+                    style={styles.retryBtn}
+                    onPress={() => {
+                      setExplicitModeOverride('scheduled');
+                      setSelectedTime(null);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Switch to Schedule Later"
+                  >
+                    <Text style={styles.retryText}>Schedule Later</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.retryBtn, { backgroundColor: _tc.surface, borderWidth: 1, borderColor: _tc.primary }]}
+                    onPress={() => (navigation as any).navigate('MainTabs', { screen: 'DiscoverTab' })}
+                    accessibilityRole="button"
+                    accessibilityLabel="Find nearby alternatives"
+                  >
+                    <Text style={[styles.retryText, { color: _tc.primary }]}>Find Nearby Alternatives</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : !isBookNow && !days.some((d) => d.slots?.some((s: CompanionAvailabilitySlot) => s.available)) && daySlots.length > 0 ? (
               <View style={[styles.errorBox, { marginBottom: 12 }]}>
                 <Text accessibilityRole="alert" style={styles.statusMuted}>
                   No upcoming slots available in the next 7 days for this duration.
@@ -439,7 +384,7 @@ export const BookingTimeSelectScreen = () => {
                 </TouchableOpacity>
               </View>
             ) : null}
-            {daySlots.length === 0 ? (
+            {!isBookNow && daySlots.length === 0 ? (
               <View style={styles.errorBox}>
                 <Text accessibilityRole="alert" style={styles.statusMuted}>
                   {days.some((d) => d.slots?.some((s: CompanionAvailabilitySlot) => s.available))
@@ -458,7 +403,7 @@ export const BookingTimeSelectScreen = () => {
                   </TouchableOpacity>
                 ) : null}
               </View>
-            ) : (
+            ) : daySlots.length > 0 ? (
               <View style={styles.timeGrid}>
                 {daySlots.map((slot: CompanionAvailabilitySlot) => {
                   const isSelected = selectedTime === slot.time && slot.available;
@@ -494,7 +439,7 @@ export const BookingTimeSelectScreen = () => {
                   );
                 })}
               </View>
-            )}
+            ) : null}
           </>
         )}
       </ScrollView>

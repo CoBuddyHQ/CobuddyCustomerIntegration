@@ -682,6 +682,25 @@ export const DiscoverScreen = () => {
             : t('scheduledAvailabilityNote', 'Showing verified Companions with 7-day slots — offline Companions included.')}
         </Text>
 
+        {bookingMode === 'book_now' && !customerCoords ? (
+          <View style={styles.locationPromptBanner}>
+            <Icon name="map-marker-question-outline" size={16} color={_tc.primary} />
+            <Text style={styles.locationPromptText}>
+              {locationFallbackUsed
+                ? 'GPS unavailable — enable location or pick a city/public venue for accurate nearby availability.'
+                : 'Enable location for accurate nearby Book Now matches, or choose a city/public venue.'}
+            </Text>
+            <TouchableOpacity
+              style={styles.locationPromptBtn}
+              onPress={() => { ensureCustomerCoords(true).catch(() => {}); }}
+              accessibilityRole="button"
+              accessibilityLabel="Enable location for Book Now"
+            >
+              <Text style={styles.locationPromptBtnText}>Enable</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         {/* Quick Status Filters */}
         <View style={styles.filtersWrapper}>
           <FlatList
@@ -1179,6 +1198,35 @@ const _create_styles = (_tc: ThemeColors, _isDark: boolean) => StyleSheet.create
             fontSize: 11,
             color: _tc.textSecondary,
             marginBottom: 10,
+          },
+          locationPromptBanner: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            backgroundColor: _tc.surface,
+            borderWidth: 1,
+            borderColor: 'rgba(212, 175, 55, 0.35)',
+            borderRadius: 12,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            marginBottom: 10,
+          },
+          locationPromptText: {
+            flex: 1,
+            fontSize: 12,
+            lineHeight: 17,
+            color: _tc.textPrimary,
+          },
+          locationPromptBtn: {
+            backgroundColor: _tc.primary,
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            borderRadius: 14,
+          },
+          locationPromptBtnText: {
+            fontSize: 12,
+            fontWeight: '700',
+            color: _tc.onPrimary,
           },
           emptyActions: {
             width: '100%',

@@ -93,6 +93,13 @@ export const adminValues = {
     openTime: '08:00',
     closeTime: '23:00',
   },
+  booking: {
+    timezone: 'Asia/Kolkata',
+    advanceWindowDays: 7,
+    bookNowLeadMinutes: 60,
+    bookNowMaxHoursAway: 2,
+    durationOptionsHours: [1, 2, 3] as number[],
+  },
   safety: {
     sosHoldToTriggerSeconds: 3,
   },
@@ -659,6 +666,35 @@ export function updateAdminValues(bundle: any) {
   const safety = src.safety || sysCfg.safety;
   if (safety?.sosHoldToTriggerSeconds != null) {
     adminValues.safety.sosHoldToTriggerSeconds = Number(safety.sosHoldToTriggerSeconds);
+  }
+
+  const bookingCfg = src.booking || sysCfg.booking;
+  if (bookingCfg && typeof bookingCfg === 'object') {
+    const validDurations = Array.isArray(bookingCfg.durationOptionsHours)
+      ? bookingCfg.durationOptionsHours
+          .map((n: any) => Number(n))
+          .filter((n: number, idx: number, arr: number[]) => Number.isInteger(n) && n >= 1 && n <= 8 && arr.indexOf(n) === idx)
+      : [];
+    adminValues.booking = {
+      timezone:
+        typeof bookingCfg.timezone === 'string' && bookingCfg.timezone.trim()
+          ? bookingCfg.timezone.trim()
+          : adminValues.booking.timezone,
+      advanceWindowDays:
+        Number.isFinite(Number(bookingCfg.advanceWindowDays)) && Number(bookingCfg.advanceWindowDays) >= 1
+          ? Math.round(Number(bookingCfg.advanceWindowDays))
+          : adminValues.booking.advanceWindowDays,
+      bookNowLeadMinutes:
+        Number.isFinite(Number(bookingCfg.bookNowLeadMinutes)) && Number(bookingCfg.bookNowLeadMinutes) >= 15
+          ? Math.round(Number(bookingCfg.bookNowLeadMinutes))
+          : adminValues.booking.bookNowLeadMinutes,
+      bookNowMaxHoursAway:
+        Number.isFinite(Number(bookingCfg.bookNowMaxHoursAway)) && Number(bookingCfg.bookNowMaxHoursAway) >= 0.5
+          ? Number(bookingCfg.bookNowMaxHoursAway)
+          : adminValues.booking.bookNowMaxHoursAway,
+      durationOptionsHours:
+        validDurations.length > 0 ? validDurations : adminValues.booking.durationOptionsHours,
+    };
   }
 
   const interestLimits = src.customerInterestSelectionLimits || sysCfg.customerInterestSelectionLimits;

@@ -60,4 +60,38 @@ describe('booking API contract', () => {
     })).rejects.toThrow('supported date and time format');
     expect(apiClient.post).not.toHaveBeenCalled();
   });
+
+  it('requires a server-issued scheduledStart ISO slot for book_now and forwards bookingMode', async () => {
+    await expect(createBooking({
+      companionId: 'companion-1',
+      activityId: 'INT-1',
+      activityName: 'Coffee Meetup',
+      venueName: 'Customer selected venue',
+      date: '2026-12-28',
+      time: '4:00 PM',
+      durationHours: 1,
+      bookingMode: 'book_now',
+      safetyAcknowledged: true,
+    })).rejects.toThrow('server-issued start slot');
+    expect(apiClient.post).not.toHaveBeenCalled();
+
+    (apiClient.post as jest.Mock).mockResolvedValue({ data: { id: 'booking-2' } });
+    const iso = '2026-12-28T10:30:00.000Z';
+    await createBooking({
+      companionId: 'companion-1',
+      activityId: 'INT-1',
+      activityName: 'Coffee Meetup',
+      venueName: 'Customer selected venue',
+      date: '2026-12-28',
+      time: '04:00 PM',
+      scheduledStart: iso,
+      durationHours: 1,
+      bookingMode: 'book_now',
+      safetyAcknowledged: true,
+    });
+    expect(apiClient.post).toHaveBeenCalledWith('/bookings', expect.objectContaining({
+      bookingMode: 'book_now',
+      scheduledStart: iso,
+    }));
+  });
 });

@@ -241,6 +241,9 @@ export const createBooking = async (data: CreateBookingRequest): Promise<Booking
   if (data.safetyAcknowledged !== true) {
     throw new Error('Safety agreement must be acknowledged before creating a booking.');
   }
+  if (data.bookingMode === 'book_now' && (!data.scheduledStart || !Number.isFinite(new Date(data.scheduledStart).getTime()))) {
+    throw new Error('A valid server-issued start slot is required for Book Now.');
+  }
   const scheduledStart = data.scheduledStart || createScheduledStart(data.date, data.time);
   if (!Number.isFinite(new Date(scheduledStart).getTime())) {
     throw new Error('A valid scheduled start time is required to create a booking.');

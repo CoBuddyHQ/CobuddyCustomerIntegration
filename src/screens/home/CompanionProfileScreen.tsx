@@ -252,30 +252,86 @@ export const CompanionProfileScreen = ({
       return;
     }
 
-    const effectiveBookingMode: 'book_now' | 'scheduled' | undefined =
-      !profile.isOnline && profile.acceptsScheduled
-        ? 'scheduled'
-        : routeBookingMode ?? (profile.isOnline ? 'book_now' : undefined);
+    const navigateToBooking = (mode: 'book_now' | 'scheduled') => {
+      navigation.navigate('BookingFlowStack', {
+        screen: 'BookingActivitySelectScreen',
+        params: {
+          companionId,
+          companionName: profile.name,
+          companionCity: profile.city,
+          companionServiceCities: profile.serviceCities,
+          preselectedActivityId: selectedService?.activityId,
+          companionServices: profile.services.map((s) => ({
+            id: s.id,
+            activityId: s.activityId,
+            activity: s.activity,
+            hourlyRate: s.hourlyRate,
+            icon: s.icon,
+          })),
+          companionHourlyRate: profile.rawHourlyRate,
+          bookingMode: mode,
+        },
+      });
+    };
 
-    navigation.navigate('BookingFlowStack', {
-      screen: 'BookingActivitySelectScreen',
-      params: {
-        companionId,
-        companionName: profile.name,
-        companionCity: profile.city,
-        companionServiceCities: profile.serviceCities,
-        preselectedActivityId: selectedService?.activityId,
-        companionServices: profile.services.map((s) => ({
-          id: s.id,
-          activityId: s.activityId,
-          activity: s.activity,
-          hourlyRate: s.hourlyRate,
-          icon: s.icon,
-        })),
-        companionHourlyRate: profile.rawHourlyRate,
-        ...(effectiveBookingMode ? { bookingMode: effectiveBookingMode } : {}),
-      },
-    });
+    if (routeBookingMode === 'book_now' && !profile.isOnline) {
+      const buttons: Array<{ text: string; style?: 'cancel' | 'default'; onPress?: () => void }> = [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Find Nearby',
+          onPress: () => (navigation as any).navigate('MainTabs', { screen: 'DiscoverTab' }),
+        },
+      ];
+      if (profile.acceptsScheduled) {
+        buttons.push({
+          text: 'Schedule Later',
+          onPress: () => navigateToBooking('scheduled'),
+        });
+      }
+      Alert.alert(
+        'Offline for Book Now',
+        `${profile.name} is currently offline and cannot accept instant Book Now requests.${profile.acceptsScheduled ? ' You can choose Schedule Later for an upcoming slot instead.' : ''}`,
+        buttons,
+      );
+      return;
+    }
+
+    if (!routeBookingMode) {
+      if (profile.isOnline && profile.acceptsScheduled) {
+        Alert.alert(
+          'Choose Booking Mode',
+          'Would you like to meet today (within 2 hours) or schedule an upcoming slot?',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Schedule Later', onPress: () => navigateToBooking('scheduled') },
+            { text: 'Book Now (Today)', onPress: () => navigateToBooking('book_now') },
+          ],
+        );
+        return;
+      }
+      if (!profile.isOnline && profile.acceptsScheduled) {
+        Alert.alert(
+          'Schedule Later Only',
+          `${profile.name} is currently offline for instant requests. Continue with Schedule Later to view upcoming slots?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Schedule Later', onPress: () => navigateToBooking('scheduled') },
+          ],
+        );
+        return;
+      }
+      if (!profile.isOnline) {
+        Alert.alert(
+          'Currently Unavailable',
+          `${profile.name} is offline and not accepting scheduled bookings right now.`,
+        );
+        return;
+      }
+      navigateToBooking('book_now');
+      return;
+    }
+
+    navigateToBooking(routeBookingMode);
   };
 
   const handleShareProfile = async () => {

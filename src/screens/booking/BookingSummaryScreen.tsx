@@ -37,8 +37,11 @@ export const BookingSummaryScreen = () => {
   }, []);
 
   
-  const { activity, venue, date, time, duration = 1, companionId, bookingMode: routeBookingMode } = route.params || {};
-  const effectiveBookingMode = routeBookingMode ?? draftBooking?.bookingMode;
+  const { activity, venue, date, time, scheduledStart: routeScheduledStart, duration = 1, companionId, bookingMode: routeBookingMode } = route.params || {};
+  const matchesDraftCompanion =
+    !draftBooking?.companionId || !companionId || draftBooking.companionId === companionId;
+  const effectiveBookingMode = routeBookingMode ?? (matchesDraftCompanion ? draftBooking?.bookingMode : undefined);
+  const selectedScheduledStart = routeScheduledStart ?? (matchesDraftCompanion ? draftBooking?.scheduledStart : undefined);
   const activityId = activity?.id;
   const activityTitle = draftBooking?.activity || activity?.defaultTitle;
   const venueInfo = draftBooking?.venue || (typeof venue === 'object' ? venue : undefined);
@@ -248,6 +251,7 @@ export const BookingSummaryScreen = () => {
         venueAddress,
         date,
         time,
+        ...(selectedScheduledStart ? { scheduledStart: selectedScheduledStart } : {}),
         safetyAcknowledged: agreedToSafety,
         durationHours: duration,
         specialInstructions: specialInstructions.trim() || undefined,
@@ -382,13 +386,29 @@ export const BookingSummaryScreen = () => {
               <Icon name="calendar-clock-outline" size={24} color={_tc.primary} />
             </View>
             <View style={styles.summaryContent}>
-              <Text style={styles.summaryLabel}>{t('summaryLabelDate', 'Date & Time')}</Text>
+              <Text style={styles.summaryLabel}>
+                {t('summaryLabelDate', 'Date & Time')}
+                {effectiveBookingMode === 'book_now'
+                  ? ' · Book Now (Instant)'
+                  : effectiveBookingMode === 'scheduled'
+                    ? ' · Scheduled'
+                    : ''}
+              </Text>
               <Text style={styles.summaryValue}>
-                {dayNumber ? dayName + ', ' + dayNumber : 'Date unavailable'}
+                {selectedScheduledStart
+                  ? new Date(selectedScheduledStart).toLocaleDateString('en-IN', {
+                      timeZone: 'Asia/Kolkata',
+                      weekday: 'short',
+                      day: '2-digit',
+                      month: 'short',
+                    })
+                  : dayNumber
+                    ? dayName + ', ' + dayNumber
+                    : 'Date unavailable'}
               </Text>
               <Text style={styles.summarySubValue}>
                 {time
-                  ? t('durationText', '{{time}} ({{duration}} {{hourText}})', { time, duration, hourText: duration === 1 ? t('units.hour', 'hour') : t('units.hours', 'hours') })
+                  ? `${t('durationText', '{{time}} ({{duration}} {{hourText}})', { time, duration, hourText: duration === 1 ? t('units.hour', 'hour') : t('units.hours', 'hours') })} IST`
                   : 'Time unavailable'}
               </Text>
             </View>
