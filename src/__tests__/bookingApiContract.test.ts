@@ -85,6 +85,9 @@ describe('booking API contract', () => {
       date: '2026-12-28',
       time: '04:00 PM',
       scheduledStart: iso,
+      slotId: 'companion-1:2026-12-28:960:60',
+      policyVersion: 'booking-policy-v2',
+      venueTimeZone: 'Asia/Kolkata',
       durationHours: 1,
       bookingMode: 'book_now',
       safetyAcknowledged: true,
@@ -92,6 +95,9 @@ describe('booking API contract', () => {
     expect(apiClient.post).toHaveBeenCalledWith('/bookings', expect.objectContaining({
       bookingMode: 'book_now',
       scheduledStart: iso,
+      slotId: 'companion-1:2026-12-28:960:60',
+      policyVersion: 'booking-policy-v2',
+      timeZone: 'Asia/Kolkata',
     }));
   });
 });

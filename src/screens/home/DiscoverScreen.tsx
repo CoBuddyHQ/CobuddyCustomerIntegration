@@ -391,12 +391,23 @@ export const DiscoverScreen = () => {
         params.isOnline = true;
         const effectiveDistance = appliedDistance < 50 ? Math.min(appliedDistance, radiusKm) : radiusKm;
         const coords = customerCoords || (await ensureCustomerCoords(false));
-        if (coords) {
-          params.lat = coords.latitude;
-          params.lng = coords.longitude;
-          params.radiusKm = effectiveDistance;
-          params.maxDistance = effectiveDistance;
+        if (!coords) {
+          // P0-01: Never fire an unrestricted global Book Now search without location context.
+          if (currentRequest === requestVersion.current) {
+            setApiCompanions([]);
+            setHasMore(false);
+            setPage(1);
+            setLoadFailed(false);
+            setLoading(false);
+            setRefreshing(false);
+            setLoadingMore(false);
+          }
+          return;
         }
+        params.lat = coords.latitude;
+        params.lng = coords.longitude;
+        params.radiusKm = effectiveDistance;
+        params.maxDistance = effectiveDistance;
       }
       if (activeStatus === 'Top Rated') params.minRating = Math.max(appliedRating, 4.5);
 
@@ -686,9 +697,7 @@ export const DiscoverScreen = () => {
           <View style={styles.locationPromptBanner}>
             <Icon name="map-marker-question-outline" size={16} color={_tc.primary} />
             <Text style={styles.locationPromptText}>
-              {locationFallbackUsed
-                ? 'GPS unavailable — enable location or pick a city/public venue for accurate nearby availability.'
-                : 'Enable location for accurate nearby Book Now matches, or choose a city/public venue.'}
+              Enable location or select a public venue to find nearby companions.
             </Text>
             <TouchableOpacity
               style={styles.locationPromptBtn}

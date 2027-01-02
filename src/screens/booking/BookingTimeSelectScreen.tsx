@@ -58,6 +58,8 @@ export const BookingTimeSelectScreen = () => {
   );
   const [days, setDays] = useState<CompanionAvailabilityDay[]>([]);
   const [serverTimeZone, setServerTimeZone] = useState<string>('Asia/Kolkata');
+  const [serverTodayYmd, setServerTodayYmd] = useState<string>('');
+  const [policyVersion, setPolicyVersion] = useState<string | undefined>(undefined);
   const [schedulePublished, setSchedulePublished] = useState<boolean>(true);
   const [previewNotice, setPreviewNotice] = useState<string | null>(null);
   const [loadingSlots, setLoadingSlots] = useState<boolean>(true);
@@ -89,9 +91,27 @@ export const BookingTimeSelectScreen = () => {
       });
       if (reqSeq !== availRequestSeqRef.current) return;
       const fetchedDays = Array.isArray(res?.days) ? res.days : [];
-      const scopedDays = isBookNow ? fetchedDays.slice(0, 1) : fetchedDays;
+      const tz = res?.timezone || res?.timeZone || 'Asia/Kolkata';
+      const todayYmd = new Intl.DateTimeFormat('en-CA', {
+        timeZone: tz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(res?.serverTime ? new Date(res.serverTime) : new Date());
+      let scopedDays = isBookNow ? fetchedDays.slice(0, 1) : fetchedDays;
+      if (!isBookNow && bookingMode === 'scheduled' && scopedDays.length > 0) {
+        // Phase 1: Hide today in Schedule Later when zero eligible post-instant slots remain.
+        scopedDays = scopedDays.filter((d, idx) => {
+          if (idx === 0 && d.date === todayYmd) {
+            return Array.isArray(d.slots) && d.slots.some((s: CompanionAvailabilitySlot) => s.available);
+          }
+          return true;
+        });
+      }
       loadedAvailKeyRef.current = availKey;
-      setServerTimeZone(res?.timezone || res?.timeZone || 'Asia/Kolkata');
+      setServerTimeZone(tz);
+      setServerTodayYmd(todayYmd);
+      setPolicyVersion(res?.policyVersion);
       setDays(scopedDays);
       setSchedulePublished(res?.schedulePublished !== false);
       if (isBookNow) {
@@ -164,6 +184,9 @@ export const BookingTimeSelectScreen = () => {
       time: selectedTime,
       scheduledStart: chosenSlot.isoStart,
       ...(chosenSlot.isoEnd ? { scheduledEnd: chosenSlot.isoEnd } : {}),
+      ...(chosenSlot.slotId ? { slotId: chosenSlot.slotId } : {}),
+      ...(policyVersion ? { policyVersion } : {}),
+      venueTimeZone: serverTimeZone,
       duration,
       companionId,
       companionName,
@@ -314,7 +337,7 @@ export const BookingTimeSelectScreen = () => {
                         accessibilityLabel={`${d.dayName} ${dayNumber}`}
                       >
                         <Text style={[styles.dayName, isSelected && styles.textSelected]}>
-                          {index === 0 ? t('today', 'Today') : d.dayName}
+                          {serverTodayYmd && d.date === serverTodayYmd ? t('today', 'Today') : d.dayName}
                         </Text>
                         <Text style={[styles.dayNumber, isSelected && styles.textSelected]}>
                           {dayNumber}

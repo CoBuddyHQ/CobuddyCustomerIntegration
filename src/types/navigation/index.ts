@@ -59,7 +59,7 @@ export type RootStackParamList = {
     companionHourlyRate?: number | null;
     bookingMode?: 'book_now' | 'scheduled';
   } | undefined;
-  BookingSummaryScreen: { activity?: import('./booking.types').BookingActivity; venue?: import('./booking.types').BookingVenue; date?: string; time?: string; scheduledStart?: string; scheduledEnd?: string; duration?: number; bookingId?: string; companionId?: string; companionName?: string; bookingMode?: 'book_now' | 'scheduled'; } | undefined;
+  BookingSummaryScreen: { activity?: import('./booking.types').BookingActivity; venue?: import('./booking.types').BookingVenue; date?: string; time?: string; scheduledStart?: string; scheduledEnd?: string; slotId?: string; policyVersion?: string; venueTimeZone?: string; duration?: number; bookingId?: string; companionId?: string; companionName?: string; bookingMode?: 'book_now' | 'scheduled'; } | undefined;
   BookingSuccessScreen: undefined;
   BookingRequestSentScreen: { bookingId?: string; bookingRef?: string; companionName?: string; date?: string; time?: string; venue?: string; amount?: string; companionRequestStatus?: 'sent' | 'unavailable'; } | undefined;
   BookingAcceptedScreen: undefined;

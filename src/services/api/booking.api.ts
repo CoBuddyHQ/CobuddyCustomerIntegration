@@ -86,7 +86,10 @@ export interface CreateBookingRequest {
   venueAddress?: string;
   date?: string;
   time?: string;
+  venueTimeZone?: string;
   scheduledStart?: string;
+  slotId?: string;
+  policyVersion?: string;
   duration?: number;
   durationHours?: number;
   safetyAcknowledged: boolean;
@@ -248,8 +251,7 @@ export const createBooking = async (data: CreateBookingRequest): Promise<Booking
   if (!Number.isFinite(new Date(scheduledStart).getTime())) {
     throw new Error('A valid scheduled start time is required to create a booking.');
   }
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if (!timeZone) throw new Error('The device time zone is unavailable; booking time cannot be verified.');
+  const timeZone = data.venueTimeZone || 'Asia/Kolkata';
   const venuePayload: CreateBookingVenueInput | undefined = rawVenue
     ? {
         name: rawVenue.name || venueName,
@@ -281,6 +283,8 @@ export const createBooking = async (data: CreateBookingRequest): Promise<Booking
     ...(data.quotedHourlyRate !== undefined ? { quotedHourlyRate: data.quotedHourlyRate } : {}),
     ...(data.quotedTotalAmount !== undefined ? { quotedTotalAmount: data.quotedTotalAmount } : {}),
     ...(data.bookingMode ? { bookingMode: data.bookingMode } : {}),
+    ...(data.slotId ? { slotId: data.slotId } : {}),
+    ...(data.policyVersion ? { policyVersion: data.policyVersion } : {}),
   };
   const res = await apiClient.post<Booking>('/bookings', payload);
   return res.data;

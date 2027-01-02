@@ -37,7 +37,7 @@ export const BookingSummaryScreen = () => {
   }, []);
 
   
-  const { activity, venue, date, time, scheduledStart: routeScheduledStart, duration = 1, companionId, bookingMode: routeBookingMode } = route.params || {};
+  const { activity, venue, date, time, scheduledStart: routeScheduledStart, slotId: routeSlotId, policyVersion: routePolicyVersion, venueTimeZone: routeVenueTimeZone, duration = 1, companionId, bookingMode: routeBookingMode } = route.params || {};
   const matchesDraftCompanion =
     !draftBooking?.companionId || !companionId || draftBooking.companionId === companionId;
   const effectiveBookingMode = routeBookingMode ?? (matchesDraftCompanion ? draftBooking?.bookingMode : undefined);
@@ -251,6 +251,9 @@ export const BookingSummaryScreen = () => {
         venueAddress,
         date,
         time,
+        ...(routeVenueTimeZone ? { venueTimeZone: routeVenueTimeZone } : {}),
+        ...(routeSlotId ? { slotId: routeSlotId } : {}),
+        ...(routePolicyVersion ? { policyVersion: routePolicyVersion } : {}),
         ...(selectedScheduledStart ? { scheduledStart: selectedScheduledStart } : {}),
         safetyAcknowledged: agreedToSafety,
         durationHours: duration,
